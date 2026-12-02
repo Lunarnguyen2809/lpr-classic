@@ -497,7 +497,7 @@
     {\footnotesize\color{muted} Định vị sai: mặt đường, nền phố, bánh xe; hai ảnh không có ứng viên, một hộp chỉ phủ dòng trên. Hình chỉ dùng ảnh Apache-2.0.}
     \column{0.53\textwidth}
     \begin{itemize}
-      \item Xe máy: định vị 2/61 (tất cả biển 2 dòng). Ô tô 34/66.
+      \item Xe máy: định vị 2/61 (tất cả biển 2 dòng). Ô tô 34/66, xe tải 4/12.
       \item Biển vàng (6 ảnh) không ảnh nào đạt; biển xanh, đỏ chỉ 1 ảnh mỗi loại: chỉ là giai thoại.
       \item Biển 2 dòng bị nắn $220\times70$ và \code{split\_lines} chỉnh trên CCPD (giả thuyết, chưa tách riêng).
     \end{itemize}
@@ -592,7 +592,7 @@
       \item Thêm nguồn ứng viên theo \hl{màu biển} (E1) hoặc bù nghiêng trước morph (chưa thử); 21\% ảnh không có ứng viên đúng.
       \item SVM: thêm \hl{mẫu âm khó} (logo, chữ hãng xe), chia fold theo ảnh.
       \item Nắn: quad chính xác hơn (sai số $\approx$ 16 px); nắn theo tỉ lệ biển 2 dòng.
-      \item \hl{Projection} làm mặc định; xử lý ký tự Hán dính ``A''.
+      \item Đề xuất \hl{projection} làm mặc định (hiện config dùng CCA); xử lý ký tự Hán dính ``A''.
       \item Đánh giá bằng \hl{IoU đa giác}; gán bbox cho 48 ảnh Brave.
     \end{itemize}
   \end{columns}
@@ -601,8 +601,8 @@
 % ============ Kết luận ============
 \begin{frame}{Kết luận}
   \begin{itemize}
-    \item Pipeline cổ điển trên CCPD: định vị \code{edge\_svm} top-1 đúng \acc{75.1\%}, nắn quad, tách projection.
-    \item Trên crop thật, bộ tách đúng hết \acc{62.6\%} biển; toàn pipeline chỉ \acc{19.5--21.9\%}.
+    \item Pipeline cổ điển trên CCPD: định vị \code{edge\_svm} top-1 đúng \acc{75.1\%}, nắn quad; lần chạy pipeline tách bằng CCA (config mặc định), projection tốt hơn ở E6.
+    \item Trên crop thật, bộ tách projection đúng hết \acc{62.6\%} biển; toàn pipeline chỉ \acc{19.5--21.9\%} (CCA--projection).
     \item Nút thắt theo thứ tự ưu tiên:
     \begin{enumerate}
       \item \hl{Sinh ứng viên}: 21\% ảnh không có ứng viên đúng trong top-5 $\to$ thêm ứng viên theo màu, mẫu âm khó cho SVM.
