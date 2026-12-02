@@ -99,12 +99,14 @@
 \begin{frame}{Bài toán và dữ liệu}
   \begin{columns}[T]
     \column{0.50\textwidth}
+    \setbeamerfont{itemize/enumerate body}{size=\footnotesize}
     \begin{itemize}
       \item Kịch bản: camera cố định ở bãi gửi xe, mỗi ảnh có đúng một biển.
       \item Đầu ra giữa kỳ: hộp biển, ảnh biển đã nắn, danh sách hộp ký tự.
       \item Chỉ dùng \hl{xử lý ảnh cổ điển}, không học sâu.
-      \item Dữ liệu: tập con CCPD2019, 660 ảnh biển xanh 7 ký tự: \code{base} 500 và bốn nhóm khó (\code{tilt}, \code{blur}, \code{db}, \code{challenge}) mỗi nhóm 40.
+      \item Dữ liệu: tập con CCPD2019, 660 ảnh biển xanh 7 ký tự: \code{base} 500 và bốn nhóm khó, mỗi nhóm 40.
       \item Chọn tham số trên \acc{tune} (30\%), chỉ báo cáo trên \acc{test} (70\%).
+      \item Quyền riêng tư: dữ liệu công khai, ảnh gốc không lên git (Luật 91/2025/QH15).
     \end{itemize}
     \column{0.48\textwidth}
     \vspace{2mm}
