@@ -323,13 +323,13 @@
 \end{frame}
 % ============ Nhị phân hóa: phương pháp ============
 \begin{frame}{Nhị phân hóa (E5): Otsu và adaptive tương đương}
-  \setbeamerfont{itemize/enumerate body}{size=\small}
+  \setbeamerfont{itemize/enumerate body}{size=\footnotesize}
   \begin{columns}[T]
     \column{0.47\textwidth}
-    {\small \textbf{Otsu}: một ngưỡng $t^{*}=\arg\max_{t}\omega_0\omega_1(\mu_0-\mu_1)^2$ cho cả biển.\\
-    \textbf{Adaptive}: $T(x,y)=m_G(x,y)-C$, $25\times25$, $C=7$.}\\[1mm]
-    {\small\bfseries \code{all\_correct}, test, crop \code{gt}, CCA}\\[1mm]
-    \small
+    {\footnotesize \textbf{Otsu}: một ngưỡng $t^{*}=\arg\max_{t}\omega_0\omega_1(\mu_0-\mu_1)^2$ cho cả biển.\\
+    \textbf{Adaptive}: $T(x,y)=m_G(x,y)-C$, $25\times25$, $C=7$.}\\[0.5mm]
+    {\footnotesize\bfseries \code{all\_correct}, test, crop \code{gt}, CCA}\\[0.5mm]
+    \footnotesize\renewcommand{\arraystretch}{0.9}
     \setlength{\tabcolsep}{3pt}\begin{tabularx}{\linewidth}{lcCC}
       \rowcolor{accent}\hd{Nhóm} & \hd{$n$} & \hd{Otsu} & \hd{Adaptive}\\
       base & 350 & \textbf{0.666} & 0.611\\
@@ -344,12 +344,12 @@
       \item Tune ngược lại (0.540 / 0.566) $\Rightarrow$ \hl{coi là hòa}, giữ Otsu.
     \end{itemize}
     \column{0.51\textwidth}
-    \centering\includegraphics[width=\linewidth,height=0.45\textheight,keepaspectratio]{figures/e5_binarize.jpg}\\[-1mm]
+    \centering\includegraphics[width=\linewidth,height=0.40\textheight,keepaspectratio]{figures/e5_binarize.jpg}\\[-1mm]
     \raggedright
     {\footnotesize\color{muted} Ảnh gốc | adaptive | Otsu. Vạch đỏ: khuôn 7 vị trí.}
     \vspace{1mm}
 
-    {\small \hl{Otsu hay làm dính} ký tự (148 biển $\le6$ hộp); \hl{adaptive hay thừa hộp} ở mép (85 biển $\ge8$ hộp).}
+    {\footnotesize \hl{Otsu hay làm dính} ký tự (148 biển $\le6$ hộp); \hl{adaptive hay thừa hộp} ở mép (85 biển $\ge8$ hộp).}
 
     {\footnotesize\color{muted} Lỗi adaptive đã sửa: biển xanh chữ trắng ra ký tự \emph{viền rỗng}; dùng Otsu đoán cực tính rồi \code{THRESH\_BINARY\_INV}.}
   \end{columns}
@@ -466,7 +466,7 @@
 
 % ============ Hạn chế ============
 \begin{frame}{Hạn chế và hướng cải thiện}
-  \setbeamerfont{itemize/enumerate body}{size=\small}
+  \setbeamerfont{itemize/enumerate body}{size=\footnotesize}
   \begin{columns}[T]
     \column{0.50\textwidth}
     {\bfseries\color{accentdark}Hạn chế}
