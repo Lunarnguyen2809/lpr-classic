@@ -17,12 +17,13 @@ Pipeline: tiền xử lý → sinh ứng viên bằng cạnh Sobel và hình th�
 | Bùi Thuỳ Châu Anh | 24001963 | Thành viên |
 
 **Nguyễn Ngọc Bích**
-- Phân tích hệ màu, nhị phân hóa, tách ký tự, các độ đo đánh giá (`color_analysis.py`, `binarize.py`, `segment.py`, `evaluate.py`).
+- Phân tích hệ màu, nhị phân hóa, tách ký tự (`color_analysis.py`, `binarize.py`, `segment.py`).
 - Khung chạy thí nghiệm `run_all.py`; thí nghiệm E0 (chạy toàn pipeline), E1 (hệ màu), E5 (nhị phân hóa), E6 (tách ký tự); công cụ gán nhãn ký tự `label_chars.py`.
 - Báo cáo và slide phần hệ màu, nhị phân hóa, tách ký tự, E8 và kết luận chung.
 
 **Bùi Thuỳ Châu Anh**
 - Tiền xử lý, định vị biển bằng cạnh và hình thái học, chấm điểm lại ứng viên bằng HOG + SVM, nắn phối cảnh, trực quan hóa (`preprocess.py`, `localize/`, `rectify.py`, `visualize.py`).
+- Các độ đo đánh giá (`evaluate.py`), gồm luật tâm cho hộp ký tự hẹp.
 - Thí nghiệm E2 (bộ lọc nhiễu), E3 (định vị), E4 (nắn), E7 (thời gian), E8 (ảnh VN); huấn luyện SVM; phân tích lỗi theo bước; đo recall ứng viên (`train_hog_svm.py`, `triage_failures.py`, `measure_localize_recall.py`).
 - Dựng bộ ảnh biển số VN (`crawl_vn_brave.py`, `build_vn_set.py`); notebook demo pipeline.
 - Báo cáo và slide phần tiền xử lý, định vị, nắn, thời gian chạy, phân tích lỗi; chuyển báo cáo sang mẫu HUS và ghép bản chung.
@@ -224,5 +225,9 @@ Sau khi chạy, ảnh mới nằm trong `results/figures/` và `results/failures
 
 ## 7. Giấy phép và quyền riêng tư
 
-- Ảnh dữ liệu không đưa lên GitHub. Link Drive ở mục 3.1 chỉ chia sẻ cho giảng viên để kiểm tra bài.
-- Ảnh VN chụp xe có biển số thật, và bộ `duydieunguyen/licenseplates` chưa rõ giấy phép, nên chỉ dùng trong phạm vi bài tập, không công bố lại.
+Chi tiết ở mục "Pháp lý và quyền riêng tư trong xử lý dữ liệu", chương 1 của báo cáo.
+
+- Giấy phép nguồn: kho mã CCPD dùng giấy phép MIT, ảnh chỉ dùng cho học tập và nghiên cứu. Bộ Kaggle `tanhphp/vietnamese-license-plates` khai báo Apache 2.0. Bộ `duydieunguyen/licenseplates` khai báo giấy phép "Unknown" và ảnh crawl Brave gắn nhãn `internal_only`, nên hai nguồn này chỉ dùng nội bộ. Nguồn và giấy phép từng ảnh VN ghi trong `data/vn_custom/sources.csv`.
+- Biển số và hình ảnh cá nhân được coi là dữ liệu cá nhân theo Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15 và Nghị định 356/2025/NĐ-CP (hiệu lực từ 01/01/2026). Dự án xử lý ảnh biển số như dữ liệu có thể nhận dạng được.
+- Ảnh gốc (`data/raw/`, `data/ccpd_subset/`, `data/vn_custom/images/`, `data/vn_custom/candidates/`) nằm trong `.gitignore`, không đưa lên GitHub. Repo chỉ giữ mã nguồn, nhãn CSV và metadata. Link Drive ở mục 3.1 chỉ chia sẻ cho giảng viên để kiểm tra bài.
+- Pipeline dừng ở bước tách ký tự, không có OCR, nên không sinh chuỗi biển số cho ảnh VN.
