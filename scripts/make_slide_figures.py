@@ -1,4 +1,4 @@
-"""Sinh hai hình cho slide định vị (chỉ ảnh CCPD, MIT), ghi vào slides/figures/.
+"""Sinh hai hình cho slide định vị (chỉ ảnh CCPD), ghi vào slides/figures/.
 
   loc_steps.png   : Sobel-x -> Otsu -> close -> ứng viên, trên một ảnh test (1x4).
   e2e_success.png : ảnh gốc + hộp dự đoán -> biển nắn 220x70 -> nhị phân -> hộp ký tự.
@@ -80,7 +80,8 @@ def fig_steps(rec, cfg, out):
 
 
 def fig_e2e(rec, cfg, svm, out):
-    assert rec.split == "test" and rec.source == "ccpd", rec.image_id
+    if not (rec.split == "test" and rec.source == "ccpd"):
+        sys.exit(f"{rec.image_id}: e2e image must be a CCPD test-split image")
     img = read_image(rec.path)
     rk = score_candidates(img, localize_edge(img, cfg), svm, cfg)
     t = rk[0]
@@ -113,7 +114,7 @@ def fig_e2e(rec, cfg, svm, out):
         a.axis("off")
     fig.savefig(out, dpi=130, bbox_inches="tight")
     plt.close(fig)
-    print("e2e:", rec.image_id, "->", out, f"IoU={ov:.2f}, {len(boxes)} boxes, tilt={rec.meta['tilt_h']}/{rec.meta['tilt_v']}")
+    print("e2e:", rec.image_id, "->", out, f"IoU={ov:.2f}, {len(boxes)} boxes, tilt={rec.meta.get('tilt_h')}/{rec.meta.get('tilt_v')}")
 
 
 def main():
@@ -123,10 +124,16 @@ def main():
     ap.add_argument("--data-dir", default=REPO)
     ap.add_argument("--out-dir", default=os.path.join(REPO, "slides", "figures"))
     a = ap.parse_args()
+    # Đổi sang tuyệt đối trước khi chdir(data-dir), nếu không đường dẫn tương đối lệch chỗ.
+    a.data_dir = os.path.abspath(a.data_dir)
+    a.out_dir = os.path.abspath(a.out_dir)
     cfg = load_config(os.path.join(REPO, "config", "default.yaml"))
     os.chdir(a.data_dir)
     recs = {r.image_id: r for r in load_records(cfg, subsets=["base", "tilt", "blur", "db", "challenge"])}
     svm = load_model(os.path.join(cfg["paths"]["models"], "svm.joblib"))
+    for i in (a.steps_id, a.e2e_id):
+        if i not in recs:
+            sys.exit(f"image id not found: {i}")
     os.makedirs(a.out_dir, exist_ok=True)
     fig_steps(recs[a.steps_id], cfg, os.path.join(a.out_dir, "loc_steps.png"))
     fig_e2e(recs[a.e2e_id], cfg, svm, os.path.join(a.out_dir, "e2e_success.png"))
