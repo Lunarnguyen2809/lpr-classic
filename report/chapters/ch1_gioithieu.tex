@@ -73,17 +73,6 @@ test & 350 & 28 & 28 & 28 & 28 & 462 \\
 
 \textbf{Kỷ luật tune và test.} Mọi tham số và lựa chọn phương pháp được chọn chỉ dựa trên tập tune: bộ lọc ở E2 và phương pháp ở E3 được chọn theo F1 trên toàn tune, hòa thì theo thứ tự cố định; SVM chỉ huấn luyện trên tune; ngưỡng chia lỗi ở mục triage tính trên tune. Tập test chỉ dùng để báo cáo, không chỉnh lại tham số sau khi xem số test.
 
-\section{Pháp lý và quyền riêng tư}
-\label{sec:privacy}
-
-Biển số xe gắn với chủ phương tiện nên có thể dùng để xác định một người cụ thể; ảnh xe còn có thể chứa khuôn mặt người đi đường và địa điểm chụp. Theo Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15 \cite{pdpl} (có hiệu lực từ 01/01/2026), các thông tin như vậy chỉ được thu thập và xử lý đúng mục đích, trong phạm vi cần thiết. Nhóm xử lý dữ liệu theo các nguyên tắc sau:
-\begin{itemize}
-  \item \textbf{Đúng mục đích.} Dữ liệu chỉ dùng cho bài tập của môn học. Hệ thống dừng ở bước tách ký tự, không đọc chuỗi biển số và không liên kết biển số với người, thời gian hay địa điểm.
-  \item \textbf{Nguồn và giấy phép.} CCPD là bộ dữ liệu công bố cho nghiên cứu \cite{ccpd}. Bộ Kaggle \code{tanhphp/\allowbreak vietnamese-license-plates} dùng giấy phép Apache-2.0. Bộ \code{duydieunguyen/\allowbreak licenseplates} chưa rõ giấy phép và 48 ảnh thu từ web không có giấy phép sử dụng lại, nên chỉ dùng nội bộ, không công bố lại. Nguồn và giấy phép của từng ảnh Việt Nam được ghi trong \code{data/\allowbreak vn\_custom/\allowbreak sources.csv}.
-  \item \textbf{Hạn chế lưu trữ và chia sẻ.} Ảnh không được đưa lên GitHub; repo chỉ chứa mã nguồn, nhãn và thông tin nguồn. Thư mục dữ liệu trên Drive chỉ chia sẻ cho giảng viên để kiểm tra bài.
-\end{itemize}
-Nếu triển khai thật ở bãi gửi xe, hệ thống cần thêm: thông báo cho người ra vào biết khu vực có camera, giới hạn thời gian lưu ảnh và biển số, phân quyền truy cập, và xóa dữ liệu khi hết mục đích sử dụng.
-
 \section{Độ đo}
 \label{sec:metrics}
 
