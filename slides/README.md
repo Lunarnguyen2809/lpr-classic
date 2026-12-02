@@ -14,7 +14,7 @@ Font: TeX Gyre Heros (chữ thường) và TeX Gyre Cursor (đơn cách), có s�
 
 ## Cấu trúc
 
-- `slides.tex`: toàn bộ 25 slide.
+- `slides.tex`: 18 slide nội dung (cộng bìa và slide cảm ơn) và 4 slide dự phòng sau phần `\appendix` (gói `appendixnumberbeamer` để slide dự phòng không tính vào tổng số trang).
 - `figures/`: `HUS.png` (logo), `e3_subset_r1.png`, `triage_stages_slide.png`, `loc_rank_cands.png`, `e1_hist.png`, `e5_binarize.jpg`, `e6_segment.jpg`, `vn_two_line.jpg`, `vn_loc_fail.jpg`, `loc_steps.png`, `e2e_success.png` (hai hình cuối sinh bằng `scripts/make_slide_figures.py`, chỉ ảnh CCPD).
 
 File PDF không được commit; tự biên dịch khi cần.
