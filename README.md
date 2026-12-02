@@ -61,7 +61,7 @@ pip install -e .
 
 ### 3.1 Tải dữ liệu đã dựng sẵn (khuyến nghị)
 
-Link Drive: **<DÁN LINK DRIVE VÀO ĐÂY>** (chỉ chia sẻ cho giảng viên, xem mục 7).
+Link Drive: **https://drive.google.com/drive/folders/1Q_r_Qvm2wihl9WBUzz9FJ--pU7qtjkrd?usp=drive_link** (chỉ người trong tên miền HUS mở được, gồm giảng viên; xem mục 7).
 
 Tải thư mục `data/` trên Drive và chép vào thư mục gốc repo (gộp với `data/` có sẵn). Sau khi chép cần có:
 
@@ -229,5 +229,5 @@ Chi tiết ở mục "Pháp lý và quyền riêng tư trong xử lý dữ liệ
 
 - Giấy phép nguồn: kho mã CCPD dùng giấy phép MIT, ảnh chỉ dùng cho học tập và nghiên cứu. Bộ Kaggle `tanhphp/vietnamese-license-plates` khai báo Apache 2.0. Bộ `duydieunguyen/licenseplates` khai báo giấy phép "Unknown" và ảnh crawl Brave gắn nhãn `internal_only`, nên hai nguồn này chỉ dùng nội bộ. Nguồn và giấy phép từng ảnh VN ghi trong `data/vn_custom/sources.csv`.
 - Biển số và hình ảnh cá nhân được coi là dữ liệu cá nhân theo Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15 và Nghị định 356/2025/NĐ-CP (hiệu lực từ 01/01/2026). Dự án xử lý ảnh biển số như dữ liệu có thể nhận dạng được.
-- Ảnh gốc (`data/raw/`, `data/ccpd_subset/`, `data/vn_custom/images/`, `data/vn_custom/candidates/`) nằm trong `.gitignore`, không đưa lên GitHub. Repo chỉ giữ mã nguồn, nhãn CSV và metadata. Link Drive ở mục 3.1 chỉ chia sẻ cho giảng viên để kiểm tra bài.
+- Ảnh gốc (`data/raw/`, `data/ccpd_subset/`, `data/vn_custom/images/`, `data/vn_custom/candidates/`) nằm trong `.gitignore`, không đưa lên GitHub. Repo chỉ giữ mã nguồn, nhãn CSV và metadata. Link Drive ở mục 3.1 chỉ người trong tên miền HUS mở được (gồm giảng viên), dùng để kiểm tra bài.
 - Pipeline dừng ở bước tách ký tự, không có OCR, nên không sinh chuỗi biển số cho ảnh VN.
