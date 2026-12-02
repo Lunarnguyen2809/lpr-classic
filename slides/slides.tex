@@ -7,6 +7,7 @@
 \setsansfont{texgyreheros}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]
 \setmonofont{texgyrecursor}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]
 \usepackage[vietnamese]{babel}
+\usepackage{appendixnumberbeamer}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning,calc}
 \usepackage{tabularx}
@@ -321,57 +322,40 @@
   \end{columns}
 \end{frame}
 % ============ Nhị phân hóa: phương pháp ============
-\begin{frame}{Nhị phân hóa: Otsu và adaptive}
+\begin{frame}{Nhị phân hóa: Otsu và adaptive cho kết quả tương đương (E5)}
   \setbeamerfont{itemize/enumerate body}{size=\small}
   \begin{columns}[T]
-    \column{0.49\textwidth}
-    {\bfseries\color{accentdark}Otsu: một ngưỡng cho cả biển}
-    \[t^{*}=\arg\max_{t}\;\omega_0\,\omega_1\,(\mu_0-\mu_1)^2\]
-    {\small Cực đại phương sai giữa hai lớp (nền, chữ); hợp khi biển sáng đều, histogram hai đỉnh.}\\[3mm]
-    {\bfseries\color{accentdark}Adaptive: ngưỡng riêng từng pixel}
-    \[T(x,y)=m_G(x,y)-C,\quad 25\times25,\; C=7\]
-    {\small $m_G$: trung bình Gauss quanh pixel. Chịu được bóng đổ, chói một bên.}
-    \column{0.48\textwidth}
-    \begin{block}{Lỗi gặp khi cài adaptive}
-      \small Biển xanh chữ trắng: nền phẳng thành trắng, ký tự chỉ còn \hl{viền rỗng}.\\[1mm]
-      Sửa: dùng Otsu để đoán cực tính (chữ sáng thì đảo ảnh), rồi \code{THRESH\_BINARY\_INV}. Có test đơn vị kiểm tra nền phẳng phải đen.
-    \end{block}
-    \vspace{2mm}
-    \begin{itemize}
-      \item Sau đó: đảm bảo chữ trắng (\code{ensure\_text\_white}), mở hình thái $2\times2$ xóa chấm nhiễu.
-    \end{itemize}
-  \end{columns}
-\end{frame}
-
-% ============ E5 kết quả ============
-\begin{frame}{E5: Otsu và adaptive cho kết quả tương đương}
-  \setbeamerfont{itemize/enumerate body}{size=\small}
-  \begin{columns}[T]
-    \column{0.45\textwidth}
-    {\small\bfseries \code{all\_correct}, test, crop \code{gt}, CCA}\\[1mm]
+    \column{0.47\textwidth}
+    {\small \textbf{Otsu}: một ngưỡng $t^{*}=\arg\max_{t}\omega_0\omega_1(\mu_0-\mu_1)^2$ cho cả biển.\
+    \textbf{Adaptive}: $T(x,y)=m_G(x,y)-C$, $25\times25$, $C=7$.}\[1mm]
+    {\small\bfseries \code{all\_correct}, test, crop \code{gt}, CCA}\[1mm]
     \small
     \setlength{\tabcolsep}{3pt}\begin{tabularx}{\linewidth}{lcCC}
-      \rowcolor{accent}\hd{Nhóm} & \hd{$n$} & \hd{Otsu} & \hd{Adaptive}\\
-      base & 350 & \textbf{0.666} & 0.611\\
-      \rowcolor{accentlight}blur & 28 & \textbf{0.143} & 0.071\\
-      challenge & 28 & 0.143 & \textbf{0.214}\\
-      \rowcolor{accentlight}db & 28 & \textbf{0.393} & 0.250\\
-      tilt & 28 & \textbf{0.286} & 0.214\\
-      \rowcolor{accentlight}\textbf{ALL} & 462 & \textbf{0.563} & 0.509\\
+      \rowcolor{accent}\hd{Nhóm} & \hd{$n$} & \hd{Otsu} & \hd{Adaptive}\
+      base & 350 & \textbf{0.666} & 0.611\
+      \rowcolor{accentlight}blur & 28 & \textbf{0.143} & 0.071\
+      challenge & 28 & 0.143 & \textbf{0.214}\
+      \rowcolor{accentlight}db & 28 & \textbf{0.393} & 0.250\
+      tilt & 28 & \textbf{0.286} & 0.214\
+      \rowcolor{accentlight}\textbf{ALL} & 462 & \textbf{0.563} & 0.509\
     \end{tabularx}
     \begin{itemize}
       \item Theo cặp: 90 / 65 biển, $p\approx0.054$.
       \item Tune ngược lại (0.540 / 0.566) $\Rightarrow$ \hl{coi là hòa}, giữ Otsu.
     \end{itemize}
-    \column{0.53\textwidth}
-    \centering\includegraphics[width=\linewidth,height=0.5\textheight,keepaspectratio]{figures/e5_binarize.jpg}\\[-1mm]
+    \column{0.51\textwidth}
+    \centering\includegraphics[width=\linewidth,height=0.45\textheight,keepaspectratio]{figures/e5_binarize.jpg}\[-1mm]
     \raggedright
     {\footnotesize\color{muted} Ảnh gốc | adaptive | Otsu. Vạch đỏ: khuôn 7 vị trí.}
     \vspace{1mm}
 
     {\small \hl{Otsu hay làm dính} ký tự (148 biển $\le6$ hộp); \hl{adaptive hay thừa hộp} ở mép (85 biển $\ge8$ hộp).}
+
+    {\footnotesize\color{muted} Lỗi adaptive đã sửa: biển xanh chữ trắng ra ký tự \emph{viền rỗng}; dùng Otsu đoán cực tính rồi \code{THRESH\_BINARY\_INV}.}
   \end{columns}
 \end{frame}
+
+% ============ E5 kết quả ============
 
 % ============ Tách ký tự: phương pháp ============
 \begin{frame}{Tách ký tự: CCA và projection}
@@ -398,30 +382,6 @@
 \end{frame}
 
 % ============ Tinh chỉnh trên tune ============
-\begin{frame}{Tinh chỉnh trên tune: sửa độ đo cho chữ số ``1''}
-  \begin{columns}[T]
-    \column{0.44\textwidth}
-    \begin{itemize}
-      \item Số ``1'' rộng $\approx$ 9 px, khuôn 22.5 px $\Rightarrow$ IoU $\approx0.4$ dù nằm đúng giữa khuôn.
-      \item Trước khi sửa: chỉ \hl{3/56} vị trí ``1'' được tính đúng, so với 889/994 ký tự khác.
-      \item Luật tâm: hộp hẹp ($\le0.6\times$ khuôn) trúng nếu \hl{tâm nằm trong khuôn}.
-      \item Bản chốt: ngưỡng mảnh hẹp riêng, cắt có tính khe, lọc mảnh dẹt sau khi gộp.
-    \end{itemize}
-    \column{0.54\textwidth}
-    {\small\bfseries \code{all\_correct}, tune $n=198$, crop \code{gt}}\\[1mm]
-    \small
-    \setlength{\tabcolsep}{3pt}\begin{tabularx}{\linewidth}{YCC}
-      \rowcolor{accent}\hd{Phiên bản} & \hd{Otsu+CCA} & \hd{Otsu+proj.}\\
-      Bản đầu & 0.338 & --\\
-      \rowcolor{accentlight}Giữ khối đặc để cắt & 0.364 & --\\
-      Luật tâm cho ``1'' & 0.515 & 0.566\\
-      \rowcolor{accentlight}\textbf{Bản chốt} & 0.540 & \acc{0.596}\\
-    \end{tabularx}
-    \vspace{2mm}
-
-    {\footnotesize\color{muted} Mỗi bước xuất phát từ đọc ảnh lỗi, không quét lưới. Hằng số chọn trên chính tune nên số tune hơi lạc quan.}
-  \end{columns}
-\end{frame}
 
 % ============ E6 ============
 \begin{frame}{E6: projection tốt hơn CCA, ổn định trên cả hai tập}
@@ -450,59 +410,23 @@
   \end{columns}
 \end{frame}
 % ============ E7 thời gian ============
-\begin{frame}{Thời gian chạy từng bước (E7)}
-  \begin{columns}[T]
-    \column{0.58\textwidth}
-    {\small\bfseries ms/ảnh, trung bình, tập test, một tiến trình}\\[2mm]
-    \begin{tikzpicture}[xshift=9mm,x=0.040cm,y=0.9cm,font=\small]
-      \barrow{3.0}{Tiền xử lý}{69.79}{69.8}
-      \barrow{2.0}{Sobel, morph, lọc, NMS}{63.50}{63.5}
-      \barrow{1.0}{HOG + SVM}{4.77}{4.8}
-      \barrow{0.0}{Nắn, nhị phân, tách}{1.84}{1.8}
-    \end{tikzpicture}
-    \column{0.40\textwidth}
-    \begin{itemize}
-      \item Tổng \hl{139.8 ms/ảnh} (p95 262.2 ms).
-      \item Định vị chiếm gần hết: tiền xử lý $\approx$ 50\% (chủ yếu bilateral), Sobel + morph $\approx$ 45\%, SVM $\approx$ 3\%.
-      \item Nắn, nhị phân hóa, tách ký tự cộng lại chỉ 1.8 ms.
-    \end{itemize}
-  \end{columns}
-  \vspace{1mm}
-  \begin{block}{Lưu ý khi đọc số}
-    \small Đo trên máy ít tải nhưng không phải máy chuyên dụng; lần ghi trong sổ thí nghiệm là 416 ms/ảnh (máy đang chạy nhiều tiến trình). Chỉ nên đọc tỉ lệ tương đối giữa các bước.
-  \end{block}
-\end{frame}
 % ============ E8 ============
-\begin{frame}{E8: biển Việt Nam, kết quả chính}
+\begin{frame}{E8: biển Việt Nam, chỉ đánh giá định tính}
   \setbeamerfont{itemize/enumerate body}{size=\small}
   \begin{columns}[T]
     \column{0.47\textwidth}
     \begin{itemize}
       \item 187 ảnh (Kaggle 75 + 64, Brave 48); chạy trên 139 ảnh Kaggle có bbox, chỉ xem bằng mắt.
       \item Định vị đạt \hl{40/139}; tách đạt 33 (crop \code{gt}) và 22 (crop \code{pred}).
-      \item Biển 1 dòng ($n=44$): định vị 28, tách (\code{gt}) 30.
-      \item Biển 2 dòng ($n=95$): định vị 12, tách (\code{gt}) \hl{3}.
+      \item Biển 2 dòng: định vị 12, tách (\code{gt}) \hl{3/95}; biển 1 dòng: định vị 28, tách 30/44.
+      \item Định vị theo loại xe: xe máy 2/61, ô tô 34/66, xe tải 4/12.
     \end{itemize}
     \column{0.51\textwidth}
-    \centering\includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{figures/vn_two_line.jpg}\\[-1mm]
+    \centering\includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{figures/vn_two_line.jpg}\[-1mm]
     {\scriptsize\color{muted} Biển 2 dòng: chỉ \code{vn\_0092} định vị đúng mà vẫn tách 4 hộp; 5 ảnh kia sai hoặc không có ứng viên. Hình chỉ dùng ảnh Apache-2.0 (tanhphp); số liệu trên 139 ảnh.}
   \end{columns}
 \end{frame}
 
-\begin{frame}{E8: nơi pipeline hỏng trên biển Việt Nam}
-  \setbeamerfont{itemize/enumerate body}{size=\small}
-  \begin{columns}[T]
-    \column{0.45\textwidth}
-    \centering\includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{figures/vn_loc_fail.jpg}\\[-1mm]
-    {\footnotesize\color{muted} Định vị sai: mặt đường, nền phố, bánh xe; hai ảnh không có ứng viên, một hộp chỉ phủ dòng trên. Hình chỉ dùng ảnh Apache-2.0.}
-    \column{0.53\textwidth}
-    \begin{itemize}
-      \item Xe máy: định vị 2/61 (tất cả biển 2 dòng). Ô tô 34/66, xe tải 4/12.
-      \item Biển vàng (6 ảnh) không ảnh nào đạt; biển xanh, đỏ chỉ 1 ảnh mỗi loại: chỉ là giai thoại.
-      \item Biển 2 dòng bị nắn $220\times70$ và \code{split\_lines} chỉnh trên CCPD (giả thuyết, chưa tách riêng).
-    \end{itemize}
-  \end{columns}
-\end{frame}
 
 % ============ Triage ============
 \begin{frame}{Triage lỗi: mỗi ảnh test mất ở bước nào?}
@@ -535,16 +459,141 @@
       \item \hl{Định vị mất ở khâu sinh ứng viên}: 96 ảnh \code{loc\_no\_candidate} so với 19 ảnh \code{loc\_rank}; chỉ 12/96 do bbox nhỏ hơn cận diện tích.
       \item \hl{Xếp hạng}: 18/19 ảnh có biển đúng ở hạng 2; top-1 thường là logo hoặc chữ hãng xe.
       \item \hl{Crop dự đoán và bộ tách cùng bậc}: trong 257 ảnh top-1 đúng nhưng vẫn lỗi, \acc{152} tách đúng ở crop \code{gt} (lỗi do crop dự đoán), \acc{105} tách sai cả ở crop \code{gt} (lỗi do bộ tách).
+      \item \hl{0.626 $\to$ 0.219} (\code{all\_correct}, projection) khi thay quad thật bằng quad dự đoán.
       \item 54/123 ảnh \code{segment\_count} có 6 hộp do ký tự Hán dính chữ A.
     \end{itemize}
     \column{0.34\textwidth}
     \centering
-    \includegraphics[height=0.58\textheight]{figures/loc_rank_cands.png}\\[-1mm]
+    \includegraphics[height=0.58\textheight]{figures/loc_rank_cands.png}\[-1mm]
     {\footnotesize\color{muted} \code{loc\_rank}: ứng viên đỏ, bbox thật xanh. Top-1 là chữ hãng xe, biển thật ở hạng 2.}
   \end{columns}
 \end{frame}
 
 % ============ gt -> pred ============
+
+% ============ Hạn chế ============
+\begin{frame}{Hạn chế và hướng cải thiện}
+  \setbeamerfont{itemize/enumerate body}{size=\small}
+  \begin{columns}[T]
+    \column{0.50\textwidth}
+    {\bfseries\color{accentdark}Hạn chế}
+    \begin{itemize}
+      \item E8 chỉ định tính: 139 ảnh, nhỏ và không cân bằng (1 xanh, 1 đỏ, 6 vàng); 48 ảnh crawl chưa gán nhãn.
+      \item Nhóm khó chỉ 28 ảnh test (một ảnh = 0.036), chưa có khoảng tin cậy, một lần chia tune/test.
+      \item IoU trục ngang phạt biển nghiêng.
+      \item CV của SVM chia theo patch nên lạc quan.
+    \end{itemize}
+    \column{0.48\textwidth}
+    {\bfseries\color{accentdark}Hướng cải thiện}
+    \begin{itemize}
+      \item Thêm nguồn ứng viên theo \hl{màu biển} (E1) hoặc bù nghiêng trước morph (chưa thử); 21\% ảnh không có ứng viên đúng.
+      \item SVM: thêm \hl{mẫu âm khó} (logo, chữ hãng xe), chia fold theo ảnh.
+      \item Nắn: quad chính xác hơn (sai số $\approx$ 16 px); nắn theo tỉ lệ biển 2 dòng.
+      \item Đề xuất \hl{projection} làm mặc định (hiện config dùng CCA); xử lý ký tự Hán dính ``A''.
+      \item Đánh giá bằng \hl{IoU đa giác}; gán bbox cho 48 ảnh Brave.
+    \end{itemize}
+  \end{columns}
+\end{frame}
+
+% ============ Kết luận ============
+\begin{frame}{Kết luận}
+  \begin{itemize}
+    \item Pipeline cổ điển trên CCPD: định vị \code{edge\_svm} top-1 đúng \acc{75.1\%}; tách ký tự: projection tốt hơn CCA (E6), lần chạy pipeline dùng CCA (config mặc định).
+    \item Trên crop thật, bộ tách projection đúng hết \acc{62.6\%} biển; toàn pipeline chỉ \acc{19.5--21.9\%} (CCA--projection).
+    \item Nút thắt theo thứ tự ưu tiên:
+    \begin{enumerate}
+      \item \hl{Sinh ứng viên}: 21\% ảnh không có ứng viên đúng trong top-5 $\to$ thêm ứng viên theo màu, mẫu âm khó cho SVM.
+      \item \hl{Nắn}: quad lệch $\approx$ 16 px làm hỏng crop.
+      \item \hl{Tách}: ký tự Hán dính ``A'', mảnh viền ở mép.
+    \end{enumerate}
+    \item Mọi lựa chọn làm trên CCPD (nền xanh, 1 dòng, 7 ký tự); trên 139 ảnh biển VN (E8), định vị đạt 40; khá với ô tô 1 dòng, kém với biển 2 dòng và xe máy.
+    \item Tổng thời gian chạy $\approx$140 ms/ảnh (E7).
+  \end{itemize}
+\end{frame}
+
+% ============ Cảm ơn ============
+\begin{frame}[plain]
+  \begin{tikzpicture}[remember picture,overlay]
+    \fill[accent] (current page.south west) rectangle (current page.north east);
+    \node[text=white,align=center,text width=0.8\paperwidth] at (current page.center)
+      {{\fontsize{28}{32}\selectfont\bfseries Cảm ơn thầy và các bạn đã lắng nghe}\\[6mm]
+       {\large Xin mời thầy và các bạn đặt câu hỏi}};
+  \end{tikzpicture}
+\end{frame}
+
+% ============ Dự phòng ============
+\appendix
+\begin{frame}[plain]
+  \begin{tikzpicture}[remember picture,overlay]
+    \fill[accent] (current page.south west) rectangle (current page.north east);
+    \node[text=white,align=center,text width=0.8\paperwidth] at (current page.center)
+      {{\fontsize{28}{32}\selectfont\bfseries Slide dự phòng}};
+  \end{tikzpicture}
+\end{frame}
+
+\begin{frame}{Tinh chỉnh trên tune: sửa độ đo cho chữ số ``1''}
+  \begin{columns}[T]
+    \column{0.44\textwidth}
+    \begin{itemize}
+      \item Số ``1'' rộng $\approx$ 9 px, khuôn 22.5 px $\Rightarrow$ IoU $\approx0.4$ dù nằm đúng giữa khuôn.
+      \item Trước khi sửa: chỉ \hl{3/56} vị trí ``1'' được tính đúng, so với 889/994 ký tự khác.
+      \item Luật tâm: hộp hẹp ($\le0.6\times$ khuôn) trúng nếu \hl{tâm nằm trong khuôn}.
+      \item Bản chốt: ngưỡng mảnh hẹp riêng, cắt có tính khe, lọc mảnh dẹt sau khi gộp.
+    \end{itemize}
+    \column{0.54\textwidth}
+    {\small\bfseries \code{all\_correct}, tune $n=198$, crop \code{gt}}\\[1mm]
+    \small
+    \setlength{\tabcolsep}{3pt}\begin{tabularx}{\linewidth}{YCC}
+      \rowcolor{accent}\hd{Phiên bản} & \hd{Otsu+CCA} & \hd{Otsu+proj.}\\
+      Bản đầu & 0.338 & --\\
+      \rowcolor{accentlight}Giữ khối đặc để cắt & 0.364 & --\\
+      Luật tâm cho ``1'' & 0.515 & 0.566\\
+      \rowcolor{accentlight}\textbf{Bản chốt} & 0.540 & \acc{0.596}\\
+    \end{tabularx}
+    \vspace{2mm}
+
+    {\footnotesize\color{muted} Mỗi bước xuất phát từ đọc ảnh lỗi, không quét lưới. Hằng số chọn trên chính tune nên số tune hơi lạc quan.}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Thời gian chạy từng bước (E7)}
+  \begin{columns}[T]
+    \column{0.58\textwidth}
+    {\small\bfseries ms/ảnh, trung bình, tập test, một tiến trình}\\[2mm]
+    \begin{tikzpicture}[xshift=9mm,x=0.040cm,y=0.9cm,font=\small]
+      \barrow{3.0}{Tiền xử lý}{69.79}{69.8}
+      \barrow{2.0}{Sobel, morph, lọc, NMS}{63.50}{63.5}
+      \barrow{1.0}{HOG + SVM}{4.77}{4.8}
+      \barrow{0.0}{Nắn, nhị phân, tách}{1.84}{1.8}
+    \end{tikzpicture}
+    \column{0.40\textwidth}
+    \begin{itemize}
+      \item Tổng \hl{139.8 ms/ảnh} (p95 262.2 ms).
+      \item Định vị chiếm gần hết: tiền xử lý $\approx$ 50\% (chủ yếu bilateral), Sobel + morph $\approx$ 45\%, SVM $\approx$ 3\%.
+      \item Nắn, nhị phân hóa, tách ký tự cộng lại chỉ 1.8 ms.
+    \end{itemize}
+  \end{columns}
+  \vspace{1mm}
+  \begin{block}{Lưu ý khi đọc số}
+    \small Đo trên máy ít tải nhưng không phải máy chuyên dụng; lần ghi trong sổ thí nghiệm là 416 ms/ảnh (máy đang chạy nhiều tiến trình). Chỉ nên đọc tỉ lệ tương đối giữa các bước.
+  \end{block}
+\end{frame}
+
+\begin{frame}{E8: nơi pipeline hỏng trên biển Việt Nam}
+  \setbeamerfont{itemize/enumerate body}{size=\small}
+  \begin{columns}[T]
+    \column{0.45\textwidth}
+    \centering\includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{figures/vn_loc_fail.jpg}\\[-1mm]
+    {\footnotesize\color{muted} Định vị sai: mặt đường, nền phố, bánh xe; hai ảnh không có ứng viên, một hộp chỉ phủ dòng trên. Hình chỉ dùng ảnh Apache-2.0.}
+    \column{0.53\textwidth}
+    \begin{itemize}
+      \item Xe máy: định vị 2/61 (tất cả biển 2 dòng). Ô tô 34/66, xe tải 4/12.
+      \item Biển vàng (6 ảnh) không ảnh nào đạt; biển xanh, đỏ chỉ 1 ảnh mỗi loại: chỉ là giai thoại.
+      \item Biển 2 dòng bị nắn $220\times70$ và \code{split\_lines} chỉnh trên CCPD (giả thuyết, chưa tách riêng).
+    \end{itemize}
+  \end{columns}
+\end{frame}
+
 \begin{frame}{Lỗi tổng thể chủ yếu nằm trước bước tách}
   \setbeamerfont{itemize/enumerate body}{size=\small}
   \begin{columns}[T]
@@ -569,58 +618,6 @@
   \begin{block}{Đánh giá theo hộp gán tay (30 biển test, 210 hộp)}
     \small CCA: P 0.945, R 0.819, F1 0.878 \quad|\quad projection: P 0.962, R 0.838, \hl{F1 0.896} (base: 0.977). P cao hơn R: hộp sinh ra thường ôm đúng ký tự, lỗi chủ yếu là \emph{thiếu} hộp.
   \end{block}
-\end{frame}
-
-% ============ Hạn chế ============
-\begin{frame}{Hạn chế và hướng cải thiện}
-  \setbeamerfont{itemize/enumerate body}{size=\footnotesize}
-  \begin{columns}[T]
-    \column{0.50\textwidth}
-    {\bfseries\color{accentdark}Hạn chế}
-    \begin{itemize}
-      \item IoU trục ngang phạt biển nghiêng.
-      \item Nhóm khó chỉ 28 ảnh test (một ảnh = 0.036), chưa có khoảng tin cậy, một lần chia tune/test.
-      \item CV của SVM chia theo patch nên lạc quan.
-      \item Chọn \code{approxpoly} dựa trên 128 ảnh tune, ngưỡng triage trên 50 ảnh.
-      \item Hằng số tách ký tự chọn trên tune; khuôn lệch $\approx$ 3 px; hộp gán tay chỉ 30 biển.
-      \item Thời gian đo trên máy không chuyên dụng.
-      \item E8 chỉ định tính: 139 ảnh, nhỏ và không cân bằng (1 xanh, 1 đỏ, 6 vàng); 48 ảnh crawl chưa gán nhãn.
-    \end{itemize}
-    \column{0.48\textwidth}
-    {\bfseries\color{accentdark}Hướng cải thiện}
-    \begin{itemize}
-      \item Thêm nguồn ứng viên theo \hl{màu biển} (E1) hoặc bù nghiêng trước morph (chưa thử); 21\% ảnh không có ứng viên đúng.
-      \item SVM: thêm \hl{mẫu âm khó} (logo, chữ hãng xe), chia fold theo ảnh.
-      \item Nắn: quad chính xác hơn (sai số $\approx$ 16 px); nắn theo tỉ lệ biển 2 dòng.
-      \item Đề xuất \hl{projection} làm mặc định (hiện config dùng CCA); xử lý ký tự Hán dính ``A''.
-      \item Đánh giá bằng \hl{IoU đa giác}; gán bbox cho 48 ảnh Brave.
-    \end{itemize}
-  \end{columns}
-\end{frame}
-
-% ============ Kết luận ============
-\begin{frame}{Kết luận}
-  \begin{itemize}
-    \item Pipeline cổ điển trên CCPD: định vị \code{edge\_svm} top-1 đúng \acc{75.1\%}, nắn quad; lần chạy pipeline tách bằng CCA (config mặc định), projection tốt hơn ở E6.
-    \item Trên crop thật, bộ tách projection đúng hết \acc{62.6\%} biển; toàn pipeline chỉ \acc{19.5--21.9\%} (CCA--projection).
-    \item Nút thắt theo thứ tự ưu tiên:
-    \begin{enumerate}
-      \item \hl{Sinh ứng viên}: 21\% ảnh không có ứng viên đúng trong top-5 $\to$ thêm ứng viên theo màu, mẫu âm khó cho SVM.
-      \item \hl{Nắn}: quad lệch $\approx$ 16 px làm hỏng crop.
-      \item \hl{Tách}: ký tự Hán dính ``A'', mảnh viền ở mép.
-    \end{enumerate}
-    \item Mọi lựa chọn làm trên CCPD (nền xanh, 1 dòng, 7 ký tự); trên 139 ảnh biển VN (E8), định vị đạt 40; khá với ô tô 1 dòng, kém với biển 2 dòng và xe máy.
-  \end{itemize}
-\end{frame}
-
-% ============ Cảm ơn ============
-\begin{frame}[plain]
-  \begin{tikzpicture}[remember picture,overlay]
-    \fill[accent] (current page.south west) rectangle (current page.north east);
-    \node[text=white,align=center,text width=0.8\paperwidth] at (current page.center)
-      {{\fontsize{28}{32}\selectfont\bfseries Cảm ơn thầy và các bạn đã lắng nghe}\\[6mm]
-       {\large Xin mời thầy và các bạn đặt câu hỏi}};
-  \end{tikzpicture}
 \end{frame}
 
 \end{document}
