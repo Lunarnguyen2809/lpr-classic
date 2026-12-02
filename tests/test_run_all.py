@@ -398,8 +398,8 @@ def test_exp_vn_qualitative_writes_csv_and_figures(cfg, tmp_path, monkeypatch):
     img = _image(cfg)
     recs = [_vn_rec("vn_0001"), _vn_rec("vn_0002")]
     (tmp_path / "sources.csv").write_text(
-        "image_id,plate_colour,vehicle,n_lines,conditions\n"
-        "vn_0001,white,car,1,day\nvn_0002,yellow,truck,1,night\n", encoding="utf-8")
+        "image_id,source,plate_colour,vehicle,n_lines,conditions\n"
+        "vn_0001,kaggle_tanhphp,white,car,1,day\nvn_0002,kaggle_tanhphp,yellow,truck,1,night\n", encoding="utf-8")
     chosen = {"method": "edge_svm", "denoise": "bilateral"}
     monkeypatch.setattr(run_all, "_chosen", lambda c, name, col, runner, a: chosen[col])
     monkeypatch.setattr(run_all, "_load_svm", lambda c: object())
@@ -424,3 +424,10 @@ def test_exp_vn_qualitative_no_images_exits(cfg, monkeypatch):
     monkeypatch.setattr(run_all, "load_vn_records", lambda c: [])
     with pytest.raises(SystemExit):
         run_all.exp_vn_qualitative(cfg, argparse.Namespace(split="test", limit=None, config="x"))
+
+
+def test_filter_figure_pool_by_source():
+    df = pd.DataFrame({"image_id": ["a", "b", "c"]})
+    meta = {"a": {"source": "kaggle_tanhphp"}, "b": {"source": "kaggle_duydieunguyen"}}
+    assert list(run_all.filter_figure_pool(df, meta, ["kaggle_tanhphp"]).image_id) == ["a"]
+    assert len(run_all.filter_figure_pool(df, meta, [])) == 3

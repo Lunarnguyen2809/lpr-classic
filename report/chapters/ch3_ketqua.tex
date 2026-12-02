@@ -359,30 +359,30 @@ Tổng thời gian trung bình là 139.8 ms/ảnh (p95 262.2 ms). Định vị c
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.88\textwidth]{figures/vn_success.jpg}
-\caption[E8: biển một dòng định vị đúng]{E8, biển một dòng định vị đúng (hộp xanh lá: bbox thật, đỏ: ứng viên top-1). Mỗi hàng, từ trái sang phải: ảnh với hai hộp, biển sau nắn quad, ảnh nhị phân, crop \code{pred} và crop \code{gt} kèm hộp ký tự. Bốn hàng đầu tách tốt. Ở \code{vn\_0163} crop \code{gt} cho 0 ký tự dù biển rõ; ở \code{vn\_0182} (biển tối) các hộp ký tự lệch dù định vị đúng.}
+\caption[E8: biển một dòng định vị đúng]{E8, biển một dòng định vị đúng (hộp xanh lá: bbox thật, đỏ: ứng viên top-1). Mỗi hàng, từ trái sang phải: ảnh với hai hộp, biển sau nắn quad, ảnh nhị phân, crop \code{pred} và crop \code{gt} kèm hộp ký tự. Cả sáu ví dụ (\code{vn\_0075}, \code{0088}, \code{0091}, \code{0097}, \code{0098}, \code{0101}) đều định vị đúng và tách ra 8 hộp ký tự. Các hình E8 chỉ dùng ảnh có giấy phép Apache-2.0 (nguồn \code{kaggle\_tanhphp}); số liệu và bảng của E8 vẫn tính trên cả 139 ảnh.}
 \label{fig:e8-ok}
 \end{figure}
 
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.88\textwidth]{figures/vn_two_line.jpg}
-\caption[E8: biển hai dòng]{E8, biển hai dòng. Dù ứng viên top-1 đúng (\code{vn\_0072}, \code{vn\_0124}), bộ tách chỉ ra 3 hộp hoặc không ra hộp nào; \code{vn\_0102} không có ứng viên; ở \code{vn\_0149} ứng viên chỉ phủ dòng trên của biển.}
+\caption[E8: biển hai dòng]{E8, biển hai dòng. Chỉ \code{vn\_0092} có ứng viên top-1 đúng, nhưng bộ tách vẫn chỉ ra 4 hộp cho biển hai dòng; \code{vn\_0079}, \code{0108} và \code{0122} không có ứng viên; ở \code{vn\_0050} và \code{0063} ứng viên rơi vào cỏ và thân xe. Hình chỉ dùng ảnh Apache-2.0 (\code{kaggle\_tanhphp}); thống kê vẫn trên 139 ảnh.}
 \label{fig:e8-two}
 \end{figure}
 
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.88\textwidth]{figures/vn_loc_fail.jpg}
-\caption[E8: định vị sai]{E8, định vị sai (IoU dưới ngưỡng). Ứng viên top-1 rơi vào mặt đường, đèn xe, chân người, vùng chữ/biển khác trong ảnh đông xe (\code{vn\_0069}); ở \code{vn\_0152} và \code{vn\_0187} hộp chỉ phủ một phần biển.}
+\caption[E8: định vị sai]{E8, định vị sai (IoU dưới ngưỡng). Ứng viên top-1 rơi vào mặt đường (\code{vn\_0049}), nền phố (\code{vn\_0061}) và bánh/thân xe (\code{vn\_0090}); \code{vn\_0076} và \code{0123} không có ứng viên; ở \code{vn\_0109} hộp chỉ phủ dòng trên của biển. Hình chỉ dùng ảnh Apache-2.0 (\code{kaggle\_tanhphp}); thống kê vẫn trên 139 ảnh.}
 \label{fig:e8-loc}
 \end{figure}
 
 \textbf{Nhận xét.}
 \begin{itemize}
-  \item \textbf{Định vị là chỗ hỏng chính.} Chỉ 40/139 ảnh có ứng viên top-1 đạt. Trong sáu ví dụ ở Hình~\ref{fig:e8-loc}, các hộp sai nằm trên vùng nền nhiều cạnh (mặt đường, đèn, chân, vùng chữ/biển khác trong ảnh đông xe) hoặc chỉ phủ một phần biển, nên nắn quad sau đó cũng cắt thiếu. Biển xe máy hai dòng gần như luôn hỏng ở bước này (2/61), một số ảnh không có ứng viên nào.
+  \item \textbf{Định vị là chỗ hỏng chính.} Chỉ 40/139 ảnh có ứng viên top-1 đạt. Trong sáu ví dụ ở Hình~\ref{fig:e8-loc}, các hộp sai nằm trên vùng nền nhiều cạnh (mặt đường, nền phố, bánh xe), chỉ phủ một phần biển, hoặc không có ứng viên nào, nên nắn quad sau đó cũng cắt thiếu. Biển xe máy hai dòng gần như luôn hỏng ở bước này (2/61), một số ảnh không có ứng viên nào.
   \item \textbf{Biển ô tô một dòng nền trắng chạy khá tốt} (Hình~\ref{fig:e8-ok}): ký tự được tách thành 7--9 hộp, kể cả dấu chấm và dấu gạch, không cần khuôn 7 vị trí.
   \item \textbf{Biển hai dòng tách sai ngay cả khi có hộp tốt:} chỉ 3/95 ảnh đạt trên crop \code{gt} (Hình~\ref{fig:e8-two}). Một nguyên nhân hợp lý là biển gần vuông bị nắn thành $220\times 70$ nên méo, và \code{split\_lines} được chỉnh trên CCPD; chúng tôi không có thí nghiệm cô lập (ví dụ nắn theo tỉ lệ riêng) để khẳng định.
-  \item \textbf{Crop theo bbox khác nắn quad:} ở 20 ảnh, crop \code{gt} cho 0 ký tự trong khi crop \code{pred} cho ít nhất một hộp (ví dụ \code{vn\_0163}, \code{vn\_0182} ở Hình~\ref{fig:e8-ok}), nên số ``tách đạt trên \code{gt}'' không phải trần của bộ tách.
+  \item \textbf{Crop theo bbox khác nắn quad:} ở 20 ảnh, crop \code{gt} cho 0 ký tự trong khi crop \code{pred} cho ít nhất một hộp, nên số ``tách đạt trên \code{gt}'' không phải trần của bộ tách.
   \item \textbf{Biển màu và ảnh ban đêm.} Biển vàng, xanh, đỏ đều không được định vị đạt, phù hợp với dự đoán rằng SVM chỉ học trên biển xanh của CCPD, nhưng $n$ quá nhỏ để kết luận. Ảnh ban đêm có kết quả lẫn lộn (định vị đạt 17/39 ảnh có thẻ \code{night}, so với 23/100 ảnh còn lại; tách đạt trên crop \code{gt} 9/39 so với 24/100); chúng tôi chưa tìm hiểu nguyên nhân.
 \end{itemize}
 

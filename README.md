@@ -100,7 +100,7 @@ PYTHONPATH=src python experiments/run_all.py --exp localization
 PYTHONPATH=src python experiments/run_all.py --exp rectify
 PYTHONPATH=src python experiments/run_all.py --exp runtime
 
-# E8: định tính trên ảnh VN (cần data/vn_custom/images/ cục bộ); ghi results/figures/vn/vn_*.png và tables/e8_vn.csv
+# E8: định tính trên ảnh VN (cần data/vn_custom/images/ cục bộ); ghi results/figures/vn/vn_*.png và tables/e8_vn.csv; ví dụ trong hình chỉ chọn từ nguồn ở `e8.figure_sources` (config/default.yaml, mặc định `kaggle_tanhphp`, Apache-2.0), bảng vẫn tính trên mọi ảnh
 PYTHONPATH=src python experiments/run_all.py --exp vn_qualitative
 ```
 

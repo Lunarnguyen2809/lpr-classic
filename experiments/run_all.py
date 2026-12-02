@@ -828,6 +828,15 @@ def vn_selections(df: pd.DataFrame) -> dict[str, list[str]]:
     return {k: v for k, v in sel.items() if v}
 
 
+def filter_figure_pool(df: pd.DataFrame, meta: dict[str, dict], sources: list[str]) -> pd.DataFrame:
+    """Giới hạn nhóm ứng viên cho hình minh họa theo cột source của sources.csv (sources rỗng = giữ hết).
+
+    Chỉ ảnh hưởng việc chọn ví dụ vẽ hình; bảng e8_vn.csv và thống kê vẫn tính trên mọi ảnh."""
+    if not sources:
+        return df
+    return df[df["image_id"].map(lambda i: meta.get(i, {}).get("source", "") in set(sources))]
+
+
 def _scaled_roi(img: np.ndarray, rec: PlateRecord, top1: Candidate | None):
     """Cắt ảnh quanh bbox thật (+ top-1) với lề bằng cạnh dài của biển, co về E8_CROP_W.
 
@@ -935,7 +944,9 @@ def exp_vn_qualitative(cfg: dict, args: argparse.Namespace) -> None:
               "seg_fail": "định vị đúng, tách không hợp lý", "two_line": "biển 2 dòng",
               "colour": "biển màu (vàng, xanh, đỏ, ngoại giao)", "night": "ảnh ban đêm"}
     fdir = os.path.join(cfg["paths"]["results"], "figures", "vn")
-    for name, ids in vn_selections(df).items():
+    fdf = filter_figure_pool(df, meta, get(cfg, "e8.figure_sources", []))
+    print(f"hình minh họa: chọn ví dụ từ {len(fdf)}/{len(df)} ảnh (nguồn {get(cfg, 'e8.figure_sources', []) or 'mọi nguồn'})")
+    for name, ids in vn_selections(fdf).items():
         items = [(*keep[i][:2], keep[i][2], read_image(keep[i][0].path)) for i in ids]
         fpath = os.path.join(fdir, f"vn_{name}.png")
         save_vn_figure(items, fpath, f"E8 {titles[name]} (localize={method}+{dn}, segment={E8_SEGMENTER})")
