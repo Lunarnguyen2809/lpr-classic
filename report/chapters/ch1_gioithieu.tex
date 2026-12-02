@@ -59,7 +59,7 @@ Ngoài ra có 187 ảnh biển số Việt Nam, chỉ dùng cho đánh giá đ�
 \textbf{Cách dự án xử lý dữ liệu.}
 \begin{itemize}
   \item Chỉ dùng các bộ dữ liệu công khai ở trên. Dự án không tự chụp ảnh xe hay người ở nơi công cộng.
-  \item Ảnh CCPD (\code{data/raw/}, \code{data/ccpd\_subset/}), ảnh biển Việt Nam (\code{data/vn\_custom/images/}) và ảnh ứng viên (\code{data/vn\_custom/candidates/}) nằm trong \code{.gitignore}, không đưa lên GitHub; các tệp nhãn và metadata dạng CSV vẫn nằm trong kho. Ảnh chỉ được chia sẻ cho giảng viên qua Google Drive để kiểm tra bài, không công bố rộng rãi.
+  \item Ảnh CCPD (\code{data/raw/}, \code{data/ccpd\_subset/}), ảnh biển Việt Nam (\code{data/vn\_custom/images/}) và ảnh ứng viên (\code{data/vn\_custom/candidates/}) nằm trong \code{.gitignore}, ảnh gốc không đưa lên GitHub; các hình minh họa trong báo cáo chỉ dùng ảnh của bộ tanhphp (Apache 2.0); các tệp nhãn và metadata dạng CSV vẫn nằm trong kho. Ảnh chỉ được chia sẻ cho giảng viên qua Google Drive để kiểm tra bài, không công bố rộng rãi.
   \item Ảnh lấy bằng Brave không dùng để chỉnh tham số, không dùng để huấn luyện và chưa có hộp biển, nên chưa tham gia kết quả nào (mục~\ref{sec:data}).
   \item Pipeline dừng ở bước tách ký tự, chưa có OCR (mục~\ref{sec:problem}), nên không sinh ra chuỗi biển cho ảnh Việt Nam. Với ảnh Việt Nam, nhãn lưu chỉ là hộp biển. Riêng CCPD, \code{data/annotations.csv} có chuỗi biển (đọc từ tên file gốc của bộ dữ liệu) để đo độ đúng; đây là dữ liệu của bộ công khai và chỉ dùng trong nghiên cứu.
 \end{itemize}
