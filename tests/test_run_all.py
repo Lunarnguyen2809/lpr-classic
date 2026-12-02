@@ -431,3 +431,16 @@ def test_filter_figure_pool_by_source():
     meta = {"a": {"source": "kaggle_tanhphp"}, "b": {"source": "kaggle_duydieunguyen"}}
     assert list(run_all.filter_figure_pool(df, meta, ["kaggle_tanhphp"]).image_id) == ["a"]
     assert len(run_all.filter_figure_pool(df, meta, [])) == 3
+
+
+def test_filter_figure_pool_string_raises():
+    df = pd.DataFrame({"image_id": ["a"]})
+    with pytest.raises(ValueError, match="figure_sources"):
+        run_all.filter_figure_pool(df, {}, "kaggle_tanhphp")
+
+
+def test_filter_figure_pool_empty_warns(capsys):
+    df = pd.DataFrame({"image_id": ["a"]})
+    out = run_all.filter_figure_pool(df, {"a": {"source": "x"}}, ["kaggle_tanhphp"])
+    assert out.empty
+    assert "CẢNH BÁO" in capsys.readouterr().out

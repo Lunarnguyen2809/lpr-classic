@@ -832,9 +832,15 @@ def filter_figure_pool(df: pd.DataFrame, meta: dict[str, dict], sources: list[st
     """Giới hạn nhóm ứng viên cho hình minh họa theo cột source của sources.csv (sources rỗng = giữ hết).
 
     Chỉ ảnh hưởng việc chọn ví dụ vẽ hình; bảng e8_vn.csv và thống kê vẫn tính trên mọi ảnh."""
+    if isinstance(sources, str):
+        raise ValueError(f"e8.figure_sources phải là danh sách (list), nhận chuỗi {sources!r}; ví dụ [{sources!r}]")
     if not sources:
         return df
-    return df[df["image_id"].map(lambda i: meta.get(i, {}).get("source", "") in set(sources))]
+    allowed = set(sources)
+    out = df[df["image_id"].map(lambda i: meta.get(i, {}).get("source", "") in allowed)]
+    if out.empty:
+        print(f"CẢNH BÁO: không ảnh nào thuộc nguồn {sorted(allowed)}, hình minh họa sẽ trống (kiểm tra e8.figure_sources)")
+    return out
 
 
 def _scaled_roi(img: np.ndarray, rec: PlateRecord, top1: Candidate | None):
