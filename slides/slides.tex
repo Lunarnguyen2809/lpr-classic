@@ -255,6 +255,28 @@
   \end{columns}
 \end{frame}
 
+% ============ Định vị từng bước ============
+\begin{frame}{Định vị từng bước}
+  \centering
+  \includegraphics[width=\linewidth]{figures/loc_steps.png}\\[2mm]
+  \begin{columns}[T]
+    \column{0.96\textwidth}
+    {\small Sobel-x $\to$ Otsu $\to$ \emph{close} $\to$ ứng viên: \hl{biển nằm trong vùng nhiều cạnh đứng}, nối lại thành một khối. Khối này vẫn lẫn lưới tản nhiệt và logo, nên cần bộ lọc ở bước sau.}\\[2mm]
+    {\scriptsize\color{muted} Ảnh \code{base\_0027} (CCPD), tập test, tham số \code{config/default.yaml}, chạy trên ảnh đầy đủ, hình chỉ cắt dải quanh biển. Ô 3 chỉ là mặt nạ của kernel chính $21\times5$; ô 4 là 5 ứng viên sau đa tỉ lệ + NMS, trước khi xếp lại bằng SVM.}
+  \end{columns}
+\end{frame}
+
+% ============ Một ca thành công ============
+\begin{frame}{Một ca thành công từ đầu đến cuối}
+  \centering
+  \includegraphics[height=0.5\textheight,keepaspectratio]{figures/e2e_success.png}\\[2mm]
+  \begin{columns}[T]
+    \column{0.96\textwidth}
+    {\small Top-1 sau SVM đúng (IoU 0.72), \hl{warp quad} đưa biển nghiêng về $220\times70$, Otsu rồi CCA cho đủ \hl{7 hộp}, đúng cả 7 vị trí (\code{all\_correct}).}\\[2mm]
+    {\scriptsize\color{muted} Ảnh \code{base\_0027} (CCPD), tập test. Ca chọn để minh họa, không đại diện: chỉ 19.5\% ảnh đi hết pipeline đúng.}
+  \end{columns}
+\end{frame}
+
 % ============ HOG + SVM + E3 ============
 \begin{frame}{Xếp hạng lại bằng HOG + SVM (E3)}
   \begin{columns}[T]
@@ -283,7 +305,7 @@
       \item \code{tilt}: bbox không bù được nghiêng, \code{count\_match} 0.000 so với 0.429.
     \end{itemize}
     \column{0.56\textwidth}
-    {\small\bfseries Tập test, toàn pipeline}\\[1mm]
+    {\small\bfseries Tập test}\\[1mm]
     \small
     \setlength{\tabcolsep}{3pt}\begin{tabularx}{\linewidth}{lCC}
       \rowcolor{accent}\hd{Chỉ số} & \hd{bbox} & \hd{Quad}\\
@@ -295,7 +317,7 @@
     \end{tabularx}
     \vspace{2mm}
 
-    {\footnotesize\color{muted} \code{blur} là ngoại lệ (16 ảnh, chênh 1--2 ảnh, chưa kết luận). \code{approxpoly} so với \code{minarearect}: khác biệt nhỏ, $p=0.46$.}
+    {\footnotesize\color{muted} \code{blur} là ngoại lệ (16 ảnh, chênh 1--2 ảnh, chưa kết luận). \code{approxpoly} so với \code{minarearect}: khác biệt nhỏ ($p=0.46$, trên tune, 128 ảnh).}
   \end{columns}
 \end{frame}
 % ============ Nhị phân hóa: phương pháp ============
