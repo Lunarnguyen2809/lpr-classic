@@ -58,3 +58,7 @@ evaluate:
   iou_threshold: 0.5
   char_iou_threshold: 0.5
   char_center_max_width_ratio: 0.6         # luật tâm chỉ cho hộp hẹp: tâm trong khuôn và rộng ≤ 0.6× rộng khuôn, để số "1" trúng (SPEC 9.3)
+e8:
+  # Hình minh họa E8 chỉ chọn ví dụ từ các nguồn này (cột source của sources.csv; [] = mọi nguồn).
+  # Chỉ ảnh Apache-2.0 được đưa lên repo công khai; bảng và thống kê vẫn tính trên toàn bộ ảnh VN.
+  figure_sources: [kaggle_tanhphp]
