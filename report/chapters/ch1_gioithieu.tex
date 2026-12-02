@@ -6,7 +6,41 @@
 
 Bài toán được đặt trong ngữ cảnh một hệ thống kiểm soát xe ra vào bãi gửi xe. Camera cố định chụp xe; hệ thống cần định vị biển số, nắn biển về hình chữ nhật chuẩn, rồi tách từng ký tự để chuẩn bị cho bước nhận dạng ký tự (OCR) về sau. Với mỗi ảnh đầu vào, đầu ra giữa kỳ gồm hộp biển số, ảnh biển đã nắn và danh sách hộp ký tự.
 
-Dự án chỉ dùng xử lý ảnh cổ điển, không dùng học sâu. Các nội dung nằm ngoài phạm vi giữa kỳ là nhận dạng ký tự, mô hình học sâu, giao diện web, và biển hai dòng trong đánh giá định lượng. Pipeline gồm các bước: tiền xử lý, định vị biển, nắn phối cảnh, nhị phân hóa và tách ký tự. Ngoài ra, báo cáo có phân tích hệ màu của biển (thí nghiệm E1) để tìm ý tưởng cho khâu sinh ứng viên.
+Dự án chỉ dùng xử lý ảnh cổ điển, không dùng học sâu. Pipeline gồm các bước: tiền xử lý, định vị biển, nắn phối cảnh, nhị phân hóa và tách ký tự. Ngoài ra, báo cáo có phân tích hệ màu của biển (thí nghiệm E1) để tìm ý tưởng cho khâu sinh ứng viên.
+
+\section{Phạm vi giữa kỳ}
+\label{sec:scope}
+
+Bảng~\ref{tab:scope} đối chiếu bốn nhóm kỹ thuật yêu cầu ở giữa kỳ với phần việc nhóm đã thực hiện và vị trí trình bày trong báo cáo.
+
+\begin{table}[htbp]
+\centering
+\caption{Đối chiếu yêu cầu giữa kỳ với nội dung đã thực hiện.}
+\label{tab:scope}
+\small
+\rowcolors{2}{white}{tablerowalt}
+\arrayrulecolor{tableheader}
+\begin{tabularx}{\textwidth}{p{3.5cm}Xp{3.2cm}}
+\hline
+\rowcolor{tableheader} \tblhd{Yêu cầu giữa kỳ} & \tblhd{Kỹ thuật đã dùng} & \tblhd{Mục, thí nghiệm} \\
+\hline
+Biểu diễn ảnh, kênh màu, hệ màu &
+Đổi BGR sang ảnh xám cho định vị và tách ký tự; đổi sang HSV để tạo mặt nạ màu biển khi tìm bốn góc; so sánh 7 kênh (xám, HSV, Lab) &
+Mục~\ref{sec:color}, \ref{sec:rectify}; E1 (mục~\ref{sec:e1}) \\
+Thao tác điểm ảnh, biến đổi hình học, lọc và khử nhiễu &
+CLAHE, ngưỡng Otsu và adaptive; resize, homography nắn biển về $220\times 70$; lọc Gauss, trung vị, song phương; Sobel &
+Mục~\ref{sec:preprocess}, \ref{sec:rectify}, \ref{sec:binarize}; E2, E4 \\
+Hình thái học &
+Phép đóng kernel ngang đa tỉ lệ và phép mở khi sinh ứng viên; phép mở $2\times 2$ sau nhị phân hóa; đóng và mở mặt nạ HSV &
+Mục~\ref{sec:edge}, \ref{sec:rectify}, \ref{sec:binarize}; E3 \\
+Phân đoạn vùng hoặc phát hiện bằng đặc trưng cổ điển &
+Cả hai hướng: tách ký tự bằng thành phần liên thông (CCA) và chiếu theo cột; xếp hạng ứng viên bằng HOG + SVM &
+Mục~\ref{sec:hogsvm}, \ref{sec:segment}; E3, E5, E6 \\
+\hline
+\end{tabularx}
+\end{table}
+
+Ngoài phạm vi giữa kỳ, để lại cho cuối kỳ: nhận dạng ký tự (OCR), mô hình học sâu, giao diện web, đánh giá định lượng biển hai dòng và sinh ứng viên theo màu dựa trên kết quả E1.
 
 \section{Dữ liệu}
 \label{sec:data}
