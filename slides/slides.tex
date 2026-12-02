@@ -322,29 +322,29 @@
   \end{columns}
 \end{frame}
 % ============ Nhị phân hóa: phương pháp ============
-\begin{frame}{Nhị phân hóa: Otsu và adaptive cho kết quả tương đương (E5)}
+\begin{frame}{Nhị phân hóa (E5): Otsu và adaptive tương đương}
   \setbeamerfont{itemize/enumerate body}{size=\small}
   \begin{columns}[T]
     \column{0.47\textwidth}
-    {\small \textbf{Otsu}: một ngưỡng $t^{*}=\arg\max_{t}\omega_0\omega_1(\mu_0-\mu_1)^2$ cho cả biển.\
-    \textbf{Adaptive}: $T(x,y)=m_G(x,y)-C$, $25\times25$, $C=7$.}\[1mm]
-    {\small\bfseries \code{all\_correct}, test, crop \code{gt}, CCA}\[1mm]
+    {\small \textbf{Otsu}: một ngưỡng $t^{*}=\arg\max_{t}\omega_0\omega_1(\mu_0-\mu_1)^2$ cho cả biển.\\
+    \textbf{Adaptive}: $T(x,y)=m_G(x,y)-C$, $25\times25$, $C=7$.}\\[1mm]
+    {\small\bfseries \code{all\_correct}, test, crop \code{gt}, CCA}\\[1mm]
     \small
     \setlength{\tabcolsep}{3pt}\begin{tabularx}{\linewidth}{lcCC}
-      \rowcolor{accent}\hd{Nhóm} & \hd{$n$} & \hd{Otsu} & \hd{Adaptive}\
-      base & 350 & \textbf{0.666} & 0.611\
-      \rowcolor{accentlight}blur & 28 & \textbf{0.143} & 0.071\
-      challenge & 28 & 0.143 & \textbf{0.214}\
-      \rowcolor{accentlight}db & 28 & \textbf{0.393} & 0.250\
-      tilt & 28 & \textbf{0.286} & 0.214\
-      \rowcolor{accentlight}\textbf{ALL} & 462 & \textbf{0.563} & 0.509\
+      \rowcolor{accent}\hd{Nhóm} & \hd{$n$} & \hd{Otsu} & \hd{Adaptive}\\
+      base & 350 & \textbf{0.666} & 0.611\\
+      \rowcolor{accentlight}blur & 28 & \textbf{0.143} & 0.071\\
+      challenge & 28 & 0.143 & \textbf{0.214}\\
+      \rowcolor{accentlight}db & 28 & \textbf{0.393} & 0.250\\
+      tilt & 28 & \textbf{0.286} & 0.214\\
+      \rowcolor{accentlight}\textbf{ALL} & 462 & \textbf{0.563} & 0.509\\
     \end{tabularx}
     \begin{itemize}
       \item Theo cặp: 90 / 65 biển, $p\approx0.054$.
       \item Tune ngược lại (0.540 / 0.566) $\Rightarrow$ \hl{coi là hòa}, giữ Otsu.
     \end{itemize}
     \column{0.51\textwidth}
-    \centering\includegraphics[width=\linewidth,height=0.45\textheight,keepaspectratio]{figures/e5_binarize.jpg}\[-1mm]
+    \centering\includegraphics[width=\linewidth,height=0.45\textheight,keepaspectratio]{figures/e5_binarize.jpg}\\[-1mm]
     \raggedright
     {\footnotesize\color{muted} Ảnh gốc | adaptive | Otsu. Vạch đỏ: khuôn 7 vị trí.}
     \vspace{1mm}
@@ -354,8 +354,6 @@
     {\footnotesize\color{muted} Lỗi adaptive đã sửa: biển xanh chữ trắng ra ký tự \emph{viền rỗng}; dùng Otsu đoán cực tính rồi \code{THRESH\_BINARY\_INV}.}
   \end{columns}
 \end{frame}
-
-% ============ E5 kết quả ============
 
 % ============ Tách ký tự: phương pháp ============
 \begin{frame}{Tách ký tự: CCA và projection}
@@ -380,8 +378,6 @@
   \vspace{2mm}
   {\small\color{muted} Mọi ngưỡng tính theo tỉ lệ kích thước biển; tham số thí nghiệm lấy từ config.}
 \end{frame}
-
-% ============ Tinh chỉnh trên tune ============
 
 % ============ E6 ============
 \begin{frame}{E6: projection tốt hơn CCA, ổn định trên cả hai tập}
@@ -409,7 +405,6 @@
     {\footnotesize\color{muted} Ảnh gốc | CCA | projection. CCA cắt đều khối ``06'' dính nhiễu thành 3 hộp; projection không bị nhưng hay thừa hộp ở mép, và cắt ``H'' thành hai nét.}
   \end{columns}
 \end{frame}
-% ============ E7 thời gian ============
 % ============ E8 ============
 \begin{frame}{E8: biển Việt Nam, chỉ đánh giá định tính}
   \setbeamerfont{itemize/enumerate body}{size=\small}
@@ -422,7 +417,7 @@
       \item Định vị theo loại xe: xe máy 2/61, ô tô 34/66, xe tải 4/12.
     \end{itemize}
     \column{0.51\textwidth}
-    \centering\includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{figures/vn_two_line.jpg}\[-1mm]
+    \centering\includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{figures/vn_two_line.jpg}\\[-1mm]
     {\scriptsize\color{muted} Biển 2 dòng: chỉ \code{vn\_0092} định vị đúng mà vẫn tách 4 hộp; 5 ảnh kia sai hoặc không có ứng viên. Hình chỉ dùng ảnh Apache-2.0 (tanhphp); số liệu trên 139 ảnh.}
   \end{columns}
 \end{frame}
@@ -464,12 +459,10 @@
     \end{itemize}
     \column{0.34\textwidth}
     \centering
-    \includegraphics[height=0.58\textheight]{figures/loc_rank_cands.png}\[-1mm]
+    \includegraphics[height=0.58\textheight]{figures/loc_rank_cands.png}\\[-1mm]
     {\footnotesize\color{muted} \code{loc\_rank}: ứng viên đỏ, bbox thật xanh. Top-1 là chữ hãng xe, biển thật ở hạng 2.}
   \end{columns}
 \end{frame}
-
-% ============ gt -> pred ============
 
 % ============ Hạn chế ============
 \begin{frame}{Hạn chế và hướng cải thiện}
