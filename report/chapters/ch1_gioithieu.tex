@@ -15,6 +15,23 @@ Dữ liệu là một tập con của CCPD2019 \cite{ccpd} gồm 660 ảnh có b
 
 Ngoài ra có 187 ảnh biển số Việt Nam, chỉ dùng cho đánh giá định tính (thí nghiệm E8): 75 ảnh từ bộ Kaggle \code{tanhphp/vietnamese-license-plates} (Apache-2.0), 64 ảnh từ bộ Kaggle \code{duydieunguyen/licenseplates} (license không rõ, chỉ dùng nội bộ) và 48 ảnh lấy bằng tìm kiếm ảnh Brave rồi lọc tay. Ảnh gốc không nằm trong kho mã vì license, kho chỉ giữ metadata. Các ảnh này không dùng để chỉnh ngưỡng, không dùng làm mẫu huấn luyện và không tính vào bảng số liệu, vì phần lớn là biển hai dòng, nhiều biển xe máy, hình dạng gần vuông, khác hẳn phân bố của CCPD. Hiện mới có hộp biển (bbox) cho 139 ảnh Kaggle nên E8 chạy trên 139 ảnh này; 48 ảnh lấy từ Brave chờ gán bbox.
 
+\section{Pháp lý và quyền riêng tư trong xử lý dữ liệu}
+\label{sec:privacy}
+
+\textbf{Giấy phép và điều khoản của từng nguồn.} Kho mã CCPD \cite{ccpd} được GitHub nhận diện giấy phép MIT; README của kho không nêu thêm điều khoản riêng cho ảnh (chúng tôi không tìm thấy mục điều kiện sử dụng dữ liệu). Vì giấy phép của kho mã chưa chắc bao trùm ảnh, chúng tôi chỉ dùng CCPD cho mục đích học tập và nghiên cứu, không phân phối lại. Bộ Kaggle \code{tanhphp/vietnamese-license-plates} \cite{kaggle_tanh} khai báo giấy phép Apache 2.0, mô tả là ảnh thu thập thủ công từ Google Images rồi tự gán nhãn bằng Roboflow. Bộ \code{duydieunguyen/licenseplates} \cite{kaggle_duy} khai báo giấy phép ``Unknown'' và mô tả là dữ liệu thu từ internet và chụp thực tế; vì không rõ giấy phép nên chúng tôi coi đây là dữ liệu chỉ dùng nội bộ. Lưu ý Apache 2.0 ở bộ thứ nhất do người đăng khai báo, còn quyền của chủ sở hữu các ảnh gốc trên Google Images thì không được xác nhận. Các ảnh tìm bằng Brave Image Search lấy từ nhiều trang web khác nhau, mỗi ảnh được gắn nhãn \code{internal\_only} và giữ URL gốc trong \code{data/vn\_custom/sources.csv}.
+
+\textbf{Biển số là dữ liệu cá nhân.} Theo Nghị định 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân (ban hành 17/4/2023, hiệu lực từ 1/7/2023) \cite{nd13}, dữ liệu cá nhân là thông tin dưới dạng ký hiệu, chữ viết, chữ số, hình ảnh, âm thanh hoặc dạng tương tự trên môi trường điện tử, gắn liền với một con người cụ thể hoặc giúp xác định một con người cụ thể. Biển số gắn với chủ xe đã đăng ký, nên ảnh biển số kèm bối cảnh có thể giúp xác định một người; ảnh xe còn có thể chứa khuôn mặt người lái hay người đi đường. Chúng tôi không phải chuyên gia pháp lý và không kết luận từng ảnh có phải dữ liệu cá nhân theo luật hay không; chúng tôi chọn cách thận trọng là xử lý ảnh biển số như dữ liệu có thể nhận dạng được.
+
+\textbf{Cách dự án xử lý dữ liệu.}
+\begin{itemize}
+  \item Chỉ dùng các bộ dữ liệu công khai ở trên. Dự án không tự chụp ảnh xe hay người ở nơi công cộng.
+  \item Thư mục \code{data/} (ảnh CCPD, ảnh biển Việt Nam và ảnh ứng viên) nằm trong \code{.gitignore}, không đưa lên GitHub; kho chỉ giữ nhãn và metadata. Ảnh chỉ được chia sẻ cho giảng viên qua Google Drive để kiểm tra bài, không công bố rộng rãi.
+  \item Ảnh lấy bằng Brave không dùng để chỉnh tham số, không dùng để huấn luyện và chưa có hộp biển, nên chưa tham gia kết quả nào (mục~\ref{sec:data}).
+  \item Pipeline dừng ở bước tách ký tự, chưa có OCR (mục~\ref{sec:problem}), nên không sinh ra chuỗi biển cho ảnh Việt Nam. Với ảnh Việt Nam, nhãn lưu chỉ là hộp biển. Riêng CCPD, \code{data/annotations.csv} có chuỗi biển (đọc từ tên file gốc của bộ dữ liệu) để đo độ đúng; đây là dữ liệu của bộ công khai và chỉ dùng trong nghiên cứu.
+\end{itemize}
+
+\textbf{Khuyến nghị nếu triển khai thật.} Hệ thống kiểm soát xe ra vào bãi gửi xe sẽ thu thập thường xuyên ảnh biển số và có thể cả mặt người, nên cần: (1) thông báo rõ cho người dùng, ví dụ biển báo ở cổng ra vào, nêu mục đích và thời gian lưu, đồng thời xem xét căn cứ pháp lý để xử lý theo Nghị định 13/2023/NĐ-CP, trong đó có sự đồng ý của chủ thể dữ liệu khi cần; (2) chỉ thu thập và lưu mức cần thiết cho mục đích kiểm soát ra vào, đặt thời hạn lưu và xóa tự động khi hết hạn; (3) che hoặc làm mờ biển số và khuôn mặt trong ảnh dùng để gỡ lỗi hay chia sẻ nội bộ, ưu tiên lưu chuỗi biển đã mã hóa hoặc băm khi chỉ cần đối chiếu; (4) phân quyền truy cập, ghi nhật ký truy cập và mã hóa dữ liệu khi lưu trữ và truyền; (5) không dùng dữ liệu cho mục đích khác (ví dụ theo dõi vị trí cá nhân) và không công bố lại bộ ảnh thu được.
+
 \section{Chia tập tune và test}
 \label{sec:split}
 
