@@ -21,17 +21,17 @@ Link GitHub ghi ở: file 5 (bắt buộc), đính kèm Classroom, báo cáo (1 
 
 ## Checklist
 
-- [ ] Hỏi user: số nhóm, tên trưởng nhóm, link vào slide có/không, file 5 .md hay .docx
-- [ ] Xem thay đổi chưa commit trong `report/main.tex` (hỏi user trước khi đụng)
-- [ ] Nhánh mới `submit/classroom` từ main mới nhất
-- [ ] Có `models/svm.joblib` chưa; chưa → `train_hog_svm.py`
-- [ ] Chạy lại `run_all.py --exp all --split test` → đủ CSV E0–E8 trong `results/tables`
-- [ ] Đối chiếu từng số trong CSV với bảng trong `report/main.tex`; lệch → tìm nguyên nhân, báo user, chưa sửa báo cáo
-- [ ] Bổ sung `notebooks/02_pipeline_demo.ipynb`: mục "Kết quả E0–E8" (đọc CSV, bảng + hình chính, ghi chú bảng tương ứng trong báo cáo); cell cuối xuất `ketqua.txt`
-- [ ] Chạy lại toàn bộ notebook (`jupyter nbconvert --execute --inplace`), lưu output, kiểm tra < 5MB
-- [ ] Viết file 5 từ README §1, §3, §4, §5 (phân công theo issue #9–#16)
-- [ ] Thêm dòng link GitHub vào báo cáo (+ slide nếu user muốn); user biên dịch lại trên Overleaf
-- [ ] Đóng zip file 3, kiểm tra < 5MB, giải nén vào thư mục tạm + `pip install -e .` + `pytest` chạy được
-- [ ] Review độc lập (subagent) toàn bộ file 1–6 + số liệu khớp
-- [ ] Sync docs (README mục notebook/kết quả nếu đổi), commit, PR → Bích review/merge
-- [ ] Gom file đặt tên đúng vào thư mục `submission/` (gitignore) ; 1 người đại diện upload
+- [x] Hỏi user: số nhóm, tên trưởng nhóm, link vào slide có/không, file 5 .md hay .docx
+- [x] Xem thay đổi chưa commit trong `report/main.tex` (hỏi user trước khi đụng)
+- [x] Nhánh mới `submit/classroom` từ main mới nhất
+- [x] Có `models/svm.joblib` chưa; chưa → `train_hog_svm.py`
+- [x] Chạy lại `run_all.py --exp all --split test` → đủ CSV E0–E8 trong `results/tables`
+- [x] Đối chiếu từng số trong CSV với bảng trong `report/main.tex`; lệch → tìm nguyên nhân, báo user, chưa sửa báo cáo
+- [x] Bổ sung `notebooks/02_pipeline_demo.ipynb`: mục "Kết quả E0–E8" (đọc CSV, bảng + hình chính, ghi chú bảng tương ứng trong báo cáo); cell cuối xuất `ketqua.txt`
+- [x] Chạy lại toàn bộ notebook (`jupyter nbconvert --execute --inplace`), lưu output, kiểm tra < 5MB
+- [x] Viết file 5 từ README §1, §3, §4, §5 (phân công theo issue #9–#16)
+- [ ] Thêm dòng link GitHub vào báo cáo (đã thêm vào main.tex; CÒN: user biên dịch lại trên Overleaf; slide: chờ user quyết)
+- [x] Đóng zip file 3, kiểm tra < 5MB, giải nén vào thư mục tạm + `pip install -e .` + `pytest` chạy được
+- [x] Review độc lập (subagent) toàn bộ file 1–6 + số liệu khớp
+- [x] Sync docs (README mục notebook/kết quả nếu đổi), commit, PR → Bích review/merge
+- [ ] Gom file đặt tên đúng vào `submission/` (đã có 5/6, thiếu report.pdf); 1 người đại diện upload

@@ -4,7 +4,6 @@
 
 - Môn học: MAT3562E – Thị giác máy tính, học kỳ 1 năm học 2026–2027, giảng viên TS. Cao Văn Chung
 - Đề tài: Dự án 9 – Phát hiện biển số xe và tách ký tự bằng xử lý ảnh cổ điển (không dùng học sâu)
-- Nhóm trưởng nộp bài: Nguyễn Ngọc Bích
 
 Tài liệu này gồm thông tin nhóm (mục 1–4) và hướng dẫn chạy lại để thầy kiểm tra chương trình (mục 5–10). Nếu chỉ cần chạy nhanh: làm lần lượt các bước 0 → 5 của mục 5; đối chiếu kết quả với mục 7.
 
@@ -218,7 +217,7 @@ Thêm `--inplace` thay cho `--output` nếu muốn ghi đè chính notebook. K�
 ```
 python experiments/triage_failures.py
 ```
-Tham số: `--split {tune,test}` (mặc định `test`), `--limit N`, `--config`, `--crop {...}` (mặc định `quad`), `--binarize`, `--segmenter` (mặc định theo config: Otsu, CCA), `--no-images` (bỏ lưới debug và biểu đồ, chạy nhanh hơn). Cần bảng E2/E3 (tự sinh nếu thiếu) và `models/svm.joblib`; chạy lại định vị trên ảnh tune và test nên mất thêm vài phút (chưa đo).
+Tham số: `--split {tune,test}` (mặc định `test`), `--limit N`, `--config`, `--crop {...}` (mặc định `quad`), `--binarize`, `--segmenter` (mặc định theo config: Otsu, CCA), `--no-images` (bỏ lưới debug và biểu đồ, chạy nhanh hơn). Cần chạy E0 trước (`--exp predict`, ghi `results/predictions/*.csv` mà script đọc trực tiếp; thiếu thì báo `FileNotFoundError`), cần bảng E2/E3 (tự sinh nếu thiếu) và `models/svm.joblib`; chạy lại định vị trên ảnh tune và test nên mất thêm vài phút (chưa đo).
 
 File ra trong `results/`: `tables/triage_stage_counts.csv`, `triage_gt_vs_pred.csv`, `triage_loc_subtags.csv`, `triage_stage_meta.csv`, `triage_per_image.csv`, `triage_thresholds.csv`; ảnh lỗi mẫu `failures/<bước lỗi>/*.png` (5 bước); hình `figures/triage_stages.png`.
 
@@ -260,12 +259,12 @@ Ghi chú từng thí nghiệm:
 
 ## 7. Kết quả mong đợi (để đối chiếu)
 
-Số liệu chất lượng (P, R, F1, tỉ lệ, sai số góc, số đếm) **tái lập đúng** khi chạy lại với seed 42 và cùng dữ liệu (nhóm đã chạy lại toàn bộ E0–E7 và đối chiếu với số trong báo cáo: trùng hoàn toàn). Riêng **thời gian (cột `ms`, E7) phụ thuộc máy và tải CPU**, chỉ so sánh tương đối giữa các bước (xem thứ tự lớn nhỏ), không so tuyệt đối. Số làm tròn 3 chữ số như báo cáo; trong bảng sau "test" là 462 ảnh, dòng `subset = ALL`.
+Số liệu chất lượng (P, R, F1, tỉ lệ, sai số góc, số đếm) **tái lập đúng** khi chạy lại với seed 42 và cùng dữ liệu (nhóm đã chạy lại toàn bộ E0–E7 và đối chiếu với số trong báo cáo: trùng sau khi làm tròn; CSV chỉ lưu 4 chữ số nên vài ô lệch 0.001, ví dụ E2 R tune bilateral 0.7475 và E6 F1 CCA base 0.9505). Riêng **thời gian (cột `ms`, E7) phụ thuộc máy và tải CPU**, chỉ so sánh tương đối giữa các bước (xem thứ tự lớn nhỏ), không so tuyệt đối. Số làm tròn 3 chữ số như báo cáo; trong bảng sau "test" là 462 ảnh, dòng `subset = ALL`.
 
 | Mã | Số mong đợi | Cột / file đối chiếu |
 |---|---|---|
 | E0 | `localization.csv` 9466 dòng, `segmentation.csv` 7392 dòng; toàn hệ thống đúng hoàn toàn (crop `pred`, Otsu + CCA) 0.195, với projection 0.219 | `all_correct` trong `e6_segmentation.csv` (`segmenter`, `crop_source = pred`) |
-| E1 (tune, n = 198) | độ tách: b 0.657, H 0.654, S 0.513, V 0.484, a 0.473, xám 0.472, L 0.465; b và H hạng 1–2 | `mean_separability`, `subset = ALL` trong `e1_color.csv` |
+| E1 (tune, n = 198) | độ tách: b 0.657, H 0.654, S 0.513, V 0.484, a 0.474, xám 0.472, L 0.465; b và H hạng 1–2 | `mean_separability`, `subset = ALL` trong `e1_color.csv` |
 | E2 (F1 định vị `edge`, ALL) | tune: bilateral 0.761 (chọn), median 0.624, gaussian 0.615, none 0.584; test: bilateral 0.705 | `f1` trong `e2_filters.csv`, cột `chosen = True` ở bilateral |
 | E3 (test, ALL) | `edge`: P 0.729, R 0.682, F1 0.705 (TP 315, FP 117, FN 147); `edge_svm`: P 0.803, R 0.751, F1 0.776 (TP 347, FP 85, FN 115); tune: `edge_svm` F1 0.818 > `edge` 0.761, nên chọn `edge_svm` | `e3_localization.csv`, `split = test`, `subset = ALL` |
 | E4 (tỉ lệ đúng hoàn toàn, ALL) | crop `gt`: quad 0.563, bbox 0.262; crop `pred`: quad 0.195, bbox 0.093; crop `pred_tp`: quad 0.259, bbox 0.124; sai số góc (pred, quad, n = 347): trung bình 16.28 px, trung vị 13.83 px (bbox: 25.19 / 19.44) | `all_correct`, `corner_mean`, `corner_median` trong `e4_rectify.csv` |

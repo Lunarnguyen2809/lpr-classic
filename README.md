@@ -158,7 +158,7 @@ lpr-classic/
 │   ├── triage_failures.py       # phân tích lỗi theo bước
 │   └── measure_*.py, check_*.py # script phụ dùng khi tinh chỉnh trên tune
 ├── notebooks/
-│   └── 02_pipeline_demo.ipynb   # demo từng bước trên 4 ảnh test
+│   └── 02_pipeline_demo.ipynb   # demo từng bước trên 4 ảnh test + kết quả E0–E8
 ├── tests/                       # 16 file test (pytest)
 ├── report/                      # mã LaTeX báo cáo, hình, bảng
 ├── slides/                      # mã LaTeX slide
@@ -206,7 +206,7 @@ Chạy riêng một thí nghiệm: `python experiments/run_all.py --exp <tên>`,
 
 Thí nghiệm sau tự đọc lựa chọn tốt nhất của thí nghiệm trước: E3 dùng bộ lọc E2 chọn; E0, E4, E7, E8 dùng bộ lọc và phương pháp định vị mà E2, E3 chọn; thiếu bảng thì tự chạy lại. E5, E6 đọc kết quả của E0. Bước phân tích lỗi ghi `tables/triage_*.csv`, `failures/<bước lỗi>/` và `figures/triage_stages.png`.
 
-**Notebook demo:** `notebooks/02_pipeline_demo.ipynb` minh họa từng bước trên 4 ảnh test cố định và đã lưu sẵn output. Muốn chạy lại cần có `data/ccpd_subset/`, `models/svm.joblib` và Jupyter (`pip install jupyter`):
+**Notebook demo:** `notebooks/02_pipeline_demo.ipynb` minh họa từng bước trên 4 ảnh test cố định, thêm mục 5 "Kết quả E0–E8" (chỉ đọc các CSV trong `results/tables/`, không chạy lại thí nghiệm) và ô cuối xuất `ketqua.txt` ra thư mục gốc repo; output đã lưu sẵn. Muốn chạy lại cần có `data/ccpd_subset/`, `models/svm.joblib` và Jupyter (`pip install jupyter`):
 
 ```bash
 python -m jupyter nbconvert --to notebook --execute --inplace notebooks/02_pipeline_demo.ipynb
