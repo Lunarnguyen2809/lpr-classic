@@ -191,7 +191,7 @@ Thời gian ước lượng trên máy nhóm (suy từ thời điểm ghi các f
 | E4 `rectify` | ~1 phút 15 giây |
 | E5 `binarize`, E6 `segmentation` | vài giây (đọc kết quả E0) |
 | E7 `runtime` | ~2 phút |
-| E8 `vn_qualitative` | chưa đo (139 ảnh, ước ~1 phút) |
+| E8 `vn_qualitative` | ước ~1 phút (139 ảnh) |
 | **Tổng E0–E7** | **~12 phút** |
 
 Mỗi thí nghiệm in ra bảng tóm tắt ra màn hình và dòng `đã ghi <file>` cuối cùng. Cột `ms` (thời gian) phụ thuộc máy (xem mục 7).
@@ -272,7 +272,7 @@ Số liệu chất lượng (P, R, F1, tỉ lệ, sai số góc, số đếm) **
 | E5 (tỉ lệ đúng hoàn toàn, crop gt) | Otsu 0.563; adaptive 0.509 | `all_correct` trong `e5_binarize.csv` |
 | E6 (tỉ lệ đúng hoàn toàn) | crop `gt`: CCA 0.563, projection 0.626; crop `pred`: CCA 0.195, projection 0.219; P/R/F1 theo hộp ký tự (30 biển): CCA 0.945 / 0.819 / 0.878, projection 0.962 / 0.838 / 0.896 | `all_correct`, `char_precision`, `char_recall`, `char_f1` trong `e6_segmentation.csv` |
 | E7 (ms/ảnh, ALL) | tổng `total` ≈ 145 (p95 ≈ 206); tiền xử lý ≈ 95; sinh ứng viên khác ≈ 45; HOG + SVM ≈ 3; quad, nắn, nhị phân hóa, tách ký tự mỗi bước dưới 1 | `ms_mean`, `ms_p95` trong `e7_runtime.csv`; chỉ so tương đối |
-| E8 | <<E8_CHO>> | `e8_vn.csv` (139 ảnh) |
+| E8 | 139 ảnh VN: định vị đạt 40 (29%), tách đạt 33 (crop `gt`) và 22 (crop `pred`); biển một dòng (44): 28 / 30 / 22; biển hai dòng (95): 12 / 3 / 0; ô tô (66): định vị đạt 34, xe máy (61): 2, xe tải (12): 4. Hình ví dụ ở `results/figures/vn/` (6 file) | `e8_vn.csv` (139 ảnh) |
 | Phân tích lỗi | `loc_no_candidate` 96, `loc_rank` 19, `rectify` 59, `segment_count` 123, `segment_position` 75, `ok` 90 (tổng 462) | `triage_stage_counts.csv`, `subset = ALL` |
 | Huấn luyện SVM | CV 5 fold accuracy ≈ 0.960, F1 ≈ 0.919; top-1 test: 315/462 (`edge`), 347/462 (`edge_svm`) | in ra màn hình bước 4 |
 
