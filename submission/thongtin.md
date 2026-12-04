@@ -101,15 +101,15 @@ python experiments/triage_failures.py                    # phân tích lỗi the
 
 | Mã | `--exp` | Làm gì | File kết quả (`results/`) | Bảng/hình trong báo cáo |
 |---|---|---|---|---|
-| E0 | `predict` | Chạy toàn pipeline trên từng ảnh test, ghi dự đoán | `predictions/localization.csv`, `predictions/segmentation.csv` | BẢNG_E0 |
-| E1 | `color` | Độ tách biển/nền của 7 kênh màu (xám, H, S, V, L, a, b) trên tune | `tables/e1_color.csv`, `figures/e1_hist.png` | BẢNG_E1 |
-| E2 | `filters` | So sánh bộ lọc nhiễu none, gaussian, median, bilateral | `tables/e2_filters.csv` | BẢNG_E2 |
-| E3 | `localization` | Định vị: heuristic cạnh (`edge`) và HOG + SVM (`edge_svm`) | `tables/e3_localization.csv` | BẢNG_E3 |
-| E4 | `rectify` | Cắt theo bbox và nắn theo 4 góc | `tables/e4_rectify.csv` | BẢNG_E4 |
-| E5 | `binarize` | Nhị phân hóa Otsu và adaptive | `tables/e5_binarize.csv` | BẢNG_E5 |
-| E6 | `segmentation` | Tách ký tự CCA và projection | `tables/e6_segmentation.csv` | BẢNG_E6 |
-| E7 | `runtime` | Thời gian từng bước (ms/ảnh) | `tables/e7_runtime.csv` | BẢNG_E7 |
-| E8 | `vn_qualitative` | Ảnh biển số VN, đánh giá định tính | `figures/vn/*.png`, `tables/e8_vn.csv` | BẢNG_E8 |
+| E0 | `predict` | Chạy toàn pipeline trên từng ảnh test, ghi dự đoán | `predictions/localization.csv`, `predictions/segmentation.csv` | không có bảng riêng; là nguồn chung của E3–E6 và phân tích lỗi (Bảng tab:triage, tab:cross, mục phân tích lỗi chương 4) |
+| E1 | `color` | Độ tách biển/nền của 7 kênh màu (xám, H, S, V, L, a, b) trên tune | `tables/e1_color.csv`, `figures/e1_hist.png` | Bảng tab:e1, Hình fig:e1 |
+| E2 | `filters` | So sánh bộ lọc nhiễu none, gaussian, median, bilateral | `tables/e2_filters.csv` | Bảng tab:e2 |
+| E3 | `localization` | Định vị: heuristic cạnh (`edge`) và HOG + SVM (`edge_svm`) | `tables/e3_localization.csv` | Bảng tab:e3, Hình fig:e3 |
+| E4 | `rectify` | Cắt theo bbox và nắn theo 4 góc | `tables/e4_rectify.csv` | Bảng tab:e4, tab:e4sub |
+| E5 | `binarize` | Nhị phân hóa Otsu và adaptive | `tables/e5_binarize.csv` | Bảng tab:e5, Hình fig:e5 |
+| E6 | `segmentation` | Tách ký tự CCA và projection | `tables/e6_segmentation.csv` | Bảng tab:e6, tab:charprf, Hình fig:e6 |
+| E7 | `runtime` | Thời gian từng bước (ms/ảnh) | `tables/e7_runtime.csv` | Bảng tab:e7 |
+| E8 | `vn_qualitative` | Ảnh biển số VN, đánh giá định tính | `figures/vn/*.png`, `tables/e8_vn.csv` | mục E8: 3 hình fig:e8-ok, fig:e8-two, fig:e8-loc (không có bảng số) |
 
 Thí nghiệm sau tự đọc lựa chọn tốt nhất của thí nghiệm trước (E3 dùng bộ lọc E2 chọn; E0, E4, E7, E8 dùng bộ lọc và phương pháp định vị mà E2, E3 chọn; E5, E6 đọc kết quả của E0).
 
