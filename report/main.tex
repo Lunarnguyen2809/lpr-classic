@@ -352,9 +352,10 @@ Báo cáo trình bày một hệ thống phát hiện biển số xe và tách k
 \include{chapters/ch4_thaoluan}
 \include{chapters/ketluan}
 
-\chapter*{TÀI LIỆU THAM KHẢO}
-\addcontentsline{toc}{chapter}{Tài liệu tham khảo}
+% thebibliography (natbib + extbook) tự in \chapter*{\bibname}; không thêm \chapter* riêng kẻo ra trang trống trùng tiêu đề.
+\renewcommand{\bibname}{TÀI LIỆU THAM KHẢO}
 \begin{thebibliography}{99}
+\addcontentsline{toc}{chapter}{Tài liệu tham khảo}
 
 \bibitem{ccpd}
 Xu, Z., Yang, W., Meng, A., Lu, N., Huang, H., Ying, C., Huang, L. (2018). Towards End-to-End License Plate Detection and Recognition: A Large Dataset and Baseline. \textit{European Conference on Computer Vision (ECCV)}.
