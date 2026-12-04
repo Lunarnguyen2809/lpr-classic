@@ -14,3 +14,4 @@ data/vn_custom/images/*
 # Bộ nộp Classroom: chỉ giữ thongtin.md
 submission/*
 !submission/thongtin.md
+ketqua.txt
