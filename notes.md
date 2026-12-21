@@ -197,6 +197,26 @@ Nhận xét:
 - Gộp lại không ảnh nào còn 0 ứng viên. Khoảng cách R@1 (0.606) với R@pool (0.888) là lỗi **xếp hạng**: điểm heuristic của edge và color không cùng thang. Việc tiếp theo C1b: SVM chấm lại toàn bộ pool.
 - Còn mất ở challenge, db, blur (~25%): ứng viên đúng chỗ nhưng hộp ôm cả vùng xung quanh (IoU 0.3–0.47).
 
+### Cuối kỳ C1b: xếp hạng lại ứng viên (`localize/ranker.py`), 2026-12-21, Châu Anh
+
+`experiments/train_ranker.py`. Mỗi ứng viên của `localize_edge_color` → HOG xám (như hog_svm) ⊕ 15 đặc trưng tay (tỉ lệ xanh chặt/lỏng, trắng, chuyển tiếp xanh–trắng, S/V trung bình, độ lệch V, tỉ lệ cạnh, log diện tích, |góc|, tâm x/y, độ rộng tương đối, cờ nguồn color, điểm heuristic). Nhãn: IoU ≥ 0.5 → 1, < 0.3 → 0, ở giữa bỏ. Học trên **chính ứng viên pipeline** nên mẫu âm là mẫu khó thật. Không dùng bbox thật làm mẫu dương: đặc trưng nguồn của nó là giả (model sẽ học lối tắt). CV **GroupKFold(5) theo ảnh** trên train-ck (3000 ảnh, 15 914 ứng viên); tune (198) không dùng để fit.
+
+| Bộ xếp hạng | CV train-ck R@1 | tune R@1 | tune R@5 | fit (s) |
+|---|---|---|---|---|
+| điểm heuristic (C1a) | 0.624 | 0.687 | 0.889 | — |
+| Linear C=0.1 | 0.842 | 0.869 | 0.924 | 57 |
+| Linear C=0.01 | 0.850 | 0.874 | 0.924 | 31 |
+| Linear C=0.003 | 0.856 | 0.884 | 0.924 | 26 |
+| Linear C=0.001 | 0.858 | 0.904 | 0.924 | 27 |
+| **RBF C=1 (chọn, theo CV)** | **0.872** | **0.909** | 0.924 | 238 |
+| RBF C=10 | 0.872 | 0.909 | 0.924 | 273 |
+
+Trần (có ứng viên đúng trong pool ≤ 10): train-ck 0.886 (toàn bộ 3000 ảnh; mẫu 500 ảnh ở C1a ra 0.888), tune 0.924. RBF đạt 98% trần, nên **xếp hạng đã gần bão hòa; nút thắt giờ là sinh ứng viên** (C1c).
+
+R@1 theo nhóm, CV train-ck, RBF C=1 (giữa ngoặc: điểm heuristic): base 0.948 (0.709), blur 0.782 (0.576), challenge 0.817 (0.520), db 0.670 (0.523), fn 0.690 (0.473), rotate 0.852 (0.463), tilt 0.798 (0.581), weather 0.931 (0.620). db và fn yếu nhất.
+
+Thời gian (40 ảnh tune): sinh ứng viên 266 ms, xếp hạng 53 ms (RBF 2551 vector hỗ trợ). Model ở `models/ranker.joblib` (gitignore, dựng lại bằng script).
+
 ## Nắn
 
 2026-11-05. Đo trên tập tune, chỉ ảnh mà top-1 `localize_edge` có IoU ≥ 0.5 với GT (n=128), corner_error theo pixel ảnh gốc so với quad GT.
