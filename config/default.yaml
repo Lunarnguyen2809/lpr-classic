@@ -59,7 +59,7 @@ hog_svm:
   score_threshold: 0.0
 rectify:
   plate_size: [220, 70]                    # tỉ lệ 440:140 mm của biển xanh Trung Quốc
-  quad_method: approxpoly                  # minarearect | approxpoly
+  quad_method: lines                       # minarearect | approxpoly | lines (cuối kỳ C2a; giữa kỳ: approxpoly)
 binarize:
   method: otsu                             # otsu | adaptive
   adaptive: {block_size: 25, C: 7}

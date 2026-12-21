@@ -447,7 +447,7 @@ hog_svm:
   score_threshold: 0.0
 rectify:
   plate_size: [220, 70]                    # tỉ lệ 440:140 mm của biển xanh Trung Quốc
-  quad_method: approxpoly                  # minarearect | approxpoly
+  quad_method: lines                       # minarearect | approxpoly | lines (giữa kỳ: approxpoly; lines từ cuối kỳ C2a)
 binarize:
   method: otsu                             # otsu | adaptive
   adaptive: {block_size: 25, C: 7}
@@ -574,7 +574,7 @@ def localize_edge_svm(img: np.ndarray, model, cfg: dict) -> list[Candidate]: ...
 
 ```python
 def order_quad(pts: np.ndarray) -> Quad: ...                             # sắp 4 điểm bất kỳ về TL, TR, BR, BL
-def quad_from_candidate(img: np.ndarray, cand: Candidate, method: str) -> Quad: ...  # minarearect | approxpoly
+def quad_from_candidate(img: np.ndarray, cand: Candidate, method: str) -> Quad: ...  # minarearect | approxpoly | lines (cuối kỳ)
 def crop_bbox(img: np.ndarray, bbox: BBox, size: tuple[int, int]) -> np.ndarray: ...
 def warp_plate(img: np.ndarray, quad: Quad, size: tuple[int, int]) -> np.ndarray: ...
 def rectify(img: np.ndarray, bbox: BBox, quad: Quad | None, method: CropMethod,

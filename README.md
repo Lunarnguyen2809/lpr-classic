@@ -173,6 +173,7 @@ lpr-classic/
 │   ├── run_all.py               # chạy thí nghiệm E0–E8
 │   ├── train_hog_svm.py         # huấn luyện SVM trên tune
 │   ├── train_ranker.py          # (cuối kỳ) huấn luyện bộ xếp hạng ứng viên trên train-ck
+│   ├── calibrate_quad.py        # (cuối kỳ) hiệu chỉnh lệch góc quad lines trên train-ck
 │   ├── triage_failures.py       # phân tích lỗi theo bước
 │   └── measure_*.py, check_*.py # script phụ dùng khi tinh chỉnh trên tune
 ├── notebooks/
@@ -191,7 +192,7 @@ lpr-classic/
 Tham số đọc từ `config/default.yaml`. Mọi tham số và lựa chọn phương pháp đều chọn trên tập tune; tập test chỉ dùng để báo cáo.
 
 ```bash
-# 1. Kiểm tra cài đặt (232 test, không cần dữ liệu)
+# 1. Kiểm tra cài đặt (235 test, không cần dữ liệu)
 pytest -q
 python experiments/run_all.py --list
 
@@ -200,6 +201,8 @@ python experiments/train_hog_svm.py
 
 #    (cuối kỳ) Bộ xếp hạng ứng viên edge ∪ color trên train-ck, lưu models/ranker.joblib; cần data/ccpd_extra
 python experiments/train_ranker.py --models rbf:1
+#    (cuối kỳ) Đo lệch góc có hệ thống của quad lines trên train-ck (kết quả đã ghi sẵn ở rectify.LINES_OFFSET)
+python experiments/calibrate_quad.py
 
 # 3. Chạy thử nhanh trên 20 ảnh (không bắt buộc)
 python experiments/run_all.py --exp predict --limit 20

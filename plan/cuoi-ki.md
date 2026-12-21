@@ -127,7 +127,7 @@ Quy tắc: thêm hàm mới (`localize_color`, `quad_color`, `segment_template`,
 | N3 | B | **C3a** `segment_template`: khuôn 7 ô CCPD đo từ crop `gt` tune (vị trí tâm, độ rộng, khe) | khuôn + hình chồng khuôn trên 20 crop |
 | N4 T6 25/12 | CA | ✅ **C1b** `localize/ranker.py` + `train_ranker.py`: HOG ⊕ màu ⊕ hình học, SVM RBF, học trên ứng viên của pipeline (mẫu âm khó thật), CV theo ảnh | ✅ tune R@1 0.687 → **0.909** (trần 0.924); CV train-ck 0.872 (trần 0.886) |
 | N4 | B | **C3b** khớp khuôn: quét dịch ±10 px, scale 0.9–1.1, chọn theo tổng projection trong khe | crop `gt` tune 7/7 ≥ 0.85 |
-| N5 T7 26/12 | CA | **C2a** `quad_color`: góc từ mặt nạ xanh ROI mở rộng + fit 4 cạnh; fallback `approxpoly` | tune: trung vị sai số góc ≤ 8 px |
+| N5 T7 26/12 | CA | ✅ **C2a** `quad_method: lines`: Otsu "độ xanh" (255−b) trong vùng nới 20%, fit Huber 4 cạnh (đoạn giữa), bù lệch viền trắng hiệu chỉnh trên train-ck; lùi approxpoly | tune trung vị 12.9 → **8.4 px** (base 6.8), train-ck 14.4 → 9.1; ≤ 8 px 13% → 43% (đạt mức tối thiểu ≤ 11, sát mục tiêu 8) |
 | N5 | B | **C3c** nhị phân: so Otsu gray / S / 255−b / adaptive trên crop `gt` tune | chọn 1 kênh, ghi `notes.md` |
 | N6 CN 27/12 | CA | ✅ **C1c** sinh ứng viên: gray-world, màu 2 tỉ lệ, cạnh trên ảnh gamma khi chói, H từ 88; xếp hạng huấn luyện lại. Còn: Platt (để C5a) | ✅ R@pool train-ck 0.886 → 0.926 (db 0.685 → 0.827, fn 0.729 → 0.833); R@1 CV 0.904, tune 0.924. ⚠ 490 ms/ảnh |
 | N6 | B | **C3d** khớp khuôn trên crop **pred** (tune), xử lý Hán dính A, khung viền | ca 6/8 hộp giảm so CCA |

@@ -266,6 +266,43 @@ Phương pháp: `approxpoly` = mặt nạ HSV xanh dương (H 95-135, S ≥ 70, 
 
 Chọn `rectify.quad_method: approxpoly` (mean 19.7 -> 17.6 px). Mức lợi chỉ có ở trung bình, không có ý nghĩa theo từng ảnh (45 ảnh tốt hơn / 48 kém hơn / 35 hòa; Wilcoxon p = 0.46; CI 95% của chênh lệch trung bình [0.5, 4.0] px); hằng số đã chỉnh và đo trên cùng 128 ảnh tune; 107/128 ảnh có ít nhất một góc thật nằm ngoài quad ứng viên nên trần sai số do bước định vị quyết định, không phải approxpoly. Cải thiện nhỏ: sai số chủ yếu do bbox/quad ứng viên đã lệch (IoU ≥ 0.5 vẫn có thể lệch 10-20 px), mặt nạ chỉ sửa được trong quad ứng viên. Mặt nạ không giới hạn theo quad ứng viên cho mean 25.6 (tệ hơn minAreaRect) vì rò vào nền xanh/xám xanh. Nhóm tilt/db/blur mẫu quá ít (n ≤ 7), fallback cao, chưa kết luận được. Kiểm tra mắt: warp quad GT cho biển thẳng, lấp đầy, không bị lật; tốt hơn hẳn crop bbox ở ảnh nghiêng (ví dụ tilt_0004, challenge_0004).
 
+### Cuối kỳ C2a: quad `lines` (fit 4 cạnh), 2026-12-21, Châu Anh
+
+`rectify.quad_from_candidate(..., "lines")`, mặc định mới `rectify.quad_method: lines` (giữa kỳ: approxpoly). Đo trên **top-1 đúng** của pipeline định vị cuối kỳ (`localize_ranked`), sai số góc = trung bình khoảng cách 4 góc tới góc CCPD (px ảnh gốc). Script đo ở scratchpad (`eval_quad.py`).
+
+Cách làm: vùng cắt = bbox nới 20%, nhân hệ số gray-world của toàn ảnh → mặt nạ "độ xanh" 255−b (Lab) ngưỡng **Otsu trong vùng cắt** ∩ dải H xanh lỏng → close (≈ ¼ chiều cao) lấp ký tự → thành phần chứa tâm → điểm biên gán cho cạnh gần nhất của minAreaRect → `fitLine` Huber trên **đoạn giữa 15–85%** mỗi cạnh (bỏ góc bo / ốc vít) → 4 giao điểm. Kiểm tra: lồi, diện tích 0.5–1.6× hull, góc không lệch quá 0.2× cạnh dài so với minAreaRect; hỏng thì lùi approxpoly → minAreaRect.
+
+Các bước thử (tune, n=183 ảnh top-1 đúng, trung vị px):
+
+| Thử | fit được | trung vị (ALL) | ghi chú |
+|---|---|---|---|
+| approxpoly (giữa kỳ) | — | 12.9 | |
+| minAreaRect ứng viên | — | 12.6 | |
+| lines, mặt nạ HSV, fit cả cạnh | 0.95 | 14.4 | góc bo làm đường fit chéo; một số đường vọt ra ngoài |
+| + chỉ đoạn giữa cạnh + kiểm tra lệch | 0.70 | 13.2 | |
+| + bù lệch viền (hiệu chỉnh trên train-ck) | 0.70 | 11.2 | |
+| gray-world tính trên toàn ảnh (thay vì vùng cắt) | 0.59 | tệ hơn | gray-world trên vùng cắt vô tình làm "thích nghi"; tính đúng thì mặt nạ lấn nền xanh |
+| **mặt nạ Otsu "độ xanh" trong vùng cắt + hiệu chỉnh lại** | **0.86** | **8.4** | ngưỡng thích nghi tự tách biển khỏi xung quanh |
+
+**Lệch có hệ thống**: góc CCPD tính cả viền trắng, mặt nạ xanh nằm trong viền → quad thấp hơn ~8% mỗi phía theo chiều dọc. `experiments/calibrate_quad.py` đo trung vị độ lệch trong hệ chuẩn hóa của quad, trên **train-ck** (dùng bbox thật làm ứng viên, 972/1200 ảnh fit được): TL (0.007, −0.082), TR (0.028, −0.075), BR (0.037, 0.073), BL (−0.008, 0.102) → `rectify.LINES_OFFSET`. Tune không dùng để hiệu chỉnh.
+
+Kết quả (trung vị px; ≤8 = tỉ lệ ảnh sai số ≤ 8 px):
+
+| Nhóm | tune approxpoly | tune lines | train-ck 600: minAreaRect | approxpoly | **lines** |
+|---|---|---|---|---|---|
+| base | 12.1 | **6.8** | 12.6 | 12.6 | **7.1** |
+| blur | 9.8 | 11.1 | 12.8 | 16.3 | 12.5 |
+| challenge | 15.5 | 16.3 | 12.5 | 11.3 | **9.0** |
+| db | 26.6 | 28.0 | 21.5 | 22.2 | 23.9 |
+| fn | — | — | 41.8 | 34.1 | **26.7** |
+| rotate | — | — | 18.0 | 16.6 | **11.5** |
+| tilt | 27.0 | **20.3** | 28.8 | 23.4 | **17.0** |
+| weather | — | — | 12.2 | 14.1 | **8.4** |
+| **ALL** | 12.9 | **8.4** | 14.6 | 14.4 | **9.1** |
+| ≤ 8 px | 0.19 | **0.48** | 0.18 | 0.13 | **0.43** |
+
+(train-ck 600 ảnh mẫu random_state 1, 561 top-1 đúng; fit lines được 82%.) db vẫn yếu (biển chói/tối, mặt nạ màu kém) và lines hơi tệ hơn minAreaRect ở db. Chưa đạt mục tiêu 8 px ở ALL nhưng đạt mức tối thiểu ≤ 11. Tác động thật lên tách ký tự đo ở C3d / Mốc 1.
+
 ## Nhị phân
 
 2026-11-06, B. Thử nhanh trên 5 ảnh tune (mỗi subset 1 ảnh), crop = warp quad GT 220×70, ảnh xám, sau `ensure_text_white` + `clean_binary` open (2,2). Script: `python experiments/check_binarize.py [--C ..] [--block ..]`, ảnh lưới ở `results/figures/binarize/compare.png`.
