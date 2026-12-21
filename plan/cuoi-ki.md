@@ -164,13 +164,13 @@ Quy tắc: thêm hàm mới (`localize_color`, `quad_color`, `segment_template`,
 
 | Issue | Việc | Người |
 |---|---|---|
-| C1 | định vị: `localize_color`, gộp, SVM retrain + mẫu âm khó, điểm/xác suất | CA |
-| C2 | nắn: `quad_color` + line-fit | CA |
-| C3 | tách: khuôn 7 ô, nhị phân theo kênh, Hán–A | B |
-| C4 | OCR: dữ liệu ký tự, template/kNN/SVM, hậu xử lý, từ chối | B (C4b: CA) |
-| C5 | `run_pipeline`, E9/E10, Gradio, batch log | chung |
-| C6 | sensitivity + triage trước/sau | chung |
-| C7 | báo cáo, slide, bộ nộp | chung |
+| C1 (#46) | định vị: `localize_color`, gộp, SVM retrain + mẫu âm khó, điểm/xác suất | CA |
+| C2 (#47) | nắn: `quad_color` + line-fit | CA |
+| C3 (#48) | tách: khuôn 7 ô, nhị phân theo kênh, Hán–A | B |
+| C4 (#49) | OCR: dữ liệu ký tự, template/kNN/SVM, hậu xử lý, từ chối | B (C4b: CA) |
+| C5 (#50) | `run_pipeline`, E9/E10, Gradio, batch log | chung |
+| C6 (#51) | sensitivity + triage trước/sau | chung |
+| C7 (#52) | báo cáo, slide, bộ nộp | chung |
 
 Phụ thuộc: N2 (dữ liệu) → C1/C4; C2 → C3d → C4c → C5b. Mốc 3 sau đó không sửa code.
 
