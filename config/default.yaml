@@ -69,10 +69,26 @@ segment:
   char_aspect_range: [0.10, 1.0]           # rộng / cao
   min_area: 30
   projection: {min_gap: 2, min_width: 4}
+  # Khuôn 7 ô cho method template (cuối kỳ C3a): đo trên crop warp quad gt của tune (198 ảnh) ở 220×70,
+  # profile cột trung bình sau Otsu, ngưỡng 0.2. Lệch trái ~4 px so với char_template_mm × 0.5.
+  template:
+    centers_px: [15.5, 45.0, 83.5, 111.5, 139.5, 167.5, 196.0]
+    char_width_px: 22.5
+    y_range_px: [14, 55]                   # dải hàng chữ (profile hàng > 0.2)
+    shift_px: 10                           # quét dịch ngang ± (C3b)
+    scale_range: [0.9, 1.1]
+    scale_step: 0.02
+    pad_px: 2                              # nới mỗi bên khi co ô theo pixel chữ
   # Vị trí khuôn ký tự (mm, biển 440×140): rộng 45, cách 12, sau ký tự thứ 2 cách 34.
   # Kiểm tra lại trên 5 ảnh thật ngày 6 rồi mới dùng chính thức.
   char_template_mm: [[15.5, 60.5], [72.5, 117.5], [151.5, 196.5], [208.5, 253.5],
                      [265.5, 310.5], [322.5, 367.5], [379.5, 424.5]]
+ocr:                                       # cuối kỳ C4 (src/lpr/ocr.py)
+  method: knn                              # template | knn  (C4b HOG+SVM của CA thêm sau)
+  k: 5
+  constrain: true                          # ràng buộc nhóm vị trí: ô 0 Hán, ô 1 chữ cái, ô 2–6 chữ/số
+  reject_threshold: 0.3                    # C4d: confidence = min xác suất ký tự < ngưỡng -> từ chối; 0.3 chọn trên tune (pred: từ chối 27%, plate acc ảnh nhận 0.80, không mất ảnh đúng)
+  model_path: models/ocr_knn.joblib
 evaluate:
   iou_threshold: 0.5
   char_iou_threshold: 0.5

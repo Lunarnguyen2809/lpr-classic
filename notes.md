@@ -303,6 +303,80 @@ Kết quả (trung vị px; ≤8 = tỉ lệ ảnh sai số ≤ 8 px):
 
 (train-ck 600 ảnh mẫu random_state 1, 561 top-1 đúng; fit lines được 82%.) db vẫn yếu (biển chói/tối, mặt nạ màu kém) và lines hơi tệ hơn minAreaRect ở db. Chưa đạt mục tiêu 8 px ở ALL nhưng đạt mức tối thiểu ≤ 11. Tác động thật lên tách ký tự đo ở C3d / Mốc 1.
 
+### Cuối kỳ C3a–C3c: khuôn 7 ô, `segment_template`, chọn kênh nhị phân, 2026-12-21, Bích
+
+Chỉ tune (198 ảnh), crop warp quad **gt** 220×70. Script: `experiments/check_channels.py` (bảng `results/tables/c3c_channels.csv`, hình `results/figures/c3a_template_overlay.png`).
+
+**C3a, đo khuôn.** Profile cột trung bình (Otsu gray, đã bỏ viền/ốc), ngưỡng 0.2: tâm 7 ô = 15.5, 45, 83.5, 111.5, 139.5, 167.5, 196 px; rộng ô 22.5; dải hàng chữ y 14–55. Bước ô 2–6 = 28.1 px (khuôn mm × 0.5 cũ: 28.5), cả khuôn **lệch trái ~4 px** so với `char_template_mm` × 0.5 (tâm cũ 19, 47.5, 87, …, 201). Ghi vào `segment.template` trong config.
+
+**C3b, `segment_template`.** Quét dịch ±10 px, scale vị trí 0.9–1.1 (bước 0.02) quanh tâm biển; điểm = trung bình profile cột có trọng số tam giác (đỉnh ở tâm ô) − trung bình trong 6 khe. Bản đầu dùng trung bình phẳng trong ô: ký tự hẹp hơn ô tạo vùng phẳng và ưu tiên ô nhỏ, test tổng hợp lệch tới 3.7 px; đổi sang tam giác thì khớp ≤ 1.5 px. Trên tune: dịch tìm được p5–p95 = −3…+3 px, scale 0.92–1.04. Co từng ô theo pixel chữ (nới 2 px); ô co theo y thấp hơn 0.7 dải chữ thì giữ dải chữ (soát lưới ký tự val thấy ô bị bóp dẹt theo vệt nhiễu).
+
+**C3c, kênh × bộ tách** (tỉ lệ đúng 7/7 = `count_match` và 7 `position_hits`):
+
+| kênh | CCA | projection | template |
+|---|---|---|---|
+| Otsu gray | 0.475 | 0.520 | **0.778** |
+| adaptive gray | 0.535 | 0.540 | 0.763 |
+| Otsu S | 0.106 | 0.116 | 0.495 |
+| Otsu 255−b | 0.010 | 0.040 | 0.359 |
+
+Chọn **Otsu gray** (hoà adaptive ở template, điểm khớp khuôn cao nhất, giống giữa kỳ). S và 255−b kém vì nền xanh tách khỏi cả chữ lẫn viền/ốc trắng, nên viền dính vào chữ.
+
+⚠ `position_hits` vẫn chấm theo `char_template_mm` × 0.5 (lệch 4–5 px so với ảnh thật), nên template "trượt" tăng dần sang phải (ô 0: 9, ô 6: 29 / 198) dù hộp nằm đúng chữ (xem hình chồng khuôn). Template luôn ra 7 hộp nên `count_match` = 1 theo định nghĩa; số 7/7 của template không so ngang được với CCA/projection. Thước đo chính của C3 là OCR đầu-cuối bên dưới. Chưa đổi `char_template_mm` vì sẽ đổi số giữa kỳ (cần nhóm quyết).
+
+### Cuối kỳ N2-B, C4a, C4c: dữ liệu ký tự + OCR template/kNN, 2026-12-21, Bích
+
+`scripts/fetch_extra.py` dựng lại `data/ccpd_extra/` (5012 ảnh) từ `CCPD2019.tar.xz` theo `annotations_extra.csv` (một lượt đọc tar ~100 phút). `scripts/build_chars.py`: warp quad gt → Otsu gray → `segment_template` → `ocr.crop_char` trên xám chữ sáng, 16×32; nhãn ô i = ký tự thứ i của chuỗi.
+
+| tập | biển | ký tự | lớp | ghi chú |
+|---|---|---|---|---|
+| train | 2577 | 36 078 | 58 | 85% train-ck + 1 bản cắt từ quad gt rung σ = 3% rộng biển |
+| val | 423 | 2961 | 46 | 15% train-ck theo băm md5 image_id (tách theo ảnh), quad gt |
+| tune | 198 | 1386 | 43 | chỉ đo, **không** huấn luyện (giữ Mốc 2 sạch) |
+
+Ô 0 gần như toàn 皖 (train 4814 / 5154); tỉnh khác ≤ 100 mẫu, nhiều tỉnh 1–2 mẫu. Soát lưới 50 ký tự val (`results/figures/chars_sheet.png`): ~45/50 cắt đúng trước khi thêm luật chiều cao tối thiểu.
+
+OCR (`src/lpr/ocr.py`, `experiments/train_ocr.py`, bảng `results/tables/c4_ocr.csv`), crop gt:
+
+| method | ràng buộc vị trí | char acc val | ô 0 (Hán) | ô 1–6 | plate acc val | plate acc tune [CI 95%] |
+|---|---|---|---|---|---|---|
+| template NCC | không | 0.655 | 0.489 | 0.683 | 0.220 | 0.273 |
+| template NCC | có | 0.693 | 0.494 | 0.726 | 0.236 | 0.308 |
+| kNN HOG (k=5) | không | 0.869 | 0.875 | 0.868 | 0.660 | 0.753 |
+| **kNN HOG (k=5)** | **có** | **0.885** | 0.924 | 0.878 | **0.681** | **0.763** [0.70, 0.82] |
+
+Ràng buộc nhóm vị trí (ô 0 tỉnh, ô 1 chữ cái, ô 2–6 chữ/số) +1–5 điểm. Thử thêm (val, có ràng buộc): k = 1/3/5/9 → 0.864/0.880/0.883/0.883; augment dịch ±1–2 px 0.888; + PCA 60/120 0.886; rung quad 2 bản σ 4% không hơn 1 bản σ 3% (pred tune 0.576 vs 0.586) mà chậm gấp 3. kNN bão hoà ~0.88: nút thắt là ô cắt (chữ vỡ / mờ / ô lệch), không phải bộ phân lớp. **Chưa đạt** char acc val ≥ 0.95 (mục tiêu của C4b HOG+SVM, CA).
+
+Nhầm lẫn val nhiều nhất (`results/tables/c4_confusion_val.csv`): 皖 → 京 (18), 7/2/3 → 1 (9/5/4: ô chỉ còn một nét đứng), 3 → 5 (7), 6 → A (5), 0 → D (5), A → L (4). Tune: 5 → 1, 9 → 0, 皖 → 京 (mỗi cặp 3). Tỉnh hiếm (赣, 闽, 鲁, 陕, 湘, 川) sai hết: 1–2 mẫu huấn luyện.
+
+### Cuối kỳ C3d, C4d: tách + OCR đầu-cuối trên crop pred, ngưỡng từ chối, 2026-12-21, Bích
+
+`experiments/eval_plate_ocr.py`, tune. Định vị = `localize_ranked` (ranker RBF C=1 huấn luyện lại trên máy B bằng `train_ranker.py --models linear rbf`: CV train-ck 0.904, tune R@1 **0.924**, khớp số của CA) → quad `lines` → warp. Bảng `results/tables/c4_plate_tune*.csv`.
+
+| crop | bộ tách | plate acc (ràng buộc) [CI 95%] | char acc | đủ 7 hộp |
+|---|---|---|---|---|
+| gt | CCA | 0.475 | 0.537 | 0.551 |
+| gt | projection | 0.525 | 0.595 | 0.611 |
+| gt | **template** | **0.763** [0.70, 0.82] | 0.922 | 1.000 |
+| pred | CCA | 0.439 | 0.504 | 0.525 |
+| pred | projection | 0.439 | 0.491 | 0.510 |
+| pred | **template** | **0.586** [0.51, 0.65] | 0.767 | 1.000 |
+
+Theo nhóm (template, pred): base 0.740, tilt 0.333, challenge 0.083, blur 0.000, db 0.000 (mỗi nhóm khó chỉ 12 ảnh).
+
+◆ **Mốc 2 (plate acc đầu-cuối tune ≥ 0.65): chưa đạt, 0.586.** Phân rã gt → pred: 15 ảnh định vị trượt; 34 ảnh định vị đúng, crop gt đọc đúng mà crop pred sai: sai số góc quad trung vị 21.0 px (ảnh vẫn đọc đúng: 5.9 px). Ba kiểu: quad quá rộng (biển chỉ chiếm 60–80% crop), quad hụt mép trái (mất chữ Hán), đảo cực sai do nền ngoài biển. Đã thử và **bỏ**: quét khuôn rộng hơn (dịch ±16, scale 0.8–1.2: 0.48–0.56); nắn lần 2 bằng hộp bao mặt nạ xanh (pred 0.31–0.50, gt 0.76 → 0.48 vì hộp xanh bỏ viền trắng, lệch khuôn). Giữ: rung quad khi cắt ký tự train (pred 0.561 → 0.586, gt 0.758 → 0.763). Đòn bẩy còn lại: quad (C2), OCR SVM (C4b).
+
+**C4d, ngưỡng từ chối** trên confidence = min xác suất ký tự (template, có ràng buộc):
+
+| ngưỡng | pred: từ chối | pred: plate acc ảnh nhận | pred: plate acc toàn bộ | gt: từ chối | gt: plate acc ảnh nhận |
+|---|---|---|---|---|---|
+| 0 | 0 | 0.586 | 0.586 | 0 | 0.763 |
+| **0.3** | **0.268** | **0.800** | **0.586** | 0.096 | 0.844 |
+| 0.5 | 0.374 | 0.911 | 0.571 | 0.177 | 0.908 |
+| 0.7 | 0.460 | 0.972 | 0.525 | 0.217 | 0.935 |
+
+Chọn **0.3** (`ocr.reject_threshold`): không mất ảnh đọc đúng nào, ảnh được nhận đúng 80%. Luật vị trí "ô 1 chỉ chữ, không I/O" đã nằm trong bảng ALPHABETS/ADS của CCPD (không có I, O), nên trùng với ràng buộc nhóm vị trí.
+
 ## Nhị phân
 
 2026-11-06, B. Thử nhanh trên 5 ảnh tune (mỗi subset 1 ảnh), crop = warp quad GT 220×70, ảnh xám, sau `ensure_text_white` + `clean_binary` open (2,2). Script: `python experiments/check_binarize.py [--C ..] [--block ..]`, ảnh lưới ở `results/figures/binarize/compare.png`.

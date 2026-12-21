@@ -104,6 +104,16 @@ python scripts/build_extra.py --pool <thư mục pool>
 
 Kết quả: ảnh ở `data/ccpd_extra/{train_ck,test_ck}/<nhóm>/`, nhãn ở `data/annotations_extra.csv` (thêm cột `tags` = tập nhóm của ảnh, vì CCPD có ảnh nằm ở nhiều nhóm khó), chia ở `data/splits_extra.csv`.
 
+Máy khác đã có `annotations_extra.csv` (trong repo) thì không cần pool: lấy đúng 5012 ảnh từ file nén (đọc một lượt, ~100 phút), rồi dựng dữ liệu ký tự và model cho OCR:
+
+```bash
+python scripts/fetch_extra.py --archive <đường dẫn>/CCPD2019.tar.xz
+python experiments/train_ranker.py --models linear rbf   # models/ranker.joblib (định vị cuối kỳ)
+python scripts/build_chars.py                            # data/chars/chars_{train,val,tune}.npz
+python experiments/train_ocr.py                          # models/ocr_knn.joblib + bảng c4_ocr.csv
+python experiments/eval_plate_ocr.py                     # đầu-cuối trên tune: c4_plate_tune*.csv
+```
+
 **Ảnh biển số Việt Nam** (chỉ dùng cho E8, đánh giá định tính): 139 ảnh có hộp biển (44 biển một dòng, 95 biển hai dòng), lấy từ 2 bộ trên Kaggle:
 - https://www.kaggle.com/datasets/tanhphp/vietnamese-license-plates (75 ảnh, giấy phép Apache-2.0)
 - https://www.kaggle.com/datasets/duydieunguyen/licenseplates (64 ảnh, chưa rõ giấy phép)
@@ -144,6 +154,7 @@ lpr-classic/
 │   │   └── images/              # (*) ảnh VN
 │   ├── ccpd_subset/             # (*) 660 ảnh: base/ tilt/ blur/ db/ challenge/
 │   ├── ccpd_extra/              # (*) 5012 ảnh cuối kỳ: train_ck/ test_ck/
+│   ├── chars/                   # (*) (cuối kỳ) ký tự có nhãn chars_{train,val,tune}.npz cho OCR
 │   └── raw/                     # (*) CCPD2019 gốc, chỉ có khi tự dựng lại
 ├── src/lpr/                     # thư viện chính
 │   ├── types.py, config.py, io_utils.py
@@ -157,7 +168,8 @@ lpr-classic/
 │   │   └── hog_svm.py           # chấm điểm lại ứng viên bằng HOG + SVM
 │   ├── rectify.py               # nắn phối cảnh về 220×70
 │   ├── binarize.py              # nhị phân hóa Otsu, adaptive
-│   ├── segment.py               # tách ký tự CCA, projection
+│   ├── segment.py               # tách ký tự CCA, projection, (cuối kỳ) khớp khuôn 7 ô
+│   ├── ocr.py                   # (cuối kỳ) nhận dạng ký tự: template NCC, kNN HOG, ràng buộc vị trí
 │   ├── evaluate.py              # IoU, P/R/F1, độ đo tách ký tự
 │   └── visualize.py             # vẽ hộp, lưới các bước xử lý
 ├── scripts/
@@ -166,6 +178,8 @@ lpr-classic/
 │   ├── make_splits.py           # chia tune / test
 │   ├── extract_pool.py          # trích pool ảnh CCPD cho cuối kỳ (ngoài 660 ảnh)
 │   ├── build_extra.py           # chia pool thành train-ck / test-ck
+│   ├── fetch_extra.py           # (cuối kỳ) dựng lại ảnh ccpd_extra từ CCPD2019.tar.xz theo annotations_extra.csv
+│   ├── build_chars.py           # (cuối kỳ) cắt ký tự có nhãn từ quad gt → data/chars
 │   ├── label_chars.py           # công cụ gán tay hộp ký tự
 │   ├── crawl_vn_brave.py        # tìm ảnh VN qua Brave
 │   └── build_vn_set.py          # dựng bộ ảnh VN từ selection.csv
@@ -174,14 +188,16 @@ lpr-classic/
 │   ├── train_hog_svm.py         # huấn luyện SVM trên tune
 │   ├── train_ranker.py          # (cuối kỳ) huấn luyện bộ xếp hạng ứng viên trên train-ck
 │   ├── calibrate_quad.py        # (cuối kỳ) hiệu chỉnh lệch góc quad lines trên train-ck
+│   ├── train_ocr.py             # (cuối kỳ) huấn luyện + đo OCR template / kNN trên data/chars
+│   ├── eval_plate_ocr.py        # (cuối kỳ) tách + OCR đầu-cuối trên tune, crop gt / pred, ngưỡng từ chối
 │   ├── triage_failures.py       # phân tích lỗi theo bước
 │   └── measure_*.py, check_*.py # script phụ dùng khi tinh chỉnh trên tune
 ├── notebooks/
 │   └── 02_pipeline_demo.ipynb   # demo từng bước trên 4 ảnh test
-├── tests/                       # 19 file test (pytest)
+├── tests/                       # 20 file test (pytest)
 ├── report/                      # mã LaTeX báo cáo, hình, bảng
 ├── slides/                      # mã LaTeX slide
-├── models/                      # (*) svm.joblib
+├── models/                      # (*) svm.joblib, (cuối kỳ) ranker.joblib, ocr_knn.joblib
 └── results/                     # (*) predictions/ tables/ figures/ failures/
 ```
 

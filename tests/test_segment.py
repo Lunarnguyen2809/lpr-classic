@@ -7,7 +7,7 @@ import pytest
 
 from lpr.config import load_config
 from lpr.evaluate import char_box_prf, count_match, position_hits, template_intervals
-from lpr.segment import merge_split_boxes, segment, segment_cca, segment_projection, split_lines
+from lpr.segment import merge_split_boxes, segment, segment_cca, segment_projection, segment_template, split_lines
 from lpr.types import CharBox
 
 H, W = 70, 220
@@ -239,3 +239,78 @@ def test_flat_stroke_joins_char_pieces(cfg):
     boxes = segment_cca(img, cfg)
     assert len(boxes) == 7
     assert position_hits(boxes, cfg)[4]
+
+
+# --- Cuối kỳ C3b: khớp khuôn 7 ô ---
+
+def _template_plate(cfg: dict, dx: int = 0, scale: float = 1.0) -> np.ndarray:
+    """7 ký tự đặc rộng 16 px đặt tại tâm khuôn cfg["segment"]["template"], dịch dx, co giãn quanh tâm biển."""
+    tp = cfg["segment"]["template"]
+    y0, y1 = tp["y_range_px"]
+    img = np.zeros((H, W), np.uint8)
+    for c in tp["centers_px"]:
+        cx = W / 2 + (c - W / 2) * scale + dx
+        img[y0 + 2:y1 - 2, int(cx - 8):int(cx + 8)] = 255
+    return img
+
+
+@pytest.mark.parametrize("dx,scale", [(0, 1.0), (6, 1.0), (-7, 1.0), (0, 0.94), (3, 1.06)])
+def test_fit_template_recovers_shift_and_scale(cfg, dx, scale):
+    from lpr.segment import fit_template
+    img = _template_plate(cfg, dx, scale)
+    centers, width, score = fit_template(img, cfg)
+    want = [W / 2 + (c - W / 2) * scale + dx for c in cfg["segment"]["template"]["centers_px"]]
+    assert np.abs(centers - np.array(want)).max() <= 1.5
+    assert score > 0
+
+
+def test_segment_template_always_seven_boxes_on_chars(cfg):
+    img = _template_plate(cfg, dx=4)
+    boxes = segment(img, "template", cfg)
+    assert len(boxes) == 7
+    assert [b.x1 for b in boxes] == sorted(b.x1 for b in boxes)
+    tp = cfg["segment"]["template"]
+    for b, c in zip(boxes, tp["centers_px"]):
+        assert abs((b.x1 + b.x2) / 2 - (c + 4)) <= 1.5   # co về đúng ký tự
+        assert b.x2 - b.x1 == 16                          # co theo pixel chữ, không lấy cả ô
+
+
+def test_segment_template_broken_han_and_stuck_a(cfg):
+    """Hán vỡ 2 mảnh và chữ A dính ký tự sau: CCA đổi số hộp, template vẫn 7."""
+    img = _template_plate(cfg)
+    tp = cfg["segment"]["template"]
+    c0, c1 = tp["centers_px"][0], tp["centers_px"][1]
+    img[:, int(c0) - 1:int(c0) + 2] = 0                       # Hán vỡ trái/phải
+    y0, y1 = tp["y_range_px"]
+    img[y0 + 2:y1 - 2, int(c0 + 8):int(c1 - 8)] = 255         # Hán dính A
+    boxes = segment_template(img, cfg)
+    assert len(boxes) == 7
+
+
+def test_segment_template_empty_cell_keeps_template(cfg):
+    img = _template_plate(cfg)
+    c = cfg["segment"]["template"]["centers_px"][3]
+    img[:, int(c - 12):int(c + 12)] = 0
+    boxes = segment_template(img, cfg)
+    assert len(boxes) == 7
+    assert boxes[3].x2 - boxes[3].x1 >= 22               # ô trống: giữ nguyên ô khuôn (+ pad)
+
+
+def test_segment_template_other_size(cfg):
+    big = cv2.resize(_template_plate(cfg, dx=3), (440, 140), interpolation=cv2.INTER_NEAREST)
+    boxes = segment_template(big, cfg)
+    assert len(boxes) == 7
+    small = segment_template(_template_plate(cfg, dx=3), cfg)
+    for b, s in zip(boxes, small):
+        assert abs((b.x1 + b.x2) / 2 - (s.x1 + s.x2)) <= 3   # tâm gấp đôi
+
+
+def test_segment_template_small_speck_keeps_text_band(cfg):
+    """Ô chỉ có vệt nhỏ thấp: không bóp hộp theo vệt, giữ dải hàng chữ của khuôn."""
+    img = _template_plate(cfg)
+    tp = cfg["segment"]["template"]
+    c = tp["centers_px"][5]
+    img[:, int(c - 12):int(c + 12)] = 0
+    img[34:40, int(c - 6):int(c + 6)] = 255
+    b = segment_template(img, cfg)[5]
+    assert (b.y1, b.y2) == tuple(tp["y_range_px"])
