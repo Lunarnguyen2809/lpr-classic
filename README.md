@@ -94,6 +94,12 @@ python scripts/make_splits.py --annotations data/annotations.csv --vn data/vn_cu
 
 Tiêu chí lấy mẫu: nhóm base 500 ảnh, mỗi nhóm khó (tilt, blur, db, challenge) 40 ảnh; chỉ lấy ảnh có chuỗi biển hợp lệ đủ 7 ký tự. Ảnh được đổi tên thành `<nhóm>_<số thứ tự>.jpg` (ví dụ `base_0000.jpg`), tên gốc giữ ở cột `orig_name`.
 
+**Dữ liệu cuối kỳ (đang dựng, xem `plan/cuoi-ki.md` mục 0).** Trích thêm một pool ảnh từ 9 nhóm CCPD2019 (base, challenge, tilt, fn, blur, db, rotate, weather, np), loại 660 ảnh trên; chọn theo băm md5 tên file nên chạy lại ra cùng bộ ảnh. Pool để ngoài repo, sau đó chia thành train-ck (3000) và test-ck (2000).
+
+```bash
+python scripts/extract_pool.py --archive <đường dẫn>/CCPD2019.tar.xz --out <thư mục pool> --exclude data/annotations.csv
+```
+
 **Ảnh biển số Việt Nam** (chỉ dùng cho E8, đánh giá định tính): 139 ảnh có hộp biển (44 biển một dòng, 95 biển hai dòng), lấy từ 2 bộ trên Kaggle:
 - https://www.kaggle.com/datasets/tanhphp/vietnamese-license-plates (75 ảnh, giấy phép Apache-2.0)
 - https://www.kaggle.com/datasets/duydieunguyen/licenseplates (64 ảnh, chưa rõ giấy phép)
@@ -149,6 +155,7 @@ lpr-classic/
 │   ├── download_data.py         # tải và giải nén CCPD2019
 │   ├── build_subset.py          # lấy mẫu 660 ảnh, đọc nhãn
 │   ├── make_splits.py           # chia tune / test
+│   ├── extract_pool.py          # trích pool ảnh CCPD cho cuối kỳ (ngoài 660 ảnh)
 │   ├── label_chars.py           # công cụ gán tay hộp ký tự
 │   ├── crawl_vn_brave.py        # tìm ảnh VN qua Brave
 │   └── build_vn_set.py          # dựng bộ ảnh VN từ selection.csv

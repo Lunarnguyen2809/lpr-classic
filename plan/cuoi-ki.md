@@ -1,0 +1,192 @@
+# Kế hoạch cuối kỳ — lpr-classic (Project 9)
+
+Lập 2026-12-21, sửa 2026-12-21 (bỏ học sâu, nâng mục tiêu số). Căn cứ: đề `CV_20_Project_2026_English.pdf` (Project 9 + General Requirements), số giữa kỳ (báo cáo ch3–ch4, `notes.md`).
+
+> **Ràng buộc:** chỉ xử lý ảnh + học máy cổ điển (HOG, SVM, kNN, template). **Không** YOLO/CNN/Tesseract (Tesseract ≥4 là LSTM) / EasyOCR.
+> **Khung thời gian:** 14 ngày liên tục, **22/12/2026 → 04/01/2027**. Mỗi việc ≤ nửa ngày, có điều kiện "xong khi" đo được.
+> **Mốc so sánh:** tag `v-midterm` = số giữa kỳ. Mọi số cuối kỳ báo cáo dạng *giữa kỳ → cuối kỳ*.
+
+## 0. Dữ liệu cuối kỳ (phương án A, chốt 2026-12-21)
+
+| Tập | Số ảnh | Thành phần | Dùng cho |
+|---|---|---|---|
+| tune (cũ) | 198 | 5 nhóm giữa kỳ | chọn tham số, thêm vào train |
+| **train-ck** (mới) | 3000 | base 1500 + 8 nhóm khó × ~190 (challenge, tilt, fn, blur, db, rotate, weather) | huấn luyện SVM định vị + OCR, chọn tham số |
+| **test-gk** (cũ) | 462 | base 350 + 4 nhóm × 28 | so giữa kỳ → cuối kỳ, cùng tập |
+| **test-ck** (mới) | 2000 | base 800 + 7 nhóm khó × 150 + np 150 | **số chính cuối kỳ**, CI nhóm khó ±~7%, phân tích low-res (fn), night/reflection (db, weather), tilt (tilt, rotate), báo nhầm (np) |
+
+Nguồn: `CCPD2019.tar.xz` (13.2 GB, đã có ở `~/Downloads`). Bước 1 `scripts/extract_pool.py` trích pool theo băm md5 tên file, loại 660 ảnh cũ → `C:/Users/chous/datasets/ccpd2019_pool` (ngoài OneDrive). Bước 2 `build_extra.py` (N2) chia chính xác train-ck / test-ck, ghi `data/annotations_extra.csv` + `data/splits_extra.csv`. Không ảnh nào thuộc cả train lẫn test.
+
+---
+
+## 1. Painpoint (rà lại từ số giữa kỳ, test n=462 CCPD)
+
+Pipeline giữa kỳ: `edge_svm` → quad `approxpoly` → Otsu → CCA. Chỉ **90/462 = 19.5%** ảnh đúng trọn (định vị + tách ký tự). Chưa có OCR → chưa có "đọc ra biển số".
+
+### 1.1 Lỗi theo bước (bước nào mất bao nhiêu ảnh)
+
+| # | Bước | Mất | Bằng chứng | Gốc rễ | Đòn bẩy cổ điển |
+|---|---|---|---|---|---|
+| P1 | Sinh ứng viên | 96 (20.8%) | 30 ảnh 0 ứng viên, 66 ảnh có nhưng IoU<0.5; chỉ 12 do cận diện tích | chỉ Sobel-x trên ảnh xám; mặt nạ morph dính lưới tản nhiệt / nền | **CCPD 2019 toàn biển xanh**: E1 cho b/H tách 0.65 vs gray 0.47 → thêm nguồn ứng viên theo màu |
+| P2 | Xếp hạng | 19 (4.1%) | 18/19 biển đúng ở hạng 2; top-1 là logo / chữ hãng | SVM thiếu mẫu âm khó; huấn luyện 198 ảnh | mẫu âm khó + thêm đặc trưng màu, tỉ lệ xanh, số "nét đứng" vào điểm |
+| P3 | Nắn | 59 (12.8%) | sai số góc nhóm lỗi 34.9 px (ok: 10.8); 152/257 ảnh top-1 đúng mà lỗi sẽ tách đúng nếu crop `gt` | `approxpoly` trên mặt nạ thô | góc từ mặt nạ màu + fit 4 cạnh (Hough / `fitLine`), tinh chỉnh bằng tối đa hoá ô nền xanh |
+| P4 | Tách ký tự | 198 (42.8%) | 6 hộp do **Hán dính A** 54/123; 8 hộp do khung/viền 27/123; 105 ảnh sai cả crop `gt` | CCA không biết bố cục; mặc định vẫn CCA dù projection tốt hơn (gt 0.626) | **bố cục CCPD cố định** (7 ký tự, khe sau ký tự 2) → khớp khuôn 7 ô bằng projection, không đoán số mảnh |
+| P5 | OCR | — | chưa có | — | HOG + SVM theo **ràng buộc vị trí** (ô 0 = Hán, ô 1 = chữ, ô 2–6 = chữ/số) |
+
+### 1.2 Painpoint đánh giá / đề bài
+
+| # | Vấn đề | Hệ quả | Xử lý |
+|---|---|---|---|
+| E1 | Chưa có độ đo cuối (đọc đúng biển) | không trả lời được "hệ thống dùng được không" | thêm **plate accuracy** (đúng cả 7 ký tự) + char accuracy |
+| E2 | Nhóm khó 28 ảnh/nhóm, 0–3 ảnh đúng, không CI | so sánh không tin được | bootstrap CI 95%; trục liên tục (độ rộng biển px, mã nghiêng, mã mờ/sáng CCPD) — đề bắt phân tích tilt, low-res, night, reflection |
+| E3 | IoU bbox ngang phạt biển nghiêng | P1 bị thổi phồng ở `tilt` | báo cả IoU đa giác |
+| E4 | Dữ liệu huấn luyện ít (tune 198 ảnh → ~1.4k ký tự, Hán gần như chỉ 皖) | SVM định vị + OCR thiếu mẫu | train-ck 3000 ảnh ngoài 660 ảnh cũ (mục 0) + augment |
+| E5 | Đề: visualization + confidence logging + sản phẩm chạy được | thiếu | `run_pipeline` trả score từng bước, log JSON/CSV, giao diện Gradio offline |
+| E6 | Biển VN (E8) gần như thất bại | không phải trọng tâm | giữ định tính, ghi hạn chế; không tốn sức |
+
+### 1.3 Quy trình nhóm
+
+| # | Vấn đề | Xử lý |
+|---|---|---|
+| Q1 | Giữa kỳ việc dồn một phía | mỗi ngày cả hai có việc; mỗi người hiểu được mọi bước khi bị hỏi |
+| Q2 | Thuyết trình giữa kỳ nói ~5.9 âm tiết/s | kịch bản ≤ 3 âm tiết/s, tập bấm giờ 2 lần |
+| Q3 | Số lệch giữa CSV / báo cáo / slide dễ xảy ra | bảng `.tex` sinh từ CSV; khoá số ở Mốc 3 |
+| Q4 | OneDrive chậm, Overleaf biên dịch tay | worktree tạm ở scratchpad; chạy dài để nền |
+
+---
+
+## 2. Mục tiêu cuối kỳ (đo trên test-ck 2000; test-gk 462 để so giữa kỳ)
+
+| Chỉ số | Giữa kỳ | **Mục tiêu** | Mức "đạt tối thiểu" |
+|---|---|---|---|
+| Định vị R@1 (IoU ≥ 0.5), ALL | 0.751 | **≥ 0.90** | 0.85 |
+| Định vị R@1, `base` | 0.834 | **≥ 0.95** | 0.92 |
+| Sai số góc quad, trung vị | ~16 px TB | **≤ 8 px** | ≤ 11 px |
+| Tách đúng 7/7 trên crop `gt` | 0.626 (projection) | **≥ 0.90** | 0.80 |
+| Đúng trọn định vị + tách (`ok`) | 0.195 | **≥ 0.65** | 0.50 |
+| OCR: char acc trên crop `gt` | — | **≥ 0.95** | 0.90 |
+| OCR: **plate acc đầu-cuối** (ảnh → chuỗi 7 ký tự đúng) | — | **≥ 0.60** (base ≥ 0.70) | 0.45 |
+| Thời gian / ảnh | 140 ms | ≤ 250 ms | ≤ 400 ms |
+
+Mọi số kèm CI 95% bootstrap. Không tune trên test: chọn tham số trên tune (hoặc tập train thêm), test chạy **một lần** ở Mốc 3.
+
+So sánh bắt buộc của đề (≥ 2 phương pháp cổ điển mỗi khâu):
+
+- **Định vị:** `edge` vs `color` vs `edge ∪ color + SVM` (đề xuất chính).
+- **Nắn:** `approxpoly` vs `color-corner + line-fit`.
+- **Tách:** CCA vs projection vs **khớp khuôn 7 ô**.
+- **OCR:** template matching (NCC) vs kNN vs **HOG + SVM** (có / không ràng buộc vị trí).
+
+---
+
+## 3. Luồng mới
+
+```text
+ảnh ─► preprocess (resize 800, CLAHE)
+   ├─► ứng viên edge (Sobel-x + morph, như cũ)
+   └─► ứng viên màu (HSV H∈[100,130], S,V đủ cao | Lab b thấp → morph → contour)
+        └─► gộp + NMS ─► điểm = SVM(HOG) + tỉ lệ xanh + tỉ lệ cạnh ─► top-1 (+ score)
+              └─► quad: góc từ mặt nạ xanh trong ROI mở rộng, fit 4 cạnh, fallback approxpoly
+                    └─► warp 220×70 ─► nhị phân (Otsu trên kênh tương phản tốt nhất: S hoặc 255−b)
+                          └─► khớp khuôn 7 ô: projection dọc + quét lệch/scale khuôn, tối đa hoá điểm phân tách
+                                └─► OCR từng ô: HOG(32×16) → SVM theo nhóm vị trí ─► chuỗi + xác suất
+                                      └─► confidence = min(score định vị, min xác suất ký tự) ─► log JSON/CSV + hình
+```
+
+Quy tắc: thêm hàm mới (`localize_color`, `quad_color`, `segment_template`, `ocr_*`), **không đổi chữ ký hàm SPEC cũ** để test cũ không vỡ; chọn phương pháp qua `config/default.yaml`.
+
+---
+
+## 4. Lịch 14 ngày (22/12 → 04/01)
+
+**CA** = Châu Anh, **B** = Bích. ◆ = mốc kiểm; chưa đạt thì xử lý ở cột "Nếu trượt" trước khi đi tiếp.
+
+### Giai đoạn 1 — nền đo + dữ liệu (N1–N2)
+
+| Ngày | Người | Việc | Xong khi |
+|---|---|---|---|
+| N1 T3 22/12 | CA | Tag `v-midterm`; mở issue C1–C7 (mục 5); nhánh `final/*` | issue có người |
+| N1 | CA | `evaluate.py`: plate acc, char acc, IoU đa giác, bootstrap CI | test đơn vị pass |
+| N1 | B | `decode_ccpd_text(filename)` + test (cột `text` đã có, kiểm khớp) | 660/660 khớp `annotations.csv` |
+| N1 | CA | ✅ đã chạy nền: `extract_pool.py` trích pool từ `CCPD2019.tar.xz` | `POOL_INFO.json` có số mỗi nhóm |
+| N2 T4 23/12 | CA | `build_extra.py`: chọn theo băm → train-ck 3000 / test-ck 2000 (mục 0), copy vào `data/ccpd_extra/{train,test}/<nhóm>/`, ghi `annotations_extra.csv` + `splits_extra.csv`; test kiểm không trùng | 0 ảnh trùng giữa train-ck, test-ck, 660 cũ |
+| N2 | B | Cắt ký tự từ quad `gt` của train-ck + tune (warp + chia theo khuôn) → `data/chars/` có nhãn | bảng đếm theo lớp; soát 50 ký tự bằng mắt |
+
+### Giai đoạn 2 — định vị + nắn (N3–N6)
+
+| Ngày | Người | Việc | Xong khi |
+|---|---|---|---|
+| N3 T5 24/12 | CA | **C1a** `localize_color`: mặt nạ HSV/Lab → morph → contour → `Candidate` | R@5 trên tune; so `edge` |
+| N3 | B | **C3a** `segment_template`: khuôn 7 ô CCPD đo từ crop `gt` tune (vị trí tâm, độ rộng, khe) | khuôn + hình chồng khuôn trên 20 crop |
+| N4 T6 25/12 | CA | **C1b** gộp `edge ∪ color` + NMS; điểm SVM retrain trên tập train lớn + mẫu âm khó (logo, chữ hãng) | tune: `loc_no_candidate` ≤ 5%, R@1 ≥ 0.88 |
+| N4 | B | **C3b** khớp khuôn: quét dịch ±10 px, scale 0.9–1.1, chọn theo tổng projection trong khe | crop `gt` tune 7/7 ≥ 0.85 |
+| N5 T7 26/12 | CA | **C2a** `quad_color`: góc từ mặt nạ xanh ROI mở rộng + fit 4 cạnh; fallback `approxpoly` | tune: trung vị sai số góc ≤ 8 px |
+| N5 | B | **C3c** nhị phân: so Otsu gray / S / 255−b / adaptive trên crop `gt` tune | chọn 1 kênh, ghi `notes.md` |
+| N6 CN 27/12 | CA | **C1c** điểm ứng viên thêm tỉ lệ xanh + mật độ nét đứng; hiệu chỉnh score → xác suất (Platt) | `loc_rank` tune ≤ 2% |
+| N6 | B | **C3d** khớp khuôn trên crop **pred** (tune), xử lý Hán dính A, khung viền | ca 6/8 hộp giảm so CCA |
+| N6 | chung | ◆ **Mốc 1 (tune):** R@1 ≥ 0.88, góc ≤ 8 px, tách `gt` ≥ 0.85 | Nếu trượt: dồn N7 sửa khâu kém nhất, OCR lùi nửa ngày |
+
+### Giai đoạn 3 — OCR + tích hợp (N7–N9)
+
+| Ngày | Người | Việc | Xong khi |
+|---|---|---|---|
+| N7 T2 28/12 | B | **C4a** OCR baseline: template NCC + kNN (HOG) trên `data/chars/` | char acc trên chars validation |
+| N7 | CA | **C4b** HOG + SVM (RBF hoặc LinearSVC), 3 model theo nhóm vị trí; augment (dịch ±2, xoay ±5°, blur, đổi độ sáng) | char acc val ≥ 0.95 |
+| N8 T3 29/12 | B | **C4c** đo OCR trên crop `gt` + `pred` tune, bảng nhầm lẫn (0/D/Q, 8/B, 1/7, 2/Z, 5/S) | bảng + top-5 cặp nhầm |
+| N8 | CA | **C5a** `run_pipeline(img) -> dict` (bbox, quad, hộp, chuỗi, score từng bước, ms/bước) + log JSON | test đơn vị pass |
+| N9 T4 30/12 | CA | **C5b** `run_all.py`: E9 OCR, E10 đầu-cuối; CSV + hình chồng kết quả | chạy hết tune < 5 phút |
+| N9 | B | **C4d** luật hậu xử lý theo vị trí (ô 1 chỉ chữ, không I/O theo luật biển TQ) + ngưỡng từ chối (confidence thấp → "không chắc") | plate acc tune tăng, tỉ lệ từ chối ghi rõ |
+| N9 | chung | ◆ **Mốc 2 (tune):** plate acc đầu-cuối ≥ 0.65 | Nếu trượt: xem triage mới, sửa khâu mất nhiều nhất trong N10 sáng |
+
+### Giai đoạn 4 — chạy test, phân tích, sản phẩm (N10–N11)
+
+| Ngày | Người | Việc | Xong khi |
+|---|---|---|---|
+| N10 T5 31/12 | chung | ◆ **Mốc 3: khoá code + config**, chạy test **một lần**: E3–E10 + triage mới | CSV trong `results/tables`, tag `v-final-run` |
+| N10 | B | **C6a** sensitivity: R@1, `ok`, plate acc theo độ rộng biển px, mã nghiêng, mã sáng, mã mờ (tứ phân vị) + CI | 4 hình |
+| N10 | CA | **C6b** triage trước/sau (giữa kỳ → cuối kỳ), lưới ảnh lỗi mỗi bước | bảng + 5 lưới |
+| N11 T6 1/1 | B | **C5c** Gradio offline: upload → khung, quad, crop nắn, hộp ký tự, chuỗi, score; chọn phương pháp từng khâu | 5 ảnh mẫu chạy đúng |
+| N11 | CA | **C5d** chế độ batch thư mục → CSV log; video demo 60 s dự phòng | 20 ảnh → CSV; file mp4 |
+
+### Giai đoạn 5 — báo cáo, slide, nộp (N12–N14)
+
+| Ngày | Người | Việc | Xong khi |
+|---|---|---|---|
+| N12 T7 2/1 | chung | Báo cáo: phương pháp mới theo luồng mục 3; bảng `.tex` sinh từ CSV; quyền riêng tư giữ | ch2–ch3 xong |
+| N12 | chung | Báo cáo: triage trước/sau, sensitivity, nhầm lẫn OCR, hạn chế, hướng phát triển | ch4 + kết luận xong |
+| N13 CN 3/1 | chung | Slide ≤ 20 chính theo luồng + 1 slide demo; notebook + `ketqua.txt`; zip < 5 MB + `pytest` pass | đủ file nộp |
+| N13 | chung | Review độc lập: CSV = báo cáo = slide = ketqua.txt; không code trong báo cáo/slide; tập lần 1 | danh sách lệch = 0 |
+| N14 T2 4/1 | chung | Sửa theo review; Overleaf bản cuối; tập lần 2 + hỏi chéo | nộp + link GitHub |
+
+---
+
+## 5. Issue
+
+| Issue | Việc | Người |
+|---|---|---|
+| C1 | định vị: `localize_color`, gộp, SVM retrain + mẫu âm khó, điểm/xác suất | CA |
+| C2 | nắn: `quad_color` + line-fit | CA |
+| C3 | tách: khuôn 7 ô, nhị phân theo kênh, Hán–A | B |
+| C4 | OCR: dữ liệu ký tự, template/kNN/SVM, hậu xử lý, từ chối | B (C4b: CA) |
+| C5 | `run_pipeline`, E9/E10, Gradio, batch log | chung |
+| C6 | sensitivity + triage trước/sau | chung |
+| C7 | báo cáo, slide, bộ nộp | chung |
+
+Phụ thuộc: N2 (dữ liệu) → C1/C4; C2 → C3d → C4c → C5b. Mốc 3 sau đó không sửa code.
+
+---
+
+## 6. Rủi ro
+
+| Rủi ro | Dấu hiệu | Ứng phó |
+|---|---|---|
+| Pool thiếu ảnh ở nhóm nhỏ (np, db) | `POOL_INFO.json` < số cần | giảm test-ck nhóm đó, ghi rõ số thật |
+| Màu không cứu nhóm `db` / `challenge` (tối, chói) | R@1 nhóm khó < 0.6 | CLAHE trên V trước mặt nạ; ngưỡng S/V thích nghi theo histogram ảnh; báo trung thực |
+| Khuôn 7 ô lệch do nắn sai | tách `pred` << `gt` | quét khuôn rộng hơn; dùng mép trên/dưới ký tự để tinh chỉnh quad lần 2 |
+| Ký tự Hán ít lớp (hầu hết 皖) | acc Hán ảo cao | báo riêng acc 6 ký tự Latin; ghi hạn chế |
+| Overfit tune | tune cao, test thấp | chọn tham số trên tập train thêm / CV theo ảnh; test chạy một lần |
+| Trễ > 1 ngày | Mốc 1 trượt | cắt theo thứ tự: template OCR baseline → Platt → batch mode; giữ C1, C2, C3, C4b, C5a |
+
+## 7. Câu hỏi mở
+
+1. Hạn chốt 04/01/2027 (user xác nhận 2026-12-21). Còn hỏi: ngày thuyết trình?
