@@ -21,7 +21,7 @@ from lpr.rectify import order_quad
 from lpr.types import Candidate, DebugSteps
 
 DEFAULTS = {
-    "h_range": [95, 130],
+    "h_range": [88, 130],
     # mỗi mức [s_min, v_min] sinh một mặt nạ riêng; mức lỏng giúp ảnh tối / nhạt màu
     "sv_levels": [[70, 50], [40, 30]],
     "close_kernel": [15, 5],
@@ -30,9 +30,13 @@ DEFAULTS = {
     "area_ratio_range": [0.004, 0.2],
     "min_blue_ratio": 0.35,
     "max_angle": 35,
-    "top_k": 5,
+    "top_k": 8,
     "nms_iou": 0.5,
-    "pool_k": 10,
+    "pool_k": 12,
+    "widths": [800, 400],                  # đa tỉ lệ: 400 bắt biển rất gần / to (fn)
+    "gray_world": True,                    # thêm bản cân bằng trắng gray-world (ám màu, db)
+    "edge_gamma": 2.0,                     # thêm pass cạnh trên ảnh gamma 2 khi ảnh chói
+    "edge_gamma_min_mean": 120,            # ... tức độ xám trung bình ≥ ngưỡng này
     # mặt nạ chuyển tiếp xanh–trắng: nền xanh kề ký tự trắng. Tách biển khỏi thân xe / nền cùng màu xanh
     # (lỗi chính của mặt nạ màu thuần: vùng xanh của biển dính vào vùng xanh lớn hơn nhiều lần).
     "white": {"s_max": 70, "v_min": 130},
@@ -124,23 +128,57 @@ def _to_original(cands: list[Candidate], scale: float, shape: tuple[int, int]) -
         c.bbox = (bx1, by1, bx2, by2)
 
 
-def localize_color(img: np.ndarray, cfg: dict,
-                   return_debug: bool = False) -> list[Candidate] | tuple[list[Candidate], DebugSteps]:
-    """Ứng viên biển theo màu xanh trên ảnh BGR gốc. Output: list Candidate (tọa độ ảnh gốc), method="color"."""
-    p = _params(cfg)
-    width = cfg.get("preprocess", {}).get("resize_width", 800)
+def gray_world(img: np.ndarray) -> np.ndarray:
+    """Cân bằng trắng gray-world: nhân mỗi kênh BGR để trung bình 3 kênh bằng nhau.
+
+    Sửa ám màu (đèn đường vàng ban đêm, nắng chói làm biển xanh ngả lục lam) trước khi tách màu.
+    """
+    f = img.astype(np.float32)
+    means = f.reshape(-1, 3).mean(axis=0)
+    gain = means.mean() / np.maximum(means, 1e-3)
+    return np.clip(f * gain, 0, 255).astype(np.uint8)
+
+
+def _color_variant(img: np.ndarray, width: int, p: dict) -> tuple[list[Candidate], list[np.ndarray], np.ndarray]:
+    """Ứng viên màu ở một độ rộng resize (tọa độ ảnh gốc) + mặt nạ debug + ảnh đã resize."""
     small, scale = resize_keep_width(img, width)
     hsv = cv2.cvtColor(small, cv2.COLOR_BGR2HSV)
+    # kernel và cận diện tích đặt theo ảnh rộng 800; ảnh nhỏ hơn thì kernel co theo
+    k = width / 800
+    pk = {**p, "close_kernel": [max(3, round(v * k)) for v in p["close_kernel"]]}
+    tk = [max(3, round(v * k)) for v in p["transition_close"]]
     pool: list[Candidate] = []
     masks = []
     for s_min, v_min in p["sv_levels"]:
         m = blue_mask(hsv, p["h_range"], s_min, v_min)
         t = transition_mask(hsv, m, p)
         masks += [m, t]
-        pool += _candidates_from_mask(m, p)
-        pool += _candidates_from_mask(t, p, blue_raw=m, close_kernel=p["transition_close"])
+        pool += _candidates_from_mask(m, pk)
+        pool += _candidates_from_mask(t, pk, blue_raw=m, close_kernel=tk)
+    _to_original(pool, scale, img.shape[:2])
+    return pool, masks, small
+
+
+def localize_color(img: np.ndarray, cfg: dict,
+                   return_debug: bool = False) -> list[Candidate] | tuple[list[Candidate], DebugSteps]:
+    """Ứng viên biển theo màu xanh trên ảnh BGR gốc. Output: list Candidate (tọa độ ảnh gốc), method="color".
+
+    Biến thể (gộp bằng NMS): mỗi độ rộng trong `widths` (mặc định [resize_width]); thêm bản cân bằng trắng
+    gray-world nếu `gray_world`.
+    """
+    p = _params(cfg)
+    widths = p.get("widths") or [cfg.get("preprocess", {}).get("resize_width", 800)]
+    sources = [img] + ([gray_world(img)] if p.get("gray_world") else [])
+    pool: list[Candidate] = []
+    masks: list[np.ndarray] = []
+    small = None
+    for src in sources:
+        for w in widths:
+            c, m, sm = _color_variant(src, int(w), p)
+            pool += c
+            if small is None:
+                small, masks = sm, m
     cands = _nms(pool, p["nms_iou"])[: p["top_k"]]
-    _to_original(cands, scale, img.shape[:2])
     if not return_debug:
         return cands
     steps = DebugSteps()
@@ -159,4 +197,9 @@ def localize_edge_color(img: np.ndarray, cfg: dict) -> list[Candidate]:
     """
     p = _params(cfg)
     pool = localize_edge(img, cfg) + localize_color(img, cfg)
+    g = p.get("edge_gamma")
+    if g and float(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY).mean()) >= p.get("edge_gamma_min_mean", 140):
+        # ảnh chói / cháy sáng: nén vùng sáng bằng gamma > 1 để ký tự và viền biển có lại tương phản
+        lut = (np.linspace(0, 1, 256) ** float(g) * 255).astype(np.uint8)
+        pool += localize_edge(cv2.LUT(img, lut), cfg)
     return _nms(pool, p["nms_iou"])[: p["pool_k"]]

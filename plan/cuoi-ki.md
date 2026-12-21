@@ -129,7 +129,7 @@ Quy tắc: thêm hàm mới (`localize_color`, `quad_color`, `segment_template`,
 | N4 | B | **C3b** khớp khuôn: quét dịch ±10 px, scale 0.9–1.1, chọn theo tổng projection trong khe | crop `gt` tune 7/7 ≥ 0.85 |
 | N5 T7 26/12 | CA | **C2a** `quad_color`: góc từ mặt nạ xanh ROI mở rộng + fit 4 cạnh; fallback `approxpoly` | tune: trung vị sai số góc ≤ 8 px |
 | N5 | B | **C3c** nhị phân: so Otsu gray / S / 255−b / adaptive trên crop `gt` tune | chọn 1 kênh, ghi `notes.md` |
-| N6 CN 27/12 | CA | **C1c** (tỉ lệ xanh đã gộp vào C1b) còn: Platt score → xác suất; sinh ứng viên cho db/fn/challenge (nút thắt giờ là R@pool, không phải xếp hạng) | `loc_rank` tune ≤ 2%; R@pool train-ck > 0.886 |
+| N6 CN 27/12 | CA | ✅ **C1c** sinh ứng viên: gray-world, màu 2 tỉ lệ, cạnh trên ảnh gamma khi chói, H từ 88; xếp hạng huấn luyện lại. Còn: Platt (để C5a) | ✅ R@pool train-ck 0.886 → 0.926 (db 0.685 → 0.827, fn 0.729 → 0.833); R@1 CV 0.904, tune 0.924. ⚠ 490 ms/ảnh |
 | N6 | B | **C3d** khớp khuôn trên crop **pred** (tune), xử lý Hán dính A, khung viền | ca 6/8 hộp giảm so CCA |
 | N6 | chung | ◆ **Mốc 1 (tune):** R@1 ≥ 0.88, góc ≤ 8 px, tách `gt` ≥ 0.85 | Nếu trượt: dồn N7 sửa khâu kém nhất, OCR lùi nửa ngày |
 

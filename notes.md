@@ -217,6 +217,39 @@ R@1 theo nhóm, CV train-ck, RBF C=1 (giữa ngoặc: điểm heuristic): base 0
 
 Thời gian (40 ảnh tune): sinh ứng viên 266 ms, xếp hạng 53 ms (RBF 2551 vector hỗ trợ). Model ở `models/ranker.joblib` (gitignore, dựng lại bằng script).
 
+### Cuối kỳ C1c: sinh thêm ứng viên cho db, fn, 2026-12-21, Châu Anh
+
+Phân tích 341/3000 ảnh train-ck không có ứng viên đúng (sau C1b): db 62, base 61, fn 55, blur 47, tilt 38. Xem lưới ảnh sót:
+- **db**: ảnh sót phần lớn là ảnh **chói / cháy sáng** (độ sáng CCPD trung vị 199 ở ảnh sót, 26 ở ảnh trúng), biển bạc màu, S thấp; và ảnh có **ám màu** (đèn vàng ban đêm, biển ngả lục lam, H < 95).
+- **fn**: biển rất gần (to, nghiêng phối cảnh) mà kernel close thiết kế cho ảnh rộng 800 không nối nổi các mảnh; một số biển xa nhỏ.
+
+Thử từng biến thể, đo R@pool (có ứng viên IoU ≥ 0.5 trong pool) trên **toàn bộ train-ck 3000 ảnh** (script scratchpad `eval_pool.py`):
+
+| Biến thể | ALL | base | blur | challenge | db | fn | rotate | tilt | weather | pool TB |
+|---|---|---|---|---|---|---|---|---|---|---|
+| C1a (cũ) | 0.886 | 0.959 | 0.803 | 0.817 | 0.685 | 0.729 | 0.869 | 0.808 | 0.943 | 4.3 |
+| + gray-world | 0.910 | 0.969 | 0.803 | 0.880 | 0.787 | 0.783 | 0.885 | 0.848 | 0.959 | 5.0 |
+| + 2 tỉ lệ (800, 400) | 0.891 | 0.961 | 0.798 | 0.840 | 0.690 | 0.749 | 0.865 | 0.833 | 0.943 | 4.5 |
+| gray-world + 2 tỉ lệ | 0.912 | 0.966 | 0.815 | 0.880 | 0.772 | 0.808 | 0.885 | 0.859 | 0.963 | 5.2 |
+| ... + color top 8, pool 12 | 0.919 | 0.969 | 0.815 | 0.897 | 0.782 | 0.828 | 0.906 | 0.874 | 0.963 | 6.4 |
+| ... + cạnh trên ảnh gamma 2 khi xám TB ≥ 120 | 0.923 | 0.972 | 0.828 | 0.903 | 0.797 | 0.828 | 0.910 | 0.874 | 0.967 | 6.7 |
+| ... + H từ 88 (thay vì 95) | 0.922 | 0.969 | 0.819 | 0.909 | 0.822 | 0.833 | 0.914 | 0.848 | 0.963 | 6.7 |
+| **gamma + H 88 (chọn)** | **0.926** | 0.973 | 0.824 | 0.914 | **0.827** | **0.833** | 0.918 | 0.848 | 0.971 | 7.0 |
+
+Gray-world là bước lớn nhất (+0.024, db +0.10): cân bằng trắng trả biển ám màu về dải xanh. Nới H xuống 88 giúp db (+0.03) nhưng tilt giảm 0.874 → 0.848 (~7 ảnh); tổng vẫn tăng nên giữ.
+
+Huấn luyện lại bộ xếp hạng trên pool mới (cache dựng lại, 20 983 ứng viên train-ck):
+
+| | CV train-ck R@1 | tune R@1 | tune R@5 | trần train-ck / tune |
+|---|---|---|---|---|
+| C1b (pool cũ), RBF C=1 | 0.872 | 0.909 | 0.924 | 0.886 / 0.924 |
+| C1c, Linear C=0.001 | 0.887 | 0.919 | 0.955 | 0.926 / 0.955 |
+| **C1c, RBF C=1 (chọn)** | **0.904** | **0.924** | 0.955 | 0.926 / 0.955 |
+
+R@1 theo nhóm (CV train-ck, RBF): base 0.959, blur 0.803, challenge 0.897, db 0.787, fn 0.788, rotate 0.889, tilt 0.808, weather 0.955.
+
+⚠ **Thời gian tăng**: sinh ứng viên 416 ms + xếp hạng 75 ms (3237 vector hỗ trợ) ≈ 490 ms/ảnh (40 ảnh tune), vượt mức tối thiểu 400 ms. Phần nặng là `localize_edge` (3 kernel close) chạy thêm lần gamma. Để sau (tối ưu ở N10): chỉ chạy gamma khi thật chói, bỏ bớt kernel, hoặc dùng Linear (R@1 thấp hơn 0.017 nhưng nhanh hơn).
+
 ## Nắn
 
 2026-11-05. Đo trên tập tune, chỉ ảnh mà top-1 `localize_edge` có IoU ≥ 0.5 với GT (n=128), corner_error theo pixel ảnh gốc so với quad GT.

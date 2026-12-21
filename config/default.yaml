@@ -31,7 +31,7 @@ localize:
   max_angle: 30
   top_k: 5
 localize_color:                            # cuối kỳ C1: ứng viên theo màu nền xanh (src/lpr/localize/color.py)
-  h_range: [95, 130]                       # H OpenCV 0–179; tune: H trung vị trong biển 107 (p5 94, p95 116 ở base)
+  h_range: [88, 130]                       # H OpenCV 0–179; tune: H trung vị 107 (p5 94 ở base); cận 88 cho biển ngả lục lam (db)
   sv_levels: [[70, 50], [40, 30]]          # mỗi mức [s_min, v_min] một mặt nạ; mức lỏng cho ảnh tối/nhạt
   close_kernel: [15, 5]
   open_kernel: [3, 3]
@@ -39,9 +39,13 @@ localize_color:                            # cuối kỳ C1: ứng viên theo m�
   area_ratio_range: [0.004, 0.2]
   min_blue_ratio: 0.35                     # tỉ lệ pixel xanh trong minAreaRect
   max_angle: 35
-  top_k: 5
+  top_k: 8
   nms_iou: 0.5
-  pool_k: 10                               # localize_edge_color trả tối đa chừng này ứng viên cho bước xếp hạng
+  pool_k: 12                               # localize_edge_color trả tối đa chừng này ứng viên cho bước xếp hạng
+  widths: [800, 400]                       # đa tỉ lệ: 400 bắt biển rất gần / to (fn)
+  gray_world: true                         # thêm bản cân bằng trắng gray-world (ám màu, db)
+  edge_gamma: 2.0                          # thêm pass localize_edge trên ảnh gamma 2 khi ảnh chói
+  edge_gamma_min_mean: 120                 # ... tức độ xám trung bình ≥ ngưỡng này
   white: {s_max: 70, v_min: 130}           # pixel "trắng" của ký tự
   transition_kernel: [9, 1]                # lân cận ngang xét xanh cạnh trắng
   transition_close: [21, 7]

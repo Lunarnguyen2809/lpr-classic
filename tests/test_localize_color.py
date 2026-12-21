@@ -56,3 +56,30 @@ def test_localize_edge_color_pool():
     for a in range(len(cands)):
         for b in range(a + 1, len(cands)):
             assert iou(cands[a].bbox, cands[b].bbox) <= 0.5
+
+
+def test_gray_world_equalizes_channel_means():
+    from lpr.localize.color import gray_world
+    img = np.zeros((50, 50, 3), np.uint8)
+    img[:] = (60, 120, 180)  # ám đỏ-vàng
+    img[:25, :25] = (40, 90, 200)
+    out = gray_world(img).reshape(-1, 3).astype(float).mean(axis=0)
+    assert out.max() - out.min() < 3
+
+
+def test_color_cast_plate_found_with_gray_world():
+    # ám lục (kênh B giảm, G tăng): biển xanh thành H ≈ 84, ra khỏi dải [88, 130]; gray-world kéo về
+    img, gt = _plate_image()
+    cast = np.clip(img.astype(np.float32) * np.array([0.5, 1.3, 1.0]), 0, 255).astype(np.uint8)
+    off = localize_color(cast, load_config(overrides={"localize_color": {"gray_world": False}}))
+    on = localize_color(cast, CFG)
+    assert max((iou(c.bbox, gt) for c in off), default=0) < 0.5
+    assert max((iou(c.bbox, gt) for c in on), default=0) >= 0.5
+
+
+def test_bright_image_runs_gamma_pass():
+    img, gt = _plate_image()
+    bright = cv2.addWeighted(img, 0.5, np.full_like(img, 255), 0.5, 0)  # xám TB > 120
+    assert float(cv2.cvtColor(bright, cv2.COLOR_BGR2GRAY).mean()) >= _params(CFG)["edge_gamma_min_mean"]
+    cands = localize_edge_color(bright, CFG)
+    assert 0 < len(cands) <= _params(CFG)["pool_k"]

@@ -191,7 +191,7 @@ lpr-classic/
 Tham số đọc từ `config/default.yaml`. Mọi tham số và lựa chọn phương pháp đều chọn trên tập tune; tập test chỉ dùng để báo cáo.
 
 ```bash
-# 1. Kiểm tra cài đặt (229 test, không cần dữ liệu)
+# 1. Kiểm tra cài đặt (232 test, không cần dữ liệu)
 pytest -q
 python experiments/run_all.py --list
 
