@@ -17,6 +17,11 @@ Lập 2026-12-21, sửa 2026-12-21 (bỏ học sâu, nâng mục tiêu số). C�
 
 Nguồn: `CCPD2019.tar.xz` (13.2 GB, đã có ở `~/Downloads`). Bước 1 `scripts/extract_pool.py` trích pool theo băm md5 tên file, loại 660 ảnh cũ → `C:/Users/chous/datasets/ccpd2019_pool` (ngoài OneDrive). Bước 2 `build_extra.py` (N2) chia chính xác train-ck / test-ck, ghi `data/annotations_extra.csv` + `data/splits_extra.csv`. Không ảnh nào thuộc cả train lẫn test.
 
+**Pool đã trích (2026-12-21, 61 phút):** 7193 file / **6585 ảnh duy nhất**, 503 MB. CCPD2019 thật có 355 013 file (base 199 996, challenge 50 003, tilt 30 216, fn 20 967, blur 20 611, db 10 132, rotate 10 053, weather 9 999, np 3 036).
+
+⚠ **CCPD có ảnh trùng giữa các nhóm khó**: cùng tên file, cùng byte nằm ở 2–5 thư mục (vd. blur ∩ challenge, fn ∩ tilt). Trong pool 544 tên trùng; 123 bản sao của 660 ảnh cũ nằm ở nhóm khác (đã loại). 660 ảnh giữa kỳ không trùng nhau (đã kiểm), nên tune/test cũ không rò rỉ.
+→ `build_extra.py` phải: (1) gộp theo tên file, mỗi ảnh mang **tập nhãn nhóm** (multi-label); (2) chia train/test theo **ảnh duy nhất**; (3) số theo nhóm tính mọi ảnh có nhãn đó (một ảnh có thể đếm ở cả blur và challenge); (4) chọn test trước theo nhóm hiếm nhất, đủ 150 ảnh/nhóm, base 800, np 150; phần còn lại cho train-ck. Test đơn vị: giao train-ck ∩ test-ck ∩ 660 cũ = ∅.
+
 ---
 
 ## 1. Painpoint (rà lại từ số giữa kỳ, test n=462 CCPD)
