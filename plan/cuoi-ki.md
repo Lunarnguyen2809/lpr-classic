@@ -123,7 +123,7 @@ Quy tắc: thêm hàm mới (`localize_color`, `quad_color`, `segment_template`,
 
 | Ngày | Người | Việc | Xong khi |
 |---|---|---|---|
-| N3 T5 24/12 | CA | **C1a** `localize_color`: mặt nạ HSV/Lab → morph → contour → `Candidate` | R@5 trên tune; so `edge` |
+| N3 T5 24/12 | CA | ✅ **C1a** `localize_color` + `localize_edge_color` (HSV 2 mức + mặt nạ chuyển tiếp xanh–trắng) | train-ck 500: R@pool 0.736 → 0.888, xem `notes.md` |
 | N3 | B | **C3a** `segment_template`: khuôn 7 ô CCPD đo từ crop `gt` tune (vị trí tâm, độ rộng, khe) | khuôn + hình chồng khuôn trên 20 crop |
 | N4 T6 25/12 | CA | **C1b** gộp `edge ∪ color` + NMS; điểm SVM retrain trên tập train lớn + mẫu âm khó (logo, chữ hãng) | tune: `loc_no_candidate` ≤ 5%, R@1 ≥ 0.88 |
 | N4 | B | **C3b** khớp khuôn: quét dịch ±10 px, scale 0.9–1.1, chọn theo tổng projection trong khe | crop `gt` tune 7/7 ≥ 0.85 |

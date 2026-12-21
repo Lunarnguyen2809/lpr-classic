@@ -162,6 +162,41 @@ Nhận xét: SVM chỉ xếp lại ≤ top_k = 5 ứng viên nên không cứu �
 
 Quyết định khi SPEC chưa nói rõ: `build_patch_dataset` raise `ValueError` nếu có record không phải tune; âm ngẫu nhiên có rộng 8-45% rộng ảnh, aspect trong `localize.aspect_range`, IoU < 0.3 với bbox thật; HOG dùng L2-Hys; `score_candidates` không lọc theo `score_threshold` (để tính Recall@k) và bỏ ứng viên có bbox rỗng; dict CV có khóa accuracy/precision/recall/f1 (+ `_std`, `folds`).
 
+### Cuối kỳ C1a: ứng viên theo màu (`localize_color`), 2026-12-21, Châu Anh
+
+Cấu hình `localize_color` trong `default.yaml`. Đo R@k (IoU bbox ≥ 0.5) theo điểm heuristic, chưa có SVM. `R@pool` = có ứng viên đúng trong toàn bộ danh sách (edge_color tối đa 10). Script đo ở scratchpad (không trong repo).
+
+HSV trong biển (tune, base): H trung vị 107 (p5 94, p95 116), S 160 (p5 79), V 199 (p5 80). db lệch hẳn: S trung vị 48, V 42, nên mặt nạ màu yếu ở ảnh tối.
+
+Lỗi chính của mặt nạ xanh thuần: vùng biển dính vào thân xe / nền xanh lớn gấp 2–36 lần biển (41/150 ảnh base tune bỏ sót, phần lớn kiểu này). Sửa bằng **mặt nạ chuyển tiếp xanh–trắng** (pixel có cả xanh và trắng trong lân cận ngang 9 px, tức nền xanh sát ký tự trắng): color tune R@5 0.662 → 0.793. Thử "thu hộp về lõi xanh" cho ứng viên quá rộng: không thêm ảnh nào trúng (trần recall giữ 0.929), còn làm hỏng ứng viên đúng (R@5 0.889 → 0.808–0.833) nên bỏ.
+
+**tune** (n=198):
+
+| Cách | R@1 | R@5 | R@pool | 0 ứng viên | ms/ảnh |
+|---|---|---|---|---|---|
+| edge | 0.747 | 0.828 | 0.828 | 7 | 230 |
+| color | 0.646 | 0.793 | 0.793 | 9 | 39 |
+| edge ∪ color (top 5) | 0.687 | 0.889 | — | 0 | 270 |
+
+**train-ck mẫu 500 ảnh** (random_state 0, có fn/rotate/weather):
+
+| Nhóm | n | edge R@5 | color R@5 | edge∪color R@5 | edge∪color R@pool |
+|---|---|---|---|---|---|
+| base | 262 | 0.878 | 0.828 | 0.901 | **0.966** |
+| blur | 38 | 0.447 | 0.632 | 0.711 | 0.763 |
+| challenge | 25 | 0.640 | 0.440 | 0.560 | 0.720 |
+| db | 34 | 0.588 | 0.382 | 0.706 | 0.735 |
+| fn | 43 | 0.302 | 0.674 | 0.721 | 0.721 |
+| rotate | 35 | 0.686 | 0.686 | 0.714 | 0.886 |
+| tilt | 23 | 0.565 | 0.739 | 0.783 | 0.826 |
+| weather | 40 | 0.875 | 0.775 | 0.850 | 0.950 |
+| **ALL** | 500 | 0.736 | 0.732 | 0.818 | **0.888** |
+
+Nhận xét:
+- Màu bù đúng chỗ cạnh yếu: fn (biển xa, nhỏ) 0.30 → 0.72, blur 0.45 → 0.71. Cạnh bù chỗ màu yếu: db (tối, S thấp).
+- Gộp lại không ảnh nào còn 0 ứng viên. Khoảng cách R@1 (0.606) với R@pool (0.888) là lỗi **xếp hạng**: điểm heuristic của edge và color không cùng thang. Việc tiếp theo C1b: SVM chấm lại toàn bộ pool.
+- Còn mất ở challenge, db, blur (~25%): ứng viên đúng chỗ nhưng hộp ôm cả vùng xung quanh (IoU 0.3–0.47).
+
 ## Nắn
 
 2026-11-05. Đo trên tập tune, chỉ ảnh mà top-1 `localize_edge` có IoU ≥ 0.5 với GT (n=128), corner_error theo pixel ảnh gốc so với quad GT.

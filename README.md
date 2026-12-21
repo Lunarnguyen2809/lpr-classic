@@ -152,6 +152,7 @@ lpr-classic/
 │   ├── color_analysis.py        # phân tích hệ màu (E1)
 │   ├── localize/
 │   │   ├── edge.py              # sinh và lọc ứng viên: Sobel-x, Otsu, hình thái học
+│   │   ├── color.py             # (cuối kỳ) ứng viên theo màu nền xanh + gộp edge ∪ color
 │   │   └── hog_svm.py           # chấm điểm lại ứng viên bằng HOG + SVM
 │   ├── rectify.py               # nắn phối cảnh về 220×70
 │   ├── binarize.py              # nhị phân hóa Otsu, adaptive
@@ -174,7 +175,7 @@ lpr-classic/
 │   └── measure_*.py, check_*.py # script phụ dùng khi tinh chỉnh trên tune
 ├── notebooks/
 │   └── 02_pipeline_demo.ipynb   # demo từng bước trên 4 ảnh test
-├── tests/                       # 17 file test (pytest)
+├── tests/                       # 18 file test (pytest)
 ├── report/                      # mã LaTeX báo cáo, hình, bảng
 ├── slides/                      # mã LaTeX slide
 ├── models/                      # (*) svm.joblib
