@@ -114,6 +114,7 @@ Quy tắc: thêm hàm mới (`localize_color`, `quad_color`, `segment_template`,
 |---|---|---|---|
 | N1 T3 22/12 | CA | Tag `v-midterm`; mở issue C1–C7 (mục 5); nhánh `final/*` | issue có người |
 | N1 | CA | ✅ `evaluate.py`: `plate_correct`, `char_accuracy`, `poly_iou`, `bootstrap_ci` | 4 test mới pass |
+| N5 | CA | ✅ **C2b** nối vào `run_all`: cột `iou_poly`, R@1 + CI + R@1 đa giác (E2/E3), CI `all_correct` (E4–E6), nhóm fn/rotate/weather, `--split test_ck`, `load_records(cfg, "train_ck"/"test_ck")` | 4 test mới; chạy thử E3 tune 30 ảnh ra đủ cột |
 | N1 | B | ✅ không cần: `lpr.data.ccpd.parse_ccpd_filename` + `decode_plate` đã giải mã chuỗi (cột `text`) | — |
 | N1 | CA | ✅ đã chạy nền: `extract_pool.py` trích pool từ `CCPD2019.tar.xz` | `POOL_INFO.json` có số mỗi nhóm |
 | N2 T4 23/12 | CA | ✅ `build_extra.py`: chọn theo băm → train-ck 3000 / test-ck 2012 (mục 0), copy vào `data/ccpd_extra/{train_ck,test_ck}/<nhóm>/`, ghi `annotations_extra.csv` + `splits_extra.csv`; test kiểm không trùng | 0 ảnh trùng giữa train-ck, test-ck, 660 cũ |

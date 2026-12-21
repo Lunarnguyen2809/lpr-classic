@@ -641,7 +641,7 @@ def exp_vn_qualitative(cfg, args) -> None: ...   # E8
 def main() -> None: ...
 ```
 
-CLI: `python experiments/run_all.py --exp <tên>|all [--split test] [--limit N] [--config config/default.yaml] [--list]`. Cờ `--limit` để chạy thử nhanh trên N ảnh.
+CLI: `python experiments/run_all.py --exp <tên>|all [--split test|test_ck] [--limit N] [--config config/default.yaml] [--list]`. Cờ `--limit` để chạy thử nhanh trên N ảnh.
 
 ---
 
@@ -694,7 +694,9 @@ Bảng E2/E3 có thêm cột `split` (tune/test) và `chosen` (True ở giá tr�
 
 ### 10.1 Schema `results/predictions/localization.csv`
 
-`image_id, subset, method, denoise, rank, x1, y1, x2, y2, score, iou, is_tp, ms`
+`image_id, subset, method, denoise, rank, x1, y1, x2, y2, score, iou, is_tp, ms, iou_poly`
+
+(`iou_poly` thêm ở cuối kỳ C2b: IoU tứ giác ứng viên với quad thật. Bảng tổng hợp E2/E3 có thêm `recall_at_1_lo`, `recall_at_1_hi` (CI 95% bootstrap theo ảnh) và `recall_at_1_poly`; bảng tách ký tự có `all_correct_lo`, `all_correct_hi`.)
 
 ### 10.2 Schema `results/predictions/segmentation.csv`
 
