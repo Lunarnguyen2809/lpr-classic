@@ -151,3 +151,43 @@ def test_position_hits_iou_still_hits(cfg):
     cfg2 = {**cfg, "evaluate": {**cfg["evaluate"], "char_iou_threshold": 0.5}}
     assert iou_1d((box.x1, box.x2), (lo, hi)) >= 0.5
     assert position_hits([box], cfg2)[2]
+
+
+# --- cuối kỳ ---
+import numpy as np  # noqa: E402
+
+from lpr.evaluate import bootstrap_ci, char_accuracy, plate_correct, poly_iou  # noqa: E402
+
+
+def _sq(x, y, w, h):
+    return np.array([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], dtype=np.float32)
+
+
+def test_poly_iou_basic():
+    assert poly_iou(_sq(0, 0, 10, 10), _sq(0, 0, 10, 10)) == 1.0
+    assert abs(poly_iou(_sq(0, 0, 10, 10), _sq(5, 0, 10, 10)) - 50 / 150) < 1e-6
+    assert poly_iou(_sq(0, 0, 10, 10), _sq(20, 20, 5, 5)) == 0.0
+
+
+def test_poly_iou_tilted_beats_bbox():
+    # Biển nghiêng 30°: quad dự đoán khớp đúng → poly IoU = 1 dù bbox ngang chỉ là bao ngoài
+    c, s = np.cos(np.pi / 6), np.sin(np.pi / 6)
+    pts = np.array([[-20, -5], [20, -5], [20, 5], [-20, 5]], dtype=np.float32) @ np.array([[c, s], [-s, c]], dtype=np.float32)
+    assert abs(poly_iou(pts + 50, pts + 50) - 1.0) < 1e-6
+
+
+def test_char_accuracy_and_plate():
+    assert char_accuracy("皖AB9501", "皖AB9501") == 1.0
+    assert abs(char_accuracy("皖AB950", "皖AB9501") - 6 / 7) < 1e-9
+    assert abs(char_accuracy("皖AB9502X", "皖AB9501") - 6 / 7) < 1e-9
+    assert char_accuracy(None, "皖AB9501") == 0.0
+    assert plate_correct("皖AB9501", "皖AB9501")
+    assert not plate_correct("皖AB950", "皖AB9501")
+    assert not plate_correct(None, "皖AB9501")
+
+
+def test_bootstrap_ci():
+    m, lo, hi = bootstrap_ci([1] * 80 + [0] * 20)
+    assert m == 0.8 and lo < 0.8 < hi and 0.7 < lo and hi < 0.9
+    assert bootstrap_ci([1, 0, 1]) == bootstrap_ci([1, 0, 1])  # cùng seed
+    assert all(np.isnan(x) for x in bootstrap_ci([]))

@@ -11,16 +11,18 @@ Lập 2026-12-21, sửa 2026-12-21 (bỏ học sâu, nâng mục tiêu số). C�
 | Tập | Số ảnh | Thành phần | Dùng cho |
 |---|---|---|---|
 | tune (cũ) | 198 | 5 nhóm giữa kỳ | chọn tham số, thêm vào train |
-| **train-ck** (mới) | 3000 | base 1500 + 8 nhóm khó × ~190 (challenge, tilt, fn, blur, db, rotate, weather) | huấn luyện SVM định vị + OCR, chọn tham số |
+| **train-ck** (mới) | 3000 | base 1500 + 7 nhóm khó, mỗi nhóm 238–269 ảnh theo nhãn (challenge, tilt, fn, blur, db, rotate, weather) | huấn luyện SVM định vị + OCR, chọn tham số |
 | **test-gk** (cũ) | 462 | base 350 + 4 nhóm × 28 | so giữa kỳ → cuối kỳ, cùng tập |
-| **test-ck** (mới) | 2000 | base 800 + 7 nhóm khó × 150 + np 150 | **số chính cuối kỳ**, CI nhóm khó ±~7%, phân tích low-res (fn), night/reflection (db, weather), tilt (tilt, rotate), báo nhầm (np) |
+| **test-ck** (mới) | 2012 | base 800 + 7 nhóm khó × ≥185 (đếm theo nhãn, ảnh có thể mang 2+ nhãn) + np 150 | **số chính cuối kỳ**, CI nhóm khó ±~7%, phân tích low-res (fn), night/reflection (db, weather), tilt (tilt, rotate), báo nhầm (np) |
 
 Nguồn: `CCPD2019.tar.xz` (13.2 GB, đã có ở `~/Downloads`). Bước 1 `scripts/extract_pool.py` trích pool theo băm md5 tên file, loại 660 ảnh cũ → `C:/Users/chous/datasets/ccpd2019_pool` (ngoài OneDrive). Bước 2 `build_extra.py` (N2) chia chính xác train-ck / test-ck, ghi `data/annotations_extra.csv` + `data/splits_extra.csv`. Không ảnh nào thuộc cả train lẫn test.
 
 **Pool đã trích (2026-12-21, 61 phút):** 7193 file / **6585 ảnh duy nhất**, 503 MB. CCPD2019 thật có 355 013 file (base 199 996, challenge 50 003, tilt 30 216, fn 20 967, blur 20 611, db 10 132, rotate 10 053, weather 9 999, np 3 036).
 
 ⚠ **CCPD có ảnh trùng giữa các nhóm khó**: cùng tên file, cùng byte nằm ở 2–5 thư mục (vd. blur ∩ challenge, fn ∩ tilt). Trong pool 544 tên trùng; 123 bản sao của 660 ảnh cũ nằm ở nhóm khác (đã loại). 660 ảnh giữa kỳ không trùng nhau (đã kiểm), nên tune/test cũ không rò rỉ.
-→ `build_extra.py` phải: (1) gộp theo tên file, mỗi ảnh mang **tập nhãn nhóm** (multi-label); (2) chia train/test theo **ảnh duy nhất**; (3) số theo nhóm tính mọi ảnh có nhãn đó (một ảnh có thể đếm ở cả blur và challenge); (4) chọn test trước theo nhóm hiếm nhất, đủ 150 ảnh/nhóm, base 800, np 150; phần còn lại cho train-ck. Test đơn vị: giao train-ck ∩ test-ck ∩ 660 cũ = ∅.
+→ `build_extra.py` phải: (1) gộp theo tên file, mỗi ảnh mang **tập nhãn nhóm** (multi-label); (2) chia train/test theo **ảnh duy nhất**; (3) số theo nhóm tính mọi ảnh có nhãn đó (một ảnh có thể đếm ở cả blur và challenge); (4) chọn test trước theo nhóm hiếm nhất, đủ 185 ảnh/nhóm (150 chỉ ra 1802 ảnh duy nhất vì trùng nhãn), base 800, np 150; phần còn lại cho train-ck. Test đơn vị: giao train-ck ∩ test-ck ∩ 660 cũ = ∅.
+
+✅ **Đã dựng (2026-12-21):** `data/annotations_extra.csv` + `data/splits_extra.csv` (train_ck 3000, test_ck 2012), ảnh ở `data/ccpd_extra/` (gitignore). Kiểm: 0 trùng tên và 0 trùng byte (md5) với 660 ảnh cũ, 0 trùng trong 5012 ảnh mới, mọi ảnh có biển đều có chuỗi 7 ký tự. Cột `tags` ghi tập nhãn (vd. `blur|challenge`), `subset` = nhãn hiếm nhất.
 
 ---
 
@@ -60,7 +62,7 @@ Pipeline giữa kỳ: `edge_svm` → quad `approxpoly` → Otsu → CCA. Chỉ *
 
 ---
 
-## 2. Mục tiêu cuối kỳ (đo trên test-ck 2000; test-gk 462 để so giữa kỳ)
+## 2. Mục tiêu cuối kỳ (đo trên test-ck 2012; test-gk 462 để so giữa kỳ)
 
 | Chỉ số | Giữa kỳ | **Mục tiêu** | Mức "đạt tối thiểu" |
 |---|---|---|---|
@@ -111,10 +113,10 @@ Quy tắc: thêm hàm mới (`localize_color`, `quad_color`, `segment_template`,
 | Ngày | Người | Việc | Xong khi |
 |---|---|---|---|
 | N1 T3 22/12 | CA | Tag `v-midterm`; mở issue C1–C7 (mục 5); nhánh `final/*` | issue có người |
-| N1 | CA | `evaluate.py`: plate acc, char acc, IoU đa giác, bootstrap CI | test đơn vị pass |
-| N1 | B | `decode_ccpd_text(filename)` + test (cột `text` đã có, kiểm khớp) | 660/660 khớp `annotations.csv` |
+| N1 | CA | ✅ `evaluate.py`: `plate_correct`, `char_accuracy`, `poly_iou`, `bootstrap_ci` | 4 test mới pass |
+| N1 | B | ✅ không cần: `lpr.data.ccpd.parse_ccpd_filename` + `decode_plate` đã giải mã chuỗi (cột `text`) | — |
 | N1 | CA | ✅ đã chạy nền: `extract_pool.py` trích pool từ `CCPD2019.tar.xz` | `POOL_INFO.json` có số mỗi nhóm |
-| N2 T4 23/12 | CA | `build_extra.py`: chọn theo băm → train-ck 3000 / test-ck 2000 (mục 0), copy vào `data/ccpd_extra/{train,test}/<nhóm>/`, ghi `annotations_extra.csv` + `splits_extra.csv`; test kiểm không trùng | 0 ảnh trùng giữa train-ck, test-ck, 660 cũ |
+| N2 T4 23/12 | CA | ✅ `build_extra.py`: chọn theo băm → train-ck 3000 / test-ck 2012 (mục 0), copy vào `data/ccpd_extra/{train_ck,test_ck}/<nhóm>/`, ghi `annotations_extra.csv` + `splits_extra.csv`; test kiểm không trùng | 0 ảnh trùng giữa train-ck, test-ck, 660 cũ |
 | N2 | B | Cắt ký tự từ quad `gt` của train-ck + tune (warp + chia theo khuôn) → `data/chars/` có nhãn | bảng đếm theo lớp; soát 50 ký tự bằng mắt |
 
 ### Giai đoạn 2 — định vị + nắn (N3–N6)
