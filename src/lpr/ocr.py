@@ -21,6 +21,7 @@ from lpr.types import CharBox
 
 CHAR_W, CHAR_H = 16, 32
 GROUPS: list[list[str]] = [PROVINCES[:-1], ALPHABETS[:-1]] + [ADS[:-1]] * 5   # lớp hợp lệ theo vị trí
+KNN_BATCH = 1000     # số ký tự mỗi lô
 KNN_SHORTLIST = 32   # số mẫu gần nhất (float32) được tính lại khoảng cách đúng
 ALL_CLASSES: list[str] = sorted(set(PROVINCES[:-1]) | set(ADS[:-1]))
 
@@ -127,16 +128,22 @@ class CharClassifier:
         if constrain:
             if positions is None:
                 raise ValueError("constrain=True cần positions")
-            idx = {c: i for i, c in enumerate(self.classes_)}
-            for row, pos in zip(proba, positions):
-                mask = np.zeros(len(self.classes_), bool)
-                mask[[idx[c] for c in GROUPS[pos] if c in idx]] = True
-                row[~mask] = 0.0
-                s = row.sum()
-                if s > 0:
-                    row /= s
-                elif mask.any():                 # mọi xác suất rơi vào lớp bị cấm: chia đều lớp hợp lệ
-                    row[mask] = 1.0 / mask.sum()
+            proba = self.apply_constraint(proba, positions)
+        return proba
+
+    def apply_constraint(self, proba: np.ndarray, positions: list[int]) -> np.ndarray:
+        """Bản sao `proba` chỉ giữ lớp hợp lệ của từng vị trí (0–6), chuẩn hoá lại mỗi hàng."""
+        proba = proba.copy()
+        idx = {c: i for i, c in enumerate(self.classes_)}
+        for row, pos in zip(proba, positions):
+            mask = np.zeros(len(self.classes_), bool)
+            mask[[idx[c] for c in GROUPS[pos] if c in idx]] = True
+            row[~mask] = 0.0
+            s = row.sum()
+            if s > 0:
+                row /= s
+            elif mask.any():                 # mọi xác suất rơi vào lớp bị cấm: chia đều lớp hợp lệ
+                row[mask] = 1.0 / mask.sum()
         return proba
 
     def _knn_proba(self, X: np.ndarray) -> np.ndarray:
@@ -152,6 +159,8 @@ class CharClassifier:
         k = self.knn_.n_neighbors
         if k > len(T):
             return self.knn_.predict_proba(X)      # sklearn báo lỗi thiếu mẫu
+        if len(X) > KNN_BATCH:                     # ma trận khoảng cách là len(X) × 36 nghìn: chia lô để đỡ RAM
+            return np.concatenate([self._knn_proba(X[i:i + KNN_BATCH]) for i in range(0, len(X), KNN_BATCH)])
         m = min(max(KNN_SHORTLIST, 4 * k), len(T))
         approx = t_sq[None] - 2.0 * matmul(X.astype(T.dtype, copy=False), T.T)
         proba = np.zeros((len(X), len(self.classes_)))

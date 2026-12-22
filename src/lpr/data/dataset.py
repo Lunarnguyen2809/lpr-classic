@@ -83,6 +83,15 @@ def load_records(cfg: dict, split: Split | None = None,
     return [_row_to_record(r) for _, r in df.iterrows()]
 
 
+def load_no_plate_images(cfg: dict, split: str) -> list[tuple[str, str]]:
+    """Ảnh CCPD không có biển (nhóm np) của một split cuối kỳ: list (image_id, đường dẫn). Split khác → []."""
+    if split not in EXTRA_SPLITS:
+        return []
+    df = load_extra_annotations(cfg)
+    df = df[(df["split"] == split) & (df["n_lines"] == 0)]
+    return list(zip(df["image_id"], df["file"]))
+
+
 def load_vn_records(cfg: dict) -> list[PlateRecord]:
     """Đọc ảnh VN (Kaggle công khai + crawl Brave đã lọc); nhãn ở data/vn_custom/annotations.csv (ảnh crawl chờ gán bbox bằng CVAT), split luôn là "qual", quad = None.
 

@@ -1,5 +1,5 @@
 # OWNER: B
-"""Chạy các thí nghiệm E0–E8 (SPEC mục 8.13 và 10).
+"""Chạy các thí nghiệm E0–E8 (SPEC mục 8.13 và 10) và E9–E10 (cuối kỳ, plan/cuoi-ki.md C5b).
 
 Ví dụ:
     python experiments/run_all.py --list
@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+from collections import Counter
 from typing import Callable
 
 import cv2
@@ -19,13 +20,17 @@ import pandas as pd
 
 from lpr.binarize import binarize_plate, clean_binary, ensure_text_white
 from lpr.config import get, load_config
-from lpr.data.dataset import load_char_labels, load_records, load_vn_records
-from lpr.evaluate import bootstrap_ci, count_match, iou, match_detections, poly_iou, position_hits, prf
+from lpr.data.dataset import load_char_labels, load_no_plate_images, load_records, load_vn_records
+from lpr.evaluate import (bootstrap_ci, char_accuracy, count_match, iou, match_detections, plate_correct, poly_iou,
+                          position_hits, prf)
 from lpr.io_utils import read_image, timer, write_csv
 from lpr.localize.edge import localize_edge
 from lpr.localize.hog_svm import load_model, score_candidates
+from lpr.localize.ranker import localize_ranked
+from lpr.ocr import crop_char, normalize_plate
+from lpr.pipeline import STATUSES, STEP_NAMES, load_model as load_pipeline_model, load_models, run_pipeline
 from lpr.preprocess import preprocess, to_gray
-from lpr.rectify import corner_error, quad_from_candidate, rectify
+from lpr.rectify import corner_error, quad_from_candidate, rectify, warp_plate
 from lpr.segment import segment
 from lpr.types import Candidate, CharBox, PlateRecord
 from lpr.visualize import draw_candidates, draw_char_boxes
@@ -980,6 +985,258 @@ def exp_vn_qualitative(cfg: dict, args: argparse.Namespace) -> None:
     print(f"đã ghi {tpath}")
 
 
+OCR_METHODS = ["template", "knn", "svm"]
+# E10: các cấu hình pipeline đem so; tham số truyền thẳng cho lpr.pipeline.run_pipeline
+E10_CONFIGS: dict[str, dict] = {
+    # định vị, nắn, tách của giữa kỳ, nối thêm OCR cuối kỳ (giữa kỳ chưa có OCR)
+    "giua_ky": {"localizer": "edge_svm", "quad_method": "approxpoly", "segmenter": "cca"},
+    # nêu quad_method cụ thể = chỉ một giả thuyết (ứng viên đầu)
+    "cuoi_ky_1gt": {"localizer": "ranked", "quad_method": "lines", "segmenter": "template"},
+    # quad_method None = chọn giả thuyết theo config, đúng pipeline của app và batch_read
+    "cuoi_ky": {"localizer": "ranked", "quad_method": None, "segmenter": "template"},
+}
+E10_MAIN = "cuoi_ky"
+E10_PER_KIND = 4      # số ví dụ mỗi loại trong hình
+
+
+def _tags(rec: PlateRecord) -> str:
+    """Tập nhóm của ảnh, vd. "blur|challenge" (dữ liệu cuối kỳ); dữ liệu giữa kỳ chỉ có một nhóm."""
+    return str(rec.meta.get("tags") or rec.subset)
+
+
+def _tag_parts(df: pd.DataFrame) -> list[tuple[str, pd.DataFrame]]:
+    """Tách bảng từng ảnh theo nhóm trong cột `tags` + ALL. Ảnh nhiều nhãn được đếm ở mọi nhóm của nó."""
+    sets = df["tags"].str.split("|")
+    parts = [(s, df[[s in t for t in sets]]) for s in SUBSET_ORDER[:-1]]
+    return [(s, g) for s, g in parts if len(g)] + [("ALL", df)]
+
+
+def ocr_table(df: pd.DataFrame) -> list[dict]:
+    """Bảng E9 theo crop_source × method × constrain × nhóm.
+
+    Input: một dòng mỗi ảnh × cấu hình, cột crop_source, method, constrain, tags, text, pred_text ("" = không đọc
+    được, tính là sai mọi ô). Output: n (biển), char_acc, acc_pos0 (Hán), acc_pos1_6, plate_acc + CI 95%.
+    """
+    df = df.copy()
+    ok = np.array([[i < len(p) and p[i] == c for i, c in enumerate(g)] for p, g in zip(df["pred_text"], df["text"])])
+    df["pos0"], df["pos1_6"], df["char"], df["plate"] = ok[:, 0], ok[:, 1:].mean(1), ok.mean(1), ok.all(1)
+    rows = []
+    for (src, m, con), g in df.groupby(["crop_source", "method", "constrain"], sort=False):
+        for sub, gs in _tag_parts(g):
+            acc, lo, hi = bootstrap_ci(gs["plate"].astype(float))
+            rows.append({"crop_source": src, "method": m, "constrain": bool(con), "subset": sub, "n": len(gs),
+                         "char_acc": round(gs["char"].mean(), 4), "acc_pos0": round(gs["pos0"].mean(), 4),
+                         "acc_pos1_6": round(gs["pos1_6"].mean(), 4), "plate_acc": round(acc, 4),
+                         "plate_acc_lo": round(lo, 4), "plate_acc_hi": round(hi, 4)})
+    return rows
+
+
+def confusion_table(df: pd.DataFrame) -> list[dict]:
+    """Các cặp nhầm (thật → đoán) theo crop_source × method, chỉ dòng có ràng buộc, nhiều nhất trước."""
+    rows = []
+    for (src, m), g in df[df["constrain"]].groupby(["crop_source", "method"], sort=False):
+        wrong = Counter((a, b) for p, t in zip(g["pred_text"], g["text"]) for a, b in zip(t, p) if a != b)
+        rows += [{"crop_source": src, "method": m, "gt": a, "pred": b, "n": n} for (a, b), n in wrong.most_common()]
+    return rows
+
+
+def exp_ocr(cfg: dict, args: argparse.Namespace) -> None:
+    """E9: OCR template / kNN / SVM, có và không ràng buộc vị trí, ghi tables/e9_ocr.csv, e9_confusion.csv.
+
+    Tách bằng khớp khuôn 7 ô. crop gt = nắn theo quad thật (đo riêng OCR + tách); crop pred = top-1 của
+    localize_ranked + rectify.quad_method, một giả thuyết. Ảnh không có ứng viên tính là sai. Model đã học
+    trên train-ck (experiments/train_ocr.py), không chọn gì ở đây.
+    """
+    recs = _records(cfg, args.split, args.limit, "E9")
+    ranker = load_pipeline_model("ranker", cfg)
+    models = {m: load_pipeline_model(f"ocr_{m}", cfg) for m in OCR_METHODS}
+    size = tuple(cfg["rectify"]["plate_size"])
+    print(f"E9 split={args.split} n={len(recs)} method={OCR_METHODS}")
+    chars: list[np.ndarray] = []                       # 7 ảnh ký tự liền nhau cho mỗi crop đọc được
+    crops: list[tuple[PlateRecord, str, bool]] = []    # (ảnh, crop_source, có crop không)
+    for i, r in enumerate(recs, 1):
+        img = read_image(r.path)
+        cands = localize_ranked(img, ranker, cfg)
+        pred = quad_from_candidate(img, cands[0], cfg["rectify"]["quad_method"]) if cands else None
+        for src, quad in (("gt", r.quad), ("pred", pred)):
+            crops.append((r, src, quad is not None))
+            if quad is not None:
+                gray, binary = normalize_plate(warp_plate(img, quad, size), cfg)
+                chars += [crop_char(gray, b) for b in segment(binary, "template", cfg)]
+        if i % 50 == 0 or i == len(recs):
+            print(f"  {i}/{len(recs)}")
+    X, pos = np.stack(chars), list(range(7)) * (len(chars) // 7)
+    rows = []
+    for name, model in models.items():
+        with timer() as t:
+            proba = model.predict_proba(X, constrain=False)      # tính một lần, ràng buộc áp sau
+        print(f"  {name}: {t.ms / len(X):.2f} ms/ký tự (cả lô)")
+        for constrain in (False, True):
+            p = model.apply_constraint(proba, pos) if constrain else proba
+            labels = [model.classes_[k] for k in p.argmax(1)]
+            texts = iter("".join(labels[k:k + 7]) for k in range(0, len(labels), 7))
+            for r, src, ok in crops:
+                rows.append({"image_id": r.image_id, "subset": r.subset, "tags": _tags(r), "crop_source": src,
+                             "method": name, "constrain": constrain, "text": r.text,
+                             "pred_text": next(texts) if ok else ""})
+    df = pd.DataFrame(rows)
+    table = [{"split": args.split, **x} for x in ocr_table(df)]
+    res = cfg["paths"]["results"]
+    write_csv(rows, os.path.join(res, "predictions", "ocr.csv"))
+    write_csv(table, os.path.join(res, "tables", "e9_ocr.csv"))
+    conf = [{"split": args.split, **x} for x in confusion_table(df)]
+    if conf:
+        write_csv(conf, os.path.join(res, "tables", "e9_confusion.csv"))
+    _print_table([x for x in table if x["subset"] == "ALL"],
+                 ["crop_source", "method", "constrain", "n", "char_acc", "acc_pos0", "acc_pos1_6", "plate_acc",
+                  "plate_acc_lo", "plate_acc_hi"])
+    print(f"đã ghi {res}/tables/e9_ocr.csv, e9_confusion.csv, {res}/predictions/ocr.csv")
+
+
+def end_to_end_row(rec: PlateRecord, res: dict, name: str, cfg: dict) -> dict:
+    """Một dòng predictions/end_to_end.csv: đúng / sai từng khâu + điều kiện ảnh (cho C6a sensitivity, C6b triage)."""
+    v = iou(res["bbox"], rec.bbox) if res["bbox"] is not None else 0.0
+    hits = position_hits(res["boxes"], cfg) if res["boxes"] else [False] * 7
+    hyp = res.get("hypothesis") or {}
+    ok = plate_correct(res["text"], rec.text)
+    return {"image_id": rec.image_id, "subset": rec.subset, "tags": _tags(rec), "config": name,
+            "status": res["status"], "text": rec.text, "pred_text": res["text"] or "",
+            "confidence": round(float(res["confidence"]), 4), "iou": round(v, 4),
+            "loc_ok": v >= get(cfg, "evaluate.iou_threshold", 0.5),
+            "corner_error": round(corner_error(res["quad"], rec.quad), 2) if res["quad"] is not None else None,
+            "seg_ok": count_match(res["boxes"], rec.text) and all(hits),
+            "char_acc": round(char_accuracy(res["text"], rec.text), 4), "plate_ok": ok,
+            "accepted": res["status"] == "ok", "accepted_ok": ok and res["status"] == "ok",
+            "hyp_candidate": hyp.get("candidate_rank"), "hyp_quad": hyp.get("quad_method"),
+            "n_hypotheses": hyp.get("n_hypotheses", 0),
+            "plate_w": round(float(np.linalg.norm(rec.quad[1] - rec.quad[0])), 1),
+            **{k: rec.meta.get(k) for k in ("tilt_h", "tilt_v", "brightness", "blur")},
+            **{f"ms_{s}": round(res["ms"].get(s, 0.0), 2) for s in STEP_NAMES},
+            "ms": round(sum(res["ms"].values()), 2)}
+
+
+def end_to_end_table(df: pd.DataFrame) -> list[dict]:
+    """Bảng E10 theo config × nhóm. plate_acc tính trên MỌI ảnh (không theo ngưỡng từ chối)."""
+    rows = []
+    for name, g in df.groupby("config", sort=False):
+        for sub, gs in _tag_parts(g):
+            acc, lo, hi = bootstrap_ci(gs["plate_ok"].astype(float))
+            n_acc = int(gs["accepted"].sum())
+            rows.append({"config": name, "subset": sub, "n": len(gs), "loc_ok": round(gs["loc_ok"].mean(), 4),
+                         "seg_ok": round((gs["loc_ok"] & gs["seg_ok"]).mean(), 4),
+                         "char_acc": round(gs["char_acc"].mean(), 4), "plate_acc": round(acc, 4),
+                         "plate_acc_lo": round(lo, 4), "plate_acc_hi": round(hi, 4),
+                         "accept_rate": round(n_acc / len(gs), 4),
+                         "acc_on_accepted": round(int(gs["accepted_ok"].sum()) / n_acc, 4) if n_acc else None,
+                         "ms_mean": round(gs["ms"].mean(), 1), "ms_p95": round(float(np.percentile(gs["ms"], 95)), 1)})
+    return rows
+
+
+def pick_examples(df: pd.DataFrame, k: int) -> dict[str, list[str]]:
+    """image_id ví dụ cho mỗi loại kết quả của một cấu hình, trải đều theo thứ tự ảnh (không chọn tay)."""
+    kinds = {"đọc đúng": df["accepted_ok"], "từ chối": df["status"] == "rejected",
+             "nhận nhưng sai": df["accepted"] & ~df["plate_ok"]}
+    return {name: pick_spread(list(df.loc[m, "image_id"]), k) for name, m in kinds.items()}
+
+
+def save_end_to_end_figure(df: pd.DataFrame, recs: dict[str, PlateRecord], keep: dict[str, dict], path: str,
+                           title: str) -> None:
+    """Lưới ví dụ: mỗi hàng một loại kết quả, mỗi ô là ảnh cắt quanh biển có bbox (đỏ), quad (xanh lá), chuỗi."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    picks = {k: v for k, v in pick_examples(df, E10_PER_KIND).items() if v}
+    if not picks:                          # --limit quá nhỏ: không có ví dụ loại nào
+        print("không có ví dụ nào để vẽ hình")
+        return
+    by_id = df.set_index("image_id")
+    # DejaVu không có chữ Hán: lùi về font CJK có sẵn trên máy
+    with plt.rc_context({"font.family": ["DejaVu Sans", "Microsoft YaHei", "Noto Sans CJK SC", "SimHei"]}):
+        fig, axes = plt.subplots(len(picks), E10_PER_KIND, figsize=(4 * E10_PER_KIND, 3.4 * len(picks)), squeeze=False)
+        for ax in axes.flat:
+            ax.axis("off")
+        for row, (kind, ids) in zip(axes, picks.items()):
+            for ax, i in zip(row, ids):
+                res, r, d = keep[i], recs[i], by_id.loc[i]
+                img = read_image(r.path)
+                th = max(2, img.shape[1] // 300)
+                x1, y1, x2, y2 = (int(v) for v in res["bbox"])
+                cv2.rectangle(img, (x1, y1), (x2 - 1, y2 - 1), (0, 0, 255), th)
+                cv2.polylines(img, [np.round(res["quad"]).astype(np.int32)], True, (0, 255, 0), th)
+                bx = (min(x1, r.bbox[0]), min(y1, r.bbox[1]), max(x2, r.bbox[2]), max(y2, r.bbox[3]))
+                pad = (bx[2] - bx[0]) // 3
+                roi = img[max(0, bx[1] - pad):bx[3] + pad, max(0, bx[0] - pad):bx[2] + pad]
+                ax.imshow(cv2.cvtColor(roi, cv2.COLOR_BGR2RGB))
+                ax.set_title(f"{kind} ({d['confidence']:.2f})\nđọc {d['pred_text']}  thật {d['text']}", fontsize=10)
+        fig.suptitle(title)
+        fig.tight_layout()
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        fig.savefig(path, dpi=110)
+        plt.close(fig)
+
+
+def no_plate_table(rows: list[dict]) -> dict:
+    """Báo nhầm trên ảnh không có biển: đọc ra và NHẬN một chuỗi là báo nhầm; từ chối / không thấy là đúng."""
+    n = len(rows)
+    fa, lo, hi = bootstrap_ci([float(r["status"] == "ok") for r in rows])
+    return {"n": n, "false_accept": round(fa, 4), "false_accept_lo": round(lo, 4), "false_accept_hi": round(hi, 4),
+            **{s: sum(r["status"] == s for r in rows) for s in STATUSES}}
+
+
+def exp_end_to_end(cfg: dict, args: argparse.Namespace) -> None:
+    """E10: ảnh → chuỗi 7 ký tự, giữa kỳ + OCR so với cuối kỳ, ghi tables/e10_end_to_end.csv.
+
+    Mọi cấu hình (E10_CONFIGS) gọi lpr.pipeline.run_pipeline với OCR và ngưỡng từ chối trong config. Từng ảnh ghi
+    predictions/end_to_end.csv để C6 không phải chạy lại test. Split test_ck: chạy thêm ảnh không biển (np), ghi
+    tables/e10_no_plate.csv. Hình: figures/e10_examples.png. Thời gian đo một tiến trình, chỉ so các cấu hình
+    với nhau (đo xen kẽ trên cùng ảnh); số tuyệt đối phụ thuộc máy.
+    """
+    recs = _records(cfg, args.split, args.limit, "E10")
+    models = {n: load_models(cfg, kw["localizer"]) for n, kw in E10_CONFIGS.items()}
+    print(f"E10 split={args.split} n={len(recs)} config={list(E10_CONFIGS)}")
+    rows: list[dict] = []
+    keep: dict[str, dict] = {}
+    for i, r in enumerate(recs, 1):
+        img = read_image(r.path)
+        for name, kw in E10_CONFIGS.items():
+            if i == 1:
+                run_pipeline(img, cfg, models[name], **kw)      # khởi động (cache), không tính giờ
+            res = run_pipeline(img, cfg, models[name], **kw)
+            rows.append(end_to_end_row(r, res, name, cfg))
+            if name == E10_MAIN:
+                keep[r.image_id] = {"bbox": res["bbox"], "quad": res["quad"]}
+        if i % 50 == 0 or i == len(recs):
+            print(f"  {i}/{len(recs)}")
+    df = pd.DataFrame(rows)
+    out = cfg["paths"]["results"]
+    write_csv(rows, os.path.join(out, "predictions", "end_to_end.csv"))
+    table = [{"split": args.split, **x} for x in end_to_end_table(df)]
+    write_csv(table, os.path.join(out, "tables", "e10_end_to_end.csv"))
+    _print_table(table, ["config", "subset", "n", "loc_ok", "seg_ok", "char_acc", "plate_acc", "plate_acc_lo",
+                         "plate_acc_hi", "accept_rate", "acc_on_accepted", "ms_mean"])
+    main_df = df[df["config"] == E10_MAIN]
+    save_end_to_end_figure(main_df, {r.image_id: r for r in recs}, keep, os.path.join(out, "figures", "e10_examples.png"),
+                           f"E10 ví dụ ({args.split}, n={len(recs)}): đỏ = bbox, xanh lá = 4 góc, (độ tin cậy)")
+    print(f"đã ghi {out}/tables/e10_end_to_end.csv, {out}/predictions/end_to_end.csv, {out}/figures/e10_examples.png")
+
+    np_images = load_no_plate_images(cfg, args.split)[: args.limit]
+    if not np_images:
+        return
+    np_rows = []
+    for name, kw in E10_CONFIGS.items():
+        for image_id, path in np_images:
+            res = run_pipeline(read_image(path), cfg, models[name], **kw)
+            np_rows.append({"image_id": image_id, "config": name, "status": res["status"],
+                            "pred_text": res["text"] or "", "confidence": round(float(res["confidence"]), 4)})
+    write_csv(np_rows, os.path.join(out, "predictions", "no_plate.csv"))
+    np_table = [{"split": args.split, "config": n, **no_plate_table([r for r in np_rows if r["config"] == n])}
+                for n in E10_CONFIGS]
+    write_csv(np_table, os.path.join(out, "tables", "e10_no_plate.csv"))
+    _print_table(np_table, ["config", "n", "false_accept", "false_accept_lo", "false_accept_hi", *STATUSES])
+    print(f"đã ghi {out}/tables/e10_no_plate.csv, {out}/predictions/no_plate.csv")
+
+
 EXPERIMENTS: dict[str, Callable[[dict, argparse.Namespace], None]] = {
     "predict": exp_predict,
     "color": exp_color,
@@ -990,6 +1247,8 @@ EXPERIMENTS: dict[str, Callable[[dict, argparse.Namespace], None]] = {
     "segmentation": exp_segmentation,
     "runtime": exp_runtime,
     "vn_qualitative": exp_vn_qualitative,
+    "ocr": exp_ocr,
+    "end_to_end": exp_end_to_end,
 }
 
 

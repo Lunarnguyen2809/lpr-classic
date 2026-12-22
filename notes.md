@@ -356,6 +356,34 @@ Hai điều cần nhớ:
 
 Cache quad của `eval_plate_ocr.py` giờ tính cả nội dung code định vị / nắn, sửa code là tự tính lại.
 
+### Cuối kỳ C5b: E9 (OCR) và E10 (đầu-cuối) trong `run_all.py`, 2026-12-23, Châu Anh
+
+Chạy trên tune (198 ảnh), E9 + E10 hết khoảng 4,5 phút. Chưa chạy test-gk / test-ck.
+
+**E9**, plate acc [CI 95%], có ràng buộc vị trí, tách bằng khuôn 7 ô:
+
+| OCR | crop gt | crop pred (một giả thuyết) | char acc gt / pred |
+|---|---|---|---|
+| so mẫu NCC | 0.308 [0.247, 0.374] | 0.242 [0.182, 0.308] | 0.750 / 0.574 |
+| **kNN (đang dùng)** | 0.763 [0.702, 0.823] | 0.586 [0.510, 0.651] | 0.922 / 0.767 |
+| SVM RBF | 0.778 [0.717, 0.838] | 0.581 [0.510, 0.651] | 0.936 / 0.789 |
+
+Nhầm nhiều nhất của kNN trên crop pred: 皖 → 京 (26 lần), 6 → 5 (6 lần); trên crop gt 皖 → 京 chỉ còn 3 lần, nên lỗi chữ Hán chủ yếu do nắn lệch.
+
+**E10**, cả ba cấu hình đi qua `run_pipeline`:
+
+| Cấu hình | định vị | plate acc [CI 95%] | nhận | đúng / nhận | ms TB |
+|---|---|---|---|---|---|
+| giữa kỳ + OCR (edge_svm, approxpoly, CCA) | 0.803 | 0.278 [0.217, 0.343] | 0.328 | 0.831 | 119 |
+| cuối kỳ, một giả thuyết | 0.924 | 0.586 [0.510, 0.651] | 0.626 | 0.911 | 246 |
+| **cuối kỳ (mặc định)** | 0.894 | **0.672 [0.606, 0.737]** | 0.752 | 0.879 | 336 |
+
+- Khớp các bảng trước: chuỗi và confidence của cấu hình mặc định trùng `run_pipeline` trước tối ưu trên cả 198 ảnh; E9 crop pred / kNN trùng chuỗi với E10 một giả thuyết.
+- "Định vị" ở cấu hình mặc định là của giả thuyết được chọn, có thể là ứng viên 2, nên thấp hơn top-1. R@1 để báo cáo lấy ở dòng một giả thuyết.
+- `giua_ky` dùng định vị, nắn, tách của giữa kỳ nhưng OCR, ngưỡng từ chối và thước chấm (`char_template_mm`) của cuối kỳ, và bỏ bước `clean_binary`. Vì vậy cột `seg_ok` không so trực tiếp với số `ok` đã báo cáo giữa kỳ.
+- Nhóm khó trên tune chỉ có 12 ảnh mỗi nhóm; mọi so sánh theo nhóm phải chờ test-ck.
+- Hình `e10_examples.png` hiện rõ biển số thật: che trước khi đưa vào báo cáo hoặc repo công khai.
+
 ## Nắn
 
 2026-11-05. Đo trên tập tune, chỉ ảnh mà top-1 `localize_edge` có IoU ≥ 0.5 với GT (n=128), corner_error theo pixel ảnh gốc so với quad GT.
