@@ -457,10 +457,13 @@ segment:
   char_aspect_range: [0.10, 1.0]           # rộng / cao
   min_area: 30
   projection: {min_gap: 2, min_width: 4}
-  # Vị trí khuôn ký tự (mm, biển 440×140): rộng 45, cách 12, sau ký tự thứ 2 cách 34.
-  # Kiểm tra lại trên 5 ảnh thật ngày 6 rồi mới dùng chính thức.
-  char_template_mm: [[15.5, 60.5], [72.5, 117.5], [151.5, 196.5], [208.5, 253.5],
-                     [265.5, 310.5], [322.5, 367.5], [379.5, 424.5]]
+  # Thước position_hits (mm, biển 440×140), ô rộng 45 mm. Cuối kỳ E7: tâm ô 1–6 đo lại trên crop gt
+  # train-ck (experiments/calibrate_char_template.py); ô 0 giữ khuôn giữa kỳ.
+  char_template_mm: [[15.5, 60.5], [67.5, 112.5], [144.5, 189.5], [200.5, 245.5],
+                     [256.5, 301.5], [312.5, 357.5], [369.5, 414.5]]
+  # Khuôn giữa kỳ (theo chuẩn biển: rộng 45, cách 12, sau ký tự thứ 2 cách 34), giữ để đối chiếu số giữa kỳ.
+  char_template_mm_gk: [[15.5, 60.5], [72.5, 117.5], [151.5, 196.5], [208.5, 253.5],
+                        [265.5, 310.5], [322.5, 367.5], [379.5, 424.5]]
 evaluate:
   iou_threshold: 0.5
   char_iou_threshold: 0.5
@@ -781,6 +784,6 @@ gantt
 | Google Drive báo lỗi quota khi tải CCPD | Không có dữ liệu ngày 1 | Tải từ tối 02/11, có Kaggle/BaiduYun/tải tay dự phòng |
 | Homography từ minAreaRect chỉ là chữ nhật xoay | Có thể không thắng crop bbox | Vẫn báo cáo, phân tích lý do; thử thêm approxPolyDP |
 | Ký tự Hán vỡ nét khi CCA | count_match thấp | merge_split_boxes; báo cáo pos0 riêng |
-| Khuôn vị trí ký tự lệch với ảnh thực | position_hits sai | Kiểm tra trên 5 ảnh ngày 6, chỉnh `char_template_mm` |
+| Khuôn vị trí ký tự lệch với ảnh thực | position_hits sai | Giữa kỳ: kiểm 5 ảnh, chưa sửa. Cuối kỳ E7: đo lại trên train-ck, sửa `char_template_mm`, giữ khuôn cũ ở `char_template_mm_gk` |
 | Ảnh VN 2 dòng khác phân bố | Không đánh giá định lượng được | Chỉ test định tính, ghi vào phần hạn chế |
 | Biển xanh chữ trắng và biển vàng chữ đen | Đảo cực sai | `ensure_text_white` |

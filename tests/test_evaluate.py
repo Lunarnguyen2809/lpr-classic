@@ -64,6 +64,14 @@ def test_template_intervals_default(cfg):
     iv = template_intervals(cfg)
     assert len(iv) == 7
     assert iv[0] == pytest.approx((7.75, 30.25))
+    assert iv[6] == pytest.approx((184.75, 207.25))      # E7: thước cuối kỳ, ô 6 dời trái 5 px
+
+
+def test_template_intervals_midterm_ruler_kept(cfg):
+    """Khuôn giữa kỳ vẫn nằm trong config (char_template_mm_gk) để chạy lại số giữa kỳ đối chiếu."""
+    gk = {**cfg, "segment": {**cfg["segment"], "char_template_mm": cfg["segment"]["char_template_mm_gk"]}}
+    iv = template_intervals(gk)
+    assert iv[0] == pytest.approx((7.75, 30.25))
     assert iv[6] == pytest.approx((189.75, 212.25))
 
 
