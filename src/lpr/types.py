@@ -12,7 +12,7 @@ Quad = np.ndarray                          # shape (4, 2), float32, thứ tự T
 Split = Literal["tune", "test", "qual", "train_ck", "test_ck"]  # *_ck: dữ liệu cuối kỳ (annotations_extra.csv)
 DenoiseMethod = Literal["none", "gaussian", "median", "bilateral"]
 BinarizeMethod = Literal["otsu", "adaptive"]
-SegmentMethod = Literal["cca", "projection"]
+SegmentMethod = Literal["cca", "projection", "template"]
 CropMethod = Literal["bbox", "quad"]
 
 

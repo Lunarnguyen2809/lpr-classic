@@ -118,33 +118,33 @@ Quy tắc: thêm hàm mới (`localize_color`, `quad_color`, `segment_template`,
 | N1 | B | ✅ không cần: `lpr.data.ccpd.parse_ccpd_filename` + `decode_plate` đã giải mã chuỗi (cột `text`) | — |
 | N1 | CA | ✅ đã chạy nền: `extract_pool.py` trích pool từ `CCPD2019.tar.xz` | `POOL_INFO.json` có số mỗi nhóm |
 | N2 T4 23/12 | CA | ✅ `build_extra.py`: chọn theo băm → train-ck 3000 / test-ck 2012 (mục 0), copy vào `data/ccpd_extra/{train_ck,test_ck}/<nhóm>/`, ghi `annotations_extra.csv` + `splits_extra.csv`; test kiểm không trùng | 0 ảnh trùng giữa train-ck, test-ck, 660 cũ |
-| N2 | B | Cắt ký tự từ quad `gt` của train-ck + tune (warp + chia theo khuôn) → `data/chars/` có nhãn | bảng đếm theo lớp; soát 50 ký tự bằng mắt |
+| N2 | B | ✅ Cắt ký tự từ quad `gt` của train-ck + tune (warp + chia theo khuôn) → `data/chars/` có nhãn (`build_chars.py`; dựng ảnh bằng `fetch_extra.py`) | ✅ train 36 078 / val 2961 / tune 1386 ký tự; soát lưới 50 ký tự val |
 
 ### Giai đoạn 2 — định vị + nắn (N3–N6)
 
 | Ngày | Người | Việc | Xong khi |
 |---|---|---|---|
 | N3 T5 24/12 | CA | ✅ **C1a** `localize_color` + `localize_edge_color` (HSV 2 mức + mặt nạ chuyển tiếp xanh–trắng) | train-ck 500: R@pool 0.736 → 0.888, xem `notes.md` |
-| N3 | B | **C3a** `segment_template`: khuôn 7 ô CCPD đo từ crop `gt` tune (vị trí tâm, độ rộng, khe) | khuôn + hình chồng khuôn trên 20 crop |
+| N3 | B | ✅ **C3a** khuôn 7 ô CCPD đo từ crop `gt` tune → `segment.template` (lệch trái ~4 px so `char_template_mm`) | ✅ khuôn + `c3a_template_overlay.png` |
 | N4 T6 25/12 | CA | ✅ **C1b** `localize/ranker.py` + `train_ranker.py`: HOG ⊕ màu ⊕ hình học, SVM RBF, học trên ứng viên của pipeline (mẫu âm khó thật), CV theo ảnh | ✅ tune R@1 0.687 → **0.909** (trần 0.924); CV train-ck 0.872 (trần 0.886) |
-| N4 | B | **C3b** khớp khuôn: quét dịch ±10 px, scale 0.9–1.1, chọn theo tổng projection trong khe | crop `gt` tune 7/7 ≥ 0.85 |
+| N4 | B | ✅ **C3b** `segment_template`: quét dịch ±10 px, scale 0.9–1.1, điểm tam giác trong ô − khe | ⚠ crop `gt` tune 7/7 **0.778** (projection 0.520) < 0.85; một phần do `position_hits` chấm theo khuôn mm lệch, xem `notes.md` |
 | N5 T7 26/12 | CA | ✅ **C2a** `quad_method: lines`: Otsu "độ xanh" (255−b) trong vùng nới 20%, fit Huber 4 cạnh (đoạn giữa), bù lệch viền trắng hiệu chỉnh trên train-ck; lùi approxpoly | tune trung vị 12.9 → **8.4 px** (base 6.8), train-ck 14.4 → 9.1; ≤ 8 px 13% → 43% (đạt mức tối thiểu ≤ 11, sát mục tiêu 8) |
-| N5 | B | **C3c** nhị phân: so Otsu gray / S / 255−b / adaptive trên crop `gt` tune | chọn 1 kênh, ghi `notes.md` |
+| N5 | B | ✅ **C3c** nhị phân: so Otsu gray / S / 255−b / adaptive trên crop `gt` tune | ✅ chọn Otsu gray (template 0.778, adaptive 0.763, S 0.495, 255−b 0.359) |
 | N6 CN 27/12 | CA | ✅ **C1c** sinh ứng viên: gray-world, màu 2 tỉ lệ, cạnh trên ảnh gamma khi chói, H từ 88; xếp hạng huấn luyện lại. Còn: Platt (để C5a) | ✅ R@pool train-ck 0.886 → 0.926 (db 0.685 → 0.827, fn 0.729 → 0.833); R@1 CV 0.904, tune 0.924. ⚠ 490 ms/ảnh |
-| N6 | B | **C3d** khớp khuôn trên crop **pred** (tune), xử lý Hán dính A, khung viền | ca 6/8 hộp giảm so CCA |
+| N6 | B | ✅ **C3d** khớp khuôn trên crop **pred** (tune): luôn 7 hộp (Hán dính A, khung viền không đổi số hộp) | ✅ plate acc pred: template 0.586 vs CCA 0.439, projection 0.439 |
 | N6 | chung | ◆ **Mốc 1 (tune):** R@1 ≥ 0.88, góc ≤ 8 px, tách `gt` ≥ 0.85 | Nếu trượt: dồn N7 sửa khâu kém nhất, OCR lùi nửa ngày |
 
 ### Giai đoạn 3 — OCR + tích hợp (N7–N9)
 
 | Ngày | Người | Việc | Xong khi |
 |---|---|---|---|
-| N7 T2 28/12 | B | **C4a** OCR baseline: template NCC + kNN (HOG) trên `data/chars/` | char acc trên chars validation |
+| N7 T2 28/12 | B | ✅ **C4a** OCR baseline: template NCC + kNN (HOG) trên `data/chars/` (`src/lpr/ocr.py`) | ✅ char acc val: kNN 0.885, template 0.693 (có ràng buộc) |
 | N7 | CA | **C4b** HOG + SVM (RBF hoặc LinearSVC), 3 model theo nhóm vị trí; augment (dịch ±2, xoay ±5°, blur, đổi độ sáng) | char acc val ≥ 0.95 |
-| N8 T3 29/12 | B | **C4c** đo OCR trên crop `gt` + `pred` tune, bảng nhầm lẫn (0/D/Q, 8/B, 1/7, 2/Z, 5/S) | bảng + top-5 cặp nhầm |
+| N8 T3 29/12 | B | ✅ **C4c** đo OCR trên crop `gt` + `pred` tune, bảng nhầm lẫn | ✅ `c4_confusion_*.csv`; top: 皖→京, 7/2/3→1, 3→5, 0→D |
 | N8 | CA | **C5a** `run_pipeline(img) -> dict` (bbox, quad, hộp, chuỗi, score từng bước, ms/bước) + log JSON | test đơn vị pass |
 | N9 T4 30/12 | CA | **C5b** `run_all.py`: E9 OCR, E10 đầu-cuối; CSV + hình chồng kết quả | chạy hết tune < 5 phút |
-| N9 | B | **C4d** luật hậu xử lý theo vị trí (ô 1 chỉ chữ, không I/O theo luật biển TQ) + ngưỡng từ chối (confidence thấp → "không chắc") | plate acc tune tăng, tỉ lệ từ chối ghi rõ |
-| N9 | chung | ◆ **Mốc 2 (tune):** plate acc đầu-cuối ≥ 0.65 | Nếu trượt: xem triage mới, sửa khâu mất nhiều nhất trong N10 sáng |
+| N9 | B | ✅ **C4d** ràng buộc nhóm vị trí + ngưỡng từ chối `ocr.reject_threshold: 0.3` | ✅ pred: ràng buộc 0.551 → 0.586; ngưỡng 0.3 từ chối 27%, ảnh nhận đúng 0.80 |
+| N9 | chung | ◆ **Mốc 2 (tune):** plate acc đầu-cuối ≥ 0.65 | Nếu trượt: xem triage mới, sửa khâu mất nhiều nhất trong N10 sáng. **21/12 (B): 0.586 [0.51, 0.65], chưa đạt**; mất chủ yếu ở quad pred (34 ảnh, sai số góc trung vị 21.0 px), xem `notes.md` C3d |
 
 ### Giai đoạn 4 — chạy test, phân tích, sản phẩm (N10–N11)
 

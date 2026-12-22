@@ -305,16 +305,114 @@ def merge_split_boxes(boxes: list[CharBox], plate_w: int, plate_h: int) -> list[
     return out
 
 
-def segment(binary: np.ndarray, method: SegmentMethod, cfg: dict) -> list[CharBox]:
-    """Tách ký tự theo method ∈ {cca, projection}, rồi merge_split_boxes.
+# --- Cuối kỳ C3: khớp khuôn 7 ô (plan/cuoi-ki.md mục 3, issue #48) ---
 
+TEMPLATE_MIN_HEIGHT = 0.7   # ô co theo y thấp hơn 70% dải hàng chữ là co sai (soát lưới ký tự val)
+
+def _template_grid(n: float, lo: float, hi: float, step: float) -> np.ndarray:
+    """Lưới giá trị quét [lo, hi] bước step, luôn chứa n (giá trị trung tính)."""
+    return np.unique(np.concatenate([np.arange(lo, hi + step / 2, step), [n]]))
+
+
+def fit_template(binary: np.ndarray, cfg: dict) -> tuple[np.ndarray, float, float]:
+    """Khớp khuôn 7 ô CCPD vào ảnh biển nhị phân bằng chiếu dọc.
+
+    Khuôn (cfg["segment"]["template"], đo trên crop gt tune ở 220×70, C3a): tâm 7 ô, độ rộng ô,
+    dải hàng chữ. Quét dịch ngang ±shift_px và scale vị trí quanh tâm biển trong scale_range.
+    Điểm = trung bình có trọng số hình tam giác (đỉnh ở tâm ô, rộng = độ rộng ô) của profile cột
+    − trung bình profile trong 6 khe giữa các ô, chia chiều cao dải chữ (∈ [−1, 1]).
+    Trọng số tam giác cho đỉnh rõ khi ký tự nằm giữa ô; dùng trung bình phẳng thì ký tự hẹp hơn ô
+    (số "1", chữ 16 px trong ô 22.5 px) tạo vùng phẳng, không xác định được độ dịch.
+    Cùng điểm thì ưu tiên gần khuôn gốc (dịch 0, scale 1).
+    Input: ảnh nhị phân (ký tự = 255), kích thước bất kỳ (khuôn co giãn theo plate_size).
+    Output: (tâm 7 ô theo pixel ảnh này, độ rộng ô, điểm khớp).
+    """
+    tp = cfg["segment"]["template"]
+    ref_w, ref_h = cfg["rectify"]["plate_size"]
+    h, w = binary.shape[:2]
+    sx, sy = w / ref_w, h / ref_h
+    centers = np.asarray(tp["centers_px"], float) * sx
+    width = float(tp["char_width_px"]) * sx
+    y0, y1 = (int(round(v * sy)) for v in tp["y_range_px"])
+
+    clean = _without_noise(binary)
+    prof = np.count_nonzero(clean[max(0, y0):min(h, y1)], axis=0).astype(float)
+    xs = np.arange(w, dtype=float) + 0.5
+
+    mid = w / 2
+    best = (-np.inf, centers, width)
+    shift = float(tp["shift_px"]) * sx
+    s_lo, s_hi = tp["scale_range"]
+    for s in _template_grid(1.0, s_lo, s_hi, float(tp["scale_step"])):
+        for dx in _template_grid(0.0, -shift, shift, 1.0):
+            c = mid + (centers - mid) * s + dx
+            dist = np.abs(xs[None, :] - c[:, None])                  # 7 × w
+            tent = np.clip(1 - dist / (width / 2), 0, None).sum(0)
+            lefts, rights = c - width / 2, c + width / 2
+            gap = np.zeros(w, bool)
+            for r, l in zip(rights[:-1], lefts[1:]):
+                gap |= (xs >= r) & (xs < l)
+            inside = float(prof @ tent) / max(float(tent.sum()), 1e-9)
+            gaps = float(prof[gap].mean()) if gap.any() else 0.0
+            score = (inside - gaps) / max(y1 - y0, 1)
+            # phạt rất nhỏ theo độ lệch để phá thế hoà về phía khuôn gốc
+            score -= 1e-4 * (abs(dx) / max(shift, 1) + abs(s - 1))
+            if score > best[0]:
+                best = (score, c, width * s)
+    return best[1], best[2], float(best[0])
+
+
+def segment_template(binary: np.ndarray, cfg: dict) -> list[CharBox]:
+    """Tách ký tự bằng khớp khuôn 7 ô (cuối kỳ C3b): luôn trả đúng 7 hộp, trái → phải.
+
+    Bố cục biển CCPD cố định (7 ký tự, khe rộng sau ký tự thứ 2), nên thay vì đoán số mảnh như
+    CCA / projection, khớp khuôn (fit_template) rồi co từng ô theo pixel chữ bên trong
+    (nới pad_px mỗi bên để không cắt mép chữ). Ô không có pixel chữ giữ nguyên khuôn.
+    Chữ Hán vỡ nét hay dính chữ A không làm đổi số hộp. Pixel chữ trong ô thấp hơn
+    TEMPLATE_MIN_HEIGHT × dải hàng chữ (vệt nhiễu, chữ mờ đứt) thì giữ dải hàng chữ của khuôn,
+    tránh ô bị bóp dẹt khi cắt cho OCR.
+    Output: list 7 CharBox (line = 0).
+    """
+    tp = cfg["segment"]["template"]
+    ref_w, ref_h = cfg["rectify"]["plate_size"]
+    h, w = binary.shape[:2]
+    pad = float(tp["pad_px"]) * w / ref_w
+    ty0, ty1 = (int(round(v * h / ref_h)) for v in tp["y_range_px"])
+    centers, width, _ = fit_template(binary, cfg)
+    clean = _without_noise(binary)
+
+    boxes = []
+    for c in centers:
+        x0 = int(np.clip(np.floor(c - width / 2 - pad), 0, w - 1))
+        x1 = int(np.clip(np.ceil(c + width / 2 + pad), x0 + 1, w))
+        cell = clean[:, x0:x1]
+        cols = np.flatnonzero(np.count_nonzero(cell[ty0:ty1], axis=0))
+        rows = np.flatnonzero(np.count_nonzero(cell, axis=1))
+        rows = rows[(rows >= ty0 - pad) & (rows < ty1 + pad)]
+        if cols.size and rows.size:
+            bx0, bx1 = x0 + int(cols[0]), x0 + int(cols[-1]) + 1
+            by0, by1 = int(rows[0]), int(rows[-1]) + 1
+            if by1 - by0 < TEMPLATE_MIN_HEIGHT * (ty1 - ty0):   # chỉ bắt được vệt nhỏ: giữ dải chữ
+                by0, by1 = ty0, ty1
+        else:
+            bx0, bx1, by0, by1 = x0, x1, ty0, ty1
+        boxes.append(CharBox(bx0, by0, bx1, by1, 0))
+    return boxes
+
+
+def segment(binary: np.ndarray, method: SegmentMethod, cfg: dict) -> list[CharBox]:
+    """Tách ký tự theo method ∈ {cca, projection, template}.
+
+    cca / projection qua merge_split_boxes; template trả thẳng 7 hộp của segment_template.
     Output: list CharBox sắp từ trái sang phải.
     """
+    if method == "template":
+        return segment_template(binary, cfg)
     if method == "cca":
         boxes = segment_cca(binary, cfg)
     elif method == "projection":
         boxes = segment_projection(binary, cfg)
     else:
-        raise ValueError(f"method không hợp lệ: {method!r} (cca | projection)")
+        raise ValueError(f"method không hợp lệ: {method!r} (cca | projection | template)")
     ph, pw = binary.shape[:2]
     return sorted(merge_split_boxes(boxes, pw, ph), key=lambda b: (b.line, b.x1))

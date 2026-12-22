@@ -13,3 +13,4 @@ data/vn_custom/images/*
 
 # Dữ liệu cuối kỳ (dựng bằng extract_pool.py + build_extra.py)
 data/ccpd_extra/
+data/chars/
