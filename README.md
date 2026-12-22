@@ -94,6 +94,26 @@ python scripts/make_splits.py --annotations data/annotations.csv --vn data/vn_cu
 
 Tiêu chí lấy mẫu: nhóm base 500 ảnh, mỗi nhóm khó (tilt, blur, db, challenge) 40 ảnh; chỉ lấy ảnh có chuỗi biển hợp lệ đủ 7 ký tự. Ảnh được đổi tên thành `<nhóm>_<số thứ tự>.jpg` (ví dụ `base_0000.jpg`), tên gốc giữ ở cột `orig_name`.
 
+**Dữ liệu cuối kỳ (đang dựng, xem `plan/cuoi-ki.md` mục 0).** Trích thêm một pool ảnh từ 9 nhóm CCPD2019 (base, challenge, tilt, fn, blur, db, rotate, weather, np), loại 660 ảnh trên; chọn theo băm md5 tên file nên chạy lại ra cùng bộ ảnh. Pool để ngoài repo, sau đó chia thành train-ck (3000) và test-ck (2012).
+
+```bash
+python scripts/extract_pool.py --archive <đường dẫn>/CCPD2019.tar.xz --out <thư mục pool> --exclude data/annotations.csv
+# Chia pool thành train-ck 3000 / test-ck 2012 (gộp ảnh trùng giữa các nhóm, chia theo ảnh duy nhất)
+python scripts/build_extra.py --pool <thư mục pool>
+```
+
+Kết quả: ảnh ở `data/ccpd_extra/{train_ck,test_ck}/<nhóm>/`, nhãn ở `data/annotations_extra.csv` (thêm cột `tags` = tập nhóm của ảnh, vì CCPD có ảnh nằm ở nhiều nhóm khó), chia ở `data/splits_extra.csv`.
+
+Máy khác đã có `annotations_extra.csv` (trong repo) thì không cần pool: lấy đúng 5012 ảnh từ file nén (đọc một lượt, ~100 phút), rồi dựng dữ liệu ký tự và model cho OCR:
+
+```bash
+python scripts/fetch_extra.py --archive <đường dẫn>/CCPD2019.tar.xz
+python experiments/train_ranker.py --models linear rbf   # models/ranker.joblib (định vị cuối kỳ)
+python scripts/build_chars.py                            # data/chars/chars_{train,val,tune}.npz
+python experiments/train_ocr.py                          # models/ocr_knn.joblib, ocr_template.joblib, ocr_svm.joblib (~10 phút) + bảng c4_ocr.csv
+python experiments/eval_plate_ocr.py                     # đầu-cuối trên tune: c4_plate_tune*.csv
+```
+
 **Ảnh biển số Việt Nam** (chỉ dùng cho E8, đánh giá định tính): 139 ảnh có hộp biển (44 biển một dòng, 95 biển hai dòng), lấy từ 2 bộ trên Kaggle:
 - https://www.kaggle.com/datasets/tanhphp/vietnamese-license-plates (75 ảnh, giấy phép Apache-2.0)
 - https://www.kaggle.com/datasets/duydieunguyen/licenseplates (64 ảnh, chưa rõ giấy phép)
@@ -122,6 +142,8 @@ lpr-classic/
 ├── data/
 │   ├── annotations.csv          # nhãn 660 ảnh CCPD
 │   ├── splits.csv               # chia tune / test / qual
+│   ├── annotations_extra.csv    # nhãn 5012 ảnh cuối kỳ (train-ck + test-ck)
+│   ├── splits_extra.csv         # chia train_ck / test_ck
 │   ├── char_labels/
 │   │   └── char_boxes.csv       # hộp ký tự gán tay, 30 biển test
 │   ├── vn_custom/
@@ -131,6 +153,8 @@ lpr-classic/
 │   │   ├── todo_cvat.txt        # 48 ảnh chưa gán hộp biển
 │   │   └── images/              # (*) ảnh VN
 │   ├── ccpd_subset/             # (*) 660 ảnh: base/ tilt/ blur/ db/ challenge/
+│   ├── ccpd_extra/              # (*) 5012 ảnh cuối kỳ: train_ck/ test_ck/
+│   ├── chars/                   # (*) (cuối kỳ) ký tự có nhãn chars_{train,val,tune}.npz cho OCR
 │   └── raw/                     # (*) CCPD2019 gốc, chỉ có khi tự dựng lại
 ├── src/lpr/                     # thư viện chính
 │   ├── types.py, config.py, io_utils.py
@@ -139,30 +163,46 @@ lpr-classic/
 │   ├── color_analysis.py        # phân tích hệ màu (E1)
 │   ├── localize/
 │   │   ├── edge.py              # sinh và lọc ứng viên: Sobel-x, Otsu, hình thái học
+│   │   ├── color.py             # (cuối kỳ) ứng viên theo màu nền xanh + gộp edge ∪ color
+│   │   ├── ranker.py            # (cuối kỳ) xếp hạng lại ứng viên: HOG + màu + hình học, SVM
 │   │   └── hog_svm.py           # chấm điểm lại ứng viên bằng HOG + SVM
 │   ├── rectify.py               # nắn phối cảnh về 220×70
 │   ├── binarize.py              # nhị phân hóa Otsu, adaptive
-│   ├── segment.py               # tách ký tự CCA, projection
+│   ├── segment.py               # tách ký tự CCA, projection, (cuối kỳ) khớp khuôn 7 ô
+│   ├── ocr.py                   # (cuối kỳ) nhận dạng ký tự: template NCC, kNN HOG, ràng buộc vị trí
+│   ├── pipeline.py              # (cuối kỳ) run_pipeline: cả pipeline cho một ảnh + log JSON
 │   ├── evaluate.py              # IoU, P/R/F1, độ đo tách ký tự
 │   └── visualize.py             # vẽ hộp, lưới các bước xử lý
 ├── scripts/
 │   ├── download_data.py         # tải và giải nén CCPD2019
 │   ├── build_subset.py          # lấy mẫu 660 ảnh, đọc nhãn
 │   ├── make_splits.py           # chia tune / test
+│   ├── extract_pool.py          # trích pool ảnh CCPD cho cuối kỳ (ngoài 660 ảnh)
+│   ├── build_extra.py           # chia pool thành train-ck / test-ck
+│   ├── fetch_extra.py           # (cuối kỳ) dựng lại ảnh ccpd_extra từ CCPD2019.tar.xz theo annotations_extra.csv
+│   ├── build_chars.py           # (cuối kỳ) cắt ký tự có nhãn từ quad gt → data/chars
 │   ├── label_chars.py           # công cụ gán tay hộp ký tự
 │   ├── crawl_vn_brave.py        # tìm ảnh VN qua Brave
 │   └── build_vn_set.py          # dựng bộ ảnh VN từ selection.csv
 ├── experiments/
 │   ├── run_all.py               # chạy thí nghiệm E0–E8
 │   ├── train_hog_svm.py         # huấn luyện SVM trên tune
+│   ├── train_ranker.py          # (cuối kỳ) huấn luyện bộ xếp hạng ứng viên trên train-ck
+│   ├── calibrate_quad.py        # (cuối kỳ) hiệu chỉnh lệch góc quad lines trên train-ck
+│   ├── calibrate_char_template.py # (cuối kỳ) E7: đo lại thước chấm tách ký tự trên train-ck
+│   ├── train_ocr.py             # (cuối kỳ) huấn luyện + đo OCR template / kNN trên data/chars
+│   ├── eval_plate_ocr.py        # (cuối kỳ) tách + OCR đầu-cuối trên tune, crop gt / pred, ngưỡng từ chối
+│   ├── batch_read.py            # (cuối kỳ) đọc cả thư mục / split bằng run_pipeline, log CSV + JSONL
 │   ├── triage_failures.py       # phân tích lỗi theo bước
 │   └── measure_*.py, check_*.py # script phụ dùng khi tinh chỉnh trên tune
 ├── notebooks/
 │   └── 02_pipeline_demo.ipynb   # demo từng bước trên 4 ảnh test
-├── tests/                       # 16 file test (pytest)
+├── app/
+│   └── gradio_app.py            # (cuối kỳ) giao diện Gradio offline, xem từng bước của một ảnh
+├── tests/                       # 22 file test (pytest)
 ├── report/                      # mã LaTeX báo cáo, hình, bảng
 ├── slides/                      # mã LaTeX slide
-├── models/                      # (*) svm.joblib
+├── models/                      # (*) svm.joblib, (cuối kỳ) ranker.joblib, ocr_knn.joblib, ocr_template.joblib, ocr_svm.joblib
 └── results/                     # (*) predictions/ tables/ figures/ failures/
 ```
 
@@ -173,12 +213,17 @@ lpr-classic/
 Tham số đọc từ `config/default.yaml`. Mọi tham số và lựa chọn phương pháp đều chọn trên tập tune; tập test chỉ dùng để báo cáo.
 
 ```bash
-# 1. Kiểm tra cài đặt (212 test, không cần dữ liệu)
+# 1. Kiểm tra cài đặt (270 test, không cần dữ liệu)
 pytest -q
 python experiments/run_all.py --list
 
 # 2. Huấn luyện SVM trên tập tune, lưu models/svm.joblib (cần trước mọi thí nghiệm trừ E1, E2)
 python experiments/train_hog_svm.py
+
+#    (cuối kỳ) Bộ xếp hạng ứng viên edge ∪ color trên train-ck, lưu models/ranker.joblib; cần data/ccpd_extra
+python experiments/train_ranker.py --models rbf:1
+#    (cuối kỳ) Đo lệch góc có hệ thống của quad lines trên train-ck (kết quả đã ghi sẵn ở rectify.LINES_OFFSET)
+python experiments/calibrate_quad.py
 
 # 3. Chạy thử nhanh trên 20 ảnh (không bắt buộc)
 python experiments/run_all.py --exp predict --limit 20
@@ -190,7 +235,7 @@ python experiments/run_all.py --exp all
 python experiments/triage_failures.py
 ```
 
-Chạy riêng một thí nghiệm: `python experiments/run_all.py --exp <tên>`, thêm `--split tune` hoặc `--limit N` nếu cần.
+Chạy riêng một thí nghiệm: `python experiments/run_all.py --exp <tên>`, thêm `--split tune` hoặc `--limit N` nếu cần. `--split test_ck` chạy trên tập test cuối kỳ (2012 ảnh, bỏ 150 ảnh không biển); theo plan chỉ chạy **một lần** ở Mốc 3. Bảng định vị có thêm CI 95% của R@1 và R@1 theo IoU đa giác; bảng tách ký tự có CI của all_correct.
 
 | Mã | `--exp` | Nội dung | Kết quả (trong `results/`) |
 |---|---|---|---|
@@ -205,6 +250,19 @@ Chạy riêng một thí nghiệm: `python experiments/run_all.py --exp <tên>`,
 | E8 | `vn_qualitative` | Ảnh biển số VN, đánh giá định tính (cần `data/vn_custom/images/`); bảng tính trên mọi ảnh, ví dụ trong hình chỉ chọn từ nguồn ở `e8.figure_sources` (`config/default.yaml`, mặc định `kaggle_tanhphp`, Apache-2.0) | `figures/vn/*.png`, `tables/e8_vn.csv` |
 
 Thí nghiệm sau tự đọc lựa chọn tốt nhất của thí nghiệm trước: E3 dùng bộ lọc E2 chọn; E0, E4, E7, E8 dùng bộ lọc và phương pháp định vị mà E2, E3 chọn; thiếu bảng thì tự chạy lại. E5, E6 đọc kết quả của E0. Bước phân tích lỗi ghi `tables/triage_*.csv`, `failures/<bước lỗi>/` và `figures/triage_stages.png`.
+
+**Giao diện demo (cuối kỳ):** tải ảnh lên hoặc bấm ảnh mẫu để xem vùng biển, 4 góc, biển đã nắn, hộp ký tự, chuỗi đọc được kèm độ tin cậy và log JSON; đổi được phương pháp từng khâu. Chạy trên máy, không cần mạng. Cần `models/ranker.joblib`, `ocr_knn.joblib`, `ocr_template.joblib` (lệnh dựng ở trên), thêm `svm.joblib` nếu chọn định vị giữa kỳ:
+
+```bash
+python app/gradio_app.py    # mở http://127.0.0.1:7860
+```
+
+**Đọc cả lô ảnh (cuối kỳ):** giao diện và chế độ lô cùng gọi `lpr.pipeline.run_pipeline` (định vị → nắn → tách → OCR). Mặc định pipeline **chọn giả thuyết** (`pipeline.hypotheses` trong config): đọc 2 ứng viên đầu × 3 cách nắn, giữ kết quả có độ tin cậy OCR cao nhất, dừng sớm khi đã đủ chắc. Mỗi ảnh ghi trạng thái (`ok` / `rejected` / `bad_segmentation` / `no_plate`), chuỗi, độ tin cậy, điểm định vị, bbox, quad, thời gian từng khâu; chạy theo split có nhãn thì thêm cột đúng/sai và file tóm tắt có plate acc + CI 95%:
+
+```bash
+python experiments/batch_read.py --dir <thư mục ảnh> --out results/batch/demo     # ra demo.csv, demo.jsonl, demo_summary.json
+python experiments/batch_read.py --split tune --out results/batch/tune
+```
 
 **Notebook demo:** `notebooks/02_pipeline_demo.ipynb` minh họa từng bước trên 4 ảnh test cố định và đã lưu sẵn output. Muốn chạy lại cần có `data/ccpd_subset/`, `models/svm.joblib` và Jupyter (`pip install jupyter`):
 

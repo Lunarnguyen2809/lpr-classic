@@ -9,10 +9,10 @@ import numpy as np
 
 BBox = tuple[int, int, int, int]          # (x1, y1, x2, y2), pixel, x2/y2 không bao gồm
 Quad = np.ndarray                          # shape (4, 2), float32, thứ tự TL, TR, BR, BL
-Split = Literal["tune", "test", "qual"]
+Split = Literal["tune", "test", "qual", "train_ck", "test_ck"]  # *_ck: dữ liệu cuối kỳ (annotations_extra.csv)
 DenoiseMethod = Literal["none", "gaussian", "median", "bilateral"]
 BinarizeMethod = Literal["otsu", "adaptive"]
-SegmentMethod = Literal["cca", "projection"]
+SegmentMethod = Literal["cca", "projection", "template"]
 CropMethod = Literal["bbox", "quad"]
 
 

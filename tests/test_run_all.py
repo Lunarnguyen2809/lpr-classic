@@ -444,3 +444,50 @@ def test_filter_figure_pool_empty_warns(capsys):
     out = run_all.filter_figure_pool(df, {"a": {"source": "x"}}, ["kaggle_tanhphp"])
     assert out.empty
     assert "CẢNH BÁO" in capsys.readouterr().out
+
+
+# ---------- cuối kỳ C2b: IoU đa giác, CI, split test_ck ----------
+
+def test_loc_rows_poly_iou(cfg):
+    x1, y1, x2, y2 = BOX
+    tilted = Candidate(bbox=BOX, quad=np.array([[x1, y1 + 20], [x2, y1], [x2, y2 - 20], [x1, y2]], np.float32),
+                       score=1.0, method="edge")
+    rows = run_all.localization_rows(_record(), [_cand(BOX), tilted], 1.0, "edge", "none", cfg)
+    assert rows[0]["iou_poly"] == pytest.approx(1.0)
+    assert 0.5 < rows[1]["iou_poly"] < 1.0          # bbox giống hệt nhưng quad lệch
+    assert rows[1]["iou"] == pytest.approx(1.0)
+    assert run_all.localization_rows(_record(), [], 1.0, "edge", "none", cfg)[0]["iou_poly"] == 0.0
+
+
+def test_summarize_localization_ci_and_poly():
+    df = _loc_df()
+    # thiếu cột iou_poly (bảng giữa kỳ): recall_at_1_poly = None, vẫn có CI
+    rows = {r["subset"]: r for r in run_all.summarize_localization(df, ["method"])}
+    assert rows["ALL"]["recall_at_1_poly"] is None
+    assert rows["ALL"]["recall_at_1_lo"] <= rows["ALL"]["recall_at_1"] <= rows["ALL"]["recall_at_1_hi"]
+    # có cột: a top-1 poly 0.8 (đúng), b top-1 poly 0.2 (sai), c không ứng viên (sai)
+    df = df.assign(iou_poly=[0.8, 0.1, 0.2, 0.1, 0.9, 0.0])
+    rows = {r["subset"]: r for r in run_all.summarize_localization(df, ["method"])}
+    assert rows["ALL"]["recall_at_1_poly"] == pytest.approx(1 / 3, abs=1e-4)
+    assert rows["base"]["recall_at_1_poly"] == 0.5 and rows["db"]["recall_at_1_poly"] == 0.0
+
+
+def test_summarize_segmentation_has_ci():
+    df = pd.DataFrame([{"image_id": str(i), "subset": "fn", "crop_source": "gt", "crop_method": "quad",
+                        "count_match": True, "pos0_hit": True, "pos1_6_hits": 6, "all_correct": i % 2 == 0,
+                        "ms": 1.0} for i in range(10)])
+    rows = run_all.summarize_segmentation(df, ["crop_source", "crop_method"])
+    assert [r["subset"] for r in rows] == ["fn", "ALL"]          # nhóm mới của test_ck có dòng riêng
+    r = rows[-1]
+    assert r["all_correct"] == 0.5 and r["all_correct_lo"] < 0.5 < r["all_correct_hi"]
+
+
+def test_load_records_test_ck(cfg):
+    from lpr.data.dataset import load_records
+    recs = load_records(cfg, "test_ck")
+    assert len(recs) == 2012 - 150                 # bỏ 150 ảnh np (không có biển)
+    assert all(r.split == "test_ck" and r.text and len(r.text) == 7 for r in recs)
+    assert {r.subset for r in recs} >= {"fn", "rotate", "weather", "base"}
+    assert all("tags" in r.meta for r in recs)
+    assert len(load_records(cfg, "train_ck")) == 3000
+    assert {r.image_id for r in recs}.isdisjoint({r.image_id for r in load_records(cfg, "test")})

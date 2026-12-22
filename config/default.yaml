@@ -4,6 +4,8 @@ paths:
   subset: data/ccpd_subset
   annotations: data/annotations.csv
   splits: data/splits.csv
+  annotations_extra: data/annotations_extra.csv   # cuối kỳ: train_ck / test_ck (scripts/build_extra.py)
+  splits_extra: data/splits_extra.csv
   vn: data/vn_custom/annotations.csv
   char_labels: data/char_labels/char_boxes.csv
   models: models
@@ -30,6 +32,25 @@ localize:
   min_edge_density: 0.12
   max_angle: 30
   top_k: 5
+localize_color:                            # cuối kỳ C1: ứng viên theo màu nền xanh (src/lpr/localize/color.py)
+  h_range: [88, 130]                       # H OpenCV 0–179; tune: H trung vị 107 (p5 94 ở base); cận 88 cho biển ngả lục lam (db)
+  sv_levels: [[70, 50], [40, 30]]          # mỗi mức [s_min, v_min] một mặt nạ; mức lỏng cho ảnh tối/nhạt
+  close_kernel: [15, 5]
+  open_kernel: [3, 3]
+  aspect_range: [1.5, 7.0]
+  area_ratio_range: [0.004, 0.2]
+  min_blue_ratio: 0.35                     # tỉ lệ pixel xanh trong minAreaRect
+  max_angle: 35
+  top_k: 8
+  nms_iou: 0.5
+  pool_k: 12                               # localize_edge_color trả tối đa chừng này ứng viên cho bước xếp hạng
+  widths: [800, 400]                       # đa tỉ lệ: 400 bắt biển rất gần / to (fn)
+  gray_world: true                         # thêm bản cân bằng trắng gray-world (ám màu, db)
+  edge_gamma: 2.0                          # thêm pass localize_edge trên ảnh gamma 2 khi ảnh chói
+  edge_gamma_min_mean: 120                 # ... tức độ xám trung bình ≥ ngưỡng này
+  white: {s_max: 70, v_min: 130}           # pixel "trắng" của ký tự
+  transition_kernel: [9, 1]                # lân cận ngang xét xanh cạnh trắng
+  transition_close: [21, 7]
 hog_svm:
   patch_size: [128, 32]                    # rộng × cao
   orientations: 9
@@ -40,7 +61,7 @@ hog_svm:
   score_threshold: 0.0
 rectify:
   plate_size: [220, 70]                    # tỉ lệ 440:140 mm của biển xanh Trung Quốc
-  quad_method: approxpoly                  # minarearect | approxpoly
+  quad_method: lines                       # minarearect | approxpoly | lines (cuối kỳ C2a; giữa kỳ: approxpoly)
 binarize:
   method: otsu                             # otsu | adaptive
   adaptive: {block_size: 25, C: 7}
@@ -50,10 +71,38 @@ segment:
   char_aspect_range: [0.10, 1.0]           # rộng / cao
   min_area: 30
   projection: {min_gap: 2, min_width: 4}
-  # Vị trí khuôn ký tự (mm, biển 440×140): rộng 45, cách 12, sau ký tự thứ 2 cách 34.
-  # Kiểm tra lại trên 5 ảnh thật ngày 6 rồi mới dùng chính thức.
-  char_template_mm: [[15.5, 60.5], [72.5, 117.5], [151.5, 196.5], [208.5, 253.5],
-                     [265.5, 310.5], [322.5, 367.5], [379.5, 424.5]]
+  # Khuôn 7 ô cho method template (cuối kỳ C3a): đo trên crop warp quad gt của tune (198 ảnh) ở 220×70,
+  # profile cột trung bình sau Otsu, ngưỡng 0.2. Lệch trái ~4 px so với char_template_mm_gk × 0.5.
+  template:
+    centers_px: [15.5, 45.0, 83.5, 111.5, 139.5, 167.5, 196.0]
+    char_width_px: 22.5
+    y_range_px: [14, 55]                   # dải hàng chữ (profile hàng > 0.2)
+    shift_px: 10                           # quét dịch ngang ± (C3b)
+    scale_range: [0.9, 1.1]
+    scale_step: 0.02
+    pad_px: 2                              # nới mỗi bên khi co ô theo pixel chữ
+  # Thước chấm tách ký tự (position_hits; mm, biển 440×140, 1 px = 2 mm ở 220×70): ô rộng 45 mm.
+  # Cuối kỳ E7: tâm đo lại trên crop gt train-ck 3000 ảnh (experiments/calibrate_char_template.py),
+  # khuôn giữa kỳ lệch phải 2.5–5 px so với chữ thật nên chấm trượt các ô bên phải. Ô 0 (Hán) chạm mép crop,
+  # không đo được điểm giữa → giữ khuôn giữa kỳ.
+  char_template_mm: [[15.5, 60.5], [67.5, 112.5], [144.5, 189.5], [200.5, 245.5],
+                     [256.5, 301.5], [312.5, 357.5], [369.5, 414.5]]
+  # Khuôn giữa kỳ (theo chuẩn biển, đã báo cáo), giữ để chạy lại số giữa kỳ đối chiếu (E7).
+  char_template_mm_gk: [[15.5, 60.5], [72.5, 117.5], [151.5, 196.5], [208.5, 253.5],
+                        [265.5, 310.5], [322.5, 367.5], [379.5, 424.5]]
+ocr:                                       # cuối kỳ C4 (src/lpr/ocr.py)
+  method: knn                              # template | knn | svm (C4b: SVC RBF trên HOG)
+  k: 5
+  svm_C: 5.0                               # C4b: C của SVC RBF (chọn trên val)
+  constrain: true                          # ràng buộc nhóm vị trí: ô 0 Hán, ô 1 chữ cái, ô 2–6 chữ/số
+  reject_threshold: 0.3                    # C4d: confidence = min xác suất ký tự < ngưỡng -> từ chối; 0.3 chọn trên tune (pred: từ chối 27%, plate acc ảnh nhận 0.80, không mất ảnh đúng)
+  model_path: models/ocr_knn.joblib
+pipeline:                                  # cuối kỳ: lpr/pipeline.py run_pipeline
+  hypotheses:                              # chọn giả thuyết: đọc ứng viên đầu × cách nắn, giữ confidence OCR cao nhất
+    top_candidates: 2
+    quad_methods: [lines, approxpoly, minarearect]
+    switch_margin: 0.05                    # giả thuyết sau phải hơn giả thuyết tốt nhất hiện tại ít nhất chừng này mới thay
+    stop_confidence: 0.9                   # đạt confidence này thì không thử giả thuyết còn lại
 evaluate:
   iou_threshold: 0.5
   char_iou_threshold: 0.5
@@ -62,3 +111,6 @@ e8:
   # Hình minh họa E8 chỉ chọn ví dụ từ các nguồn này (cột source của sources.csv; [] = mọi nguồn).
   # Chỉ ảnh Apache-2.0 được đưa lên repo công khai; bảng và thống kê vẫn tính trên toàn bộ ảnh VN.
   figure_sources: [kaggle_tanhphp]
+demo:                                      # cuối kỳ C5c (app/gradio_app.py)
+  # ảnh mẫu lấy từ tune: 5 ảnh đọc đúng, ảnh cuối nắn lệch nên hệ thống từ chối (đổi khâu nắn sang approxPolyDP thì đọc đúng)
+  samples: [base_0002, base_0011, challenge_0025, tilt_0037, tilt_0016, base_0055]

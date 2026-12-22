@@ -20,7 +20,7 @@ import pandas as pd
 from lpr.binarize import binarize_plate, clean_binary, ensure_text_white
 from lpr.config import get, load_config
 from lpr.data.dataset import load_char_labels, load_records, load_vn_records
-from lpr.evaluate import count_match, iou, match_detections, position_hits, prf
+from lpr.evaluate import bootstrap_ci, count_match, iou, match_detections, poly_iou, position_hits, prf
 from lpr.io_utils import read_image, timer, write_csv
 from lpr.localize.edge import localize_edge
 from lpr.localize.hog_svm import load_model, score_candidates
@@ -36,7 +36,7 @@ for _s in (sys.stdout, sys.stderr):  # console Windows mặc định cp1252, kh�
 
 # Thứ tự cột theo SPEC 10.1 / 10.2. Ghi theo đúng thứ tự này để Châu Anh đọc bằng pandas không phải đổi.
 LOC_COLS = ["image_id", "subset", "method", "denoise", "rank", "x1", "y1", "x2", "y2",
-            "score", "iou", "is_tp", "ms"]
+            "score", "iou", "is_tp", "ms", "iou_poly"]   # iou_poly: cuối kỳ C2b (IoU quad ứng viên vs quad thật)
 SEG_COLS = ["image_id", "subset", "crop_source", "crop_method", "binarize", "segmenter",
             "n_boxes", "n_expected", "count_match", "pos0_hit", "pos1_6_hits", "all_correct", "ms"]
 
@@ -58,13 +58,14 @@ def localization_rows(rec: PlateRecord, cands: list[Candidate], ms: float, metho
     base = {"image_id": rec.image_id, "subset": rec.subset, "method": method, "denoise": denoise}
     if not cands:
         return [{**base, "rank": 0, "x1": None, "y1": None, "x2": None, "y2": None,
-                 "score": None, "iou": 0.0, "is_tp": False, "ms": round(ms, 2)}]
+                 "score": None, "iou": 0.0, "is_tp": False, "ms": round(ms, 2), "iou_poly": 0.0}]
     rows = []
     for rank, c in enumerate(cands[: get(cfg, "localize.top_k", 5)], start=1):
         v = iou(c.bbox, rec.bbox)
         rows.append({**base, "rank": rank, "x1": c.bbox[0], "y1": c.bbox[1], "x2": c.bbox[2],
                      "y2": c.bbox[3], "score": round(float(c.score), 4), "iou": round(v, 4),
-                     "is_tp": v >= thr, "ms": round(ms, 2)})
+                     "is_tp": v >= thr, "ms": round(ms, 2),
+                     "iou_poly": round(poly_iou(c.quad, rec.quad), 4) if rec.quad is not None else None})
     return rows
 
 
@@ -229,7 +230,7 @@ def exp_color(cfg: dict, args: argparse.Namespace) -> None:
     print(f"đã ghi {tpath} và {fpath}")
 
 
-SUBSET_ORDER = ["base", "blur", "challenge", "db", "tilt", "ALL"]
+SUBSET_ORDER = ["base", "blur", "challenge", "db", "tilt", "fn", "rotate", "weather", "ALL"]  # fn/rotate/weather: test_ck
 E5_CROP = "quad"   # SPEC 10: E5 cố định crop gt; dùng quad vì E4 / tune cho thấy quad hơn bbox rõ
 
 
@@ -264,11 +265,13 @@ def summarize_segmentation(df: pd.DataFrame, by: list[str]) -> list[dict]:
             if gs.empty:
                 continue
             n = len(gs)
+            _, lo, hi = bootstrap_ci(gs["all_correct"].astype(bool).astype(float))
             rows.append({**dict(zip(by, key)), "subset": sub, "n": n,
                          "count_match": round(gs["count_match"].astype(bool).mean(), 4),
                          "pos0_acc": round(gs["pos0_hit"].astype(bool).mean(), 4),
                          "pos1_6_acc": round(gs["pos1_6_hits"].sum() / (6 * n), 4),
                          "all_correct": round(gs["all_correct"].astype(bool).mean(), 4),
+                         "all_correct_lo": round(lo, 4), "all_correct_hi": round(hi, 4),
                          "ms_mean": round(gs["ms"].mean(), 3)})
     return rows
 
@@ -279,6 +282,7 @@ def _print_table(rows: list[dict], cols: list[str]) -> None:
         print("  ".join(f"{r[c]:>12.3f}" if isinstance(r[c], float) else f"{str(r[c]):>12}" for c in cols))
 
 
+POLY_IOU_THR = 0.5   # ngưỡng IoU đa giác (cùng evaluate.iou_threshold mặc định)
 LOC_KS = (1, 3, 5)   # Recall@k báo trong E2/E3 (top_k trong config = 5)
 
 
@@ -288,16 +292,27 @@ def summarize_localization(df: pd.DataFrame, by: list[str]) -> list[dict]:
     Mỗi ảnh = 1 mẫu: top-1 là dòng rank 1 (rank 0 = không có ứng viên). TP nếu top-1 đúng, FP nếu có
     top-1 mà sai, FN nếu không có TP (kể cả không có ứng viên) nên TP + FN = n. Recall@k = có ít nhất
     một dòng rank 1..k đúng. ms = thời gian cả ảnh (lặp ở mọi rank nên lấy dòng đầu của ảnh).
-    Output: list dict cột by..., subset, n, tp, fp, fn, precision, recall, f1, recall_at_1/3/5, ms_mean.
+    Cuối kỳ C2b: thêm recall_at_1_lo / _hi (CI 95% bootstrap theo ảnh, seed cố định) và recall_at_1_poly
+    (top-1 có IoU đa giác ≥ POLY_IOU_THR; None khi bảng thiếu cột iou_poly hoặc ảnh không có quad thật).
+    Output: list dict cột by..., subset, n, tp, fp, fn, precision, recall, f1, recall_at_1/3/5,
+    recall_at_1_lo, recall_at_1_hi, recall_at_1_poly, ms_mean.
     """
     img_rows = []
     for key, g in df.groupby(by + ["image_id"], sort=True):
         hit = g[g["rank"] >= 1]
         tp_ranks = hit.loc[hit["is_tp"].astype(bool), "rank"]
         first_tp = int(tp_ranks.min()) if len(tp_ranks) else 0
+        r1 = g[g["rank"] == 1]
+        if "iou_poly" not in g:            # bảng cũ (giữa kỳ) không có cột này
+            poly_ok = None
+        elif not len(r1):                  # không ứng viên → sai
+            poly_ok = False
+        else:
+            v = r1["iou_poly"].iloc[0]
+            poly_ok = None if pd.isna(v) else bool(v >= POLY_IOU_THR)
         img_rows.append({**dict(zip(by, key[:-1])), "subset": g["subset"].iloc[0],
                          "has_top1": bool((g["rank"] == 1).any()), "top1_ok": first_tp == 1,
-                         "first_tp": first_tp, "ms": float(g["ms"].iloc[0])})
+                         "first_tp": first_tp, "ms": float(g["ms"].iloc[0]), "top1_poly_ok": poly_ok})
     per = pd.DataFrame(img_rows)
     rows = []
     for key, g in per.groupby(by, sort=True):
@@ -314,6 +329,11 @@ def summarize_localization(df: pd.DataFrame, by: list[str]) -> list[dict]:
                    "recall": round(m["recall"], 4), "f1": round(m["f1"], 4)}
             for k in LOC_KS:
                 row[f"recall_at_{k}"] = round(float(((gs["first_tp"] >= 1) & (gs["first_tp"] <= k)).mean()), 4)
+            # cuối kỳ C2b: CI 95% bootstrap theo ảnh cho R@1, và R@1 theo IoU đa giác (biển nghiêng)
+            _, lo, hi = bootstrap_ci(gs["top1_ok"].astype(float))
+            row["recall_at_1_lo"], row["recall_at_1_hi"] = round(lo, 4), round(hi, 4)
+            pv = gs["top1_poly_ok"].dropna()
+            row["recall_at_1_poly"] = round(float(pv.astype(bool).mean()), 4) if len(pv) == len(gs) else None
             row["ms_mean"] = round(gs["ms"].mean(), 2)
             rows.append(row)
     return rows
@@ -977,7 +997,7 @@ def main() -> None:
     """CLI: --exp <tên>|all [--split test] [--limit N] [--config ...] [--list]."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--exp", default=None, help="tên thí nghiệm hoặc 'all'")
-    ap.add_argument("--split", default="test", choices=["tune", "test", "qual"])
+    ap.add_argument("--split", default="test", choices=["tune", "test", "qual", "test_ck"])
     ap.add_argument("--limit", type=int, default=None, help="chỉ chạy N ảnh đầu để thử nhanh")
     ap.add_argument("--config", default="config/default.yaml")
     ap.add_argument("--list", action="store_true", help="in danh sách thí nghiệm")

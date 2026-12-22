@@ -2,7 +2,10 @@
 """Metric định vị và tách ký tự (SPEC mục 8.11 và 9)."""
 from __future__ import annotations
 
-from lpr.types import BBox, CharBox
+import cv2
+import numpy as np
+
+from lpr.types import BBox, CharBox, Quad
 
 PLATE_WIDTH_MM = 440  # chiều rộng biển xanh Trung Quốc (mm), khớp char_template_mm
 CHAR_CENTER_MAX_WIDTH_RATIO = 0.6  # mặc định khi cfg thiếu evaluate.char_center_max_width_ratio
@@ -102,3 +105,48 @@ def char_box_prf(pred: list[CharBox], gt: list[CharBox], thr: float) -> dict:
     to_bbox = lambda c: (c.x1, c.y1, c.x2, c.y2)  # noqa: E731
     tp, fp, fn = match_detections([to_bbox(c) for c in pred], [to_bbox(c) for c in gt], thr)
     return prf(tp, fp, fn)
+
+
+# --- Cuối kỳ: IoU đa giác, OCR, khoảng tin cậy (plan/cuoi-ki.md mục 2) ---
+
+def poly_iou(a: Quad, b: Quad) -> float:
+    """IoU của hai tứ giác lồi (4×2, TL,TR,BR,BL). Công bằng hơn IoU bbox với biển nghiêng. Output [0, 1]."""
+    pa = np.asarray(a, dtype=np.float32).reshape(-1, 2)
+    pb = np.asarray(b, dtype=np.float32).reshape(-1, 2)
+    area_a = abs(cv2.contourArea(pa))
+    area_b = abs(cv2.contourArea(pb))
+    if area_a <= 0 or area_b <= 0:
+        return 0.0
+    inter, _ = cv2.intersectConvexConvex(pa, pb)
+    union = area_a + area_b - inter
+    return float(inter / union) if union > 0 else 0.0
+
+
+def char_accuracy(pred: str | None, gt: str) -> float:
+    """Tỉ lệ vị trí đúng: so từng vị trí của chuỗi dự đoán với chuỗi thật.
+
+    Vị trí thiếu (pred ngắn hơn) hoặc pred None tính là sai; ký tự thừa không cộng điểm.
+    """
+    if not gt:
+        raise ValueError("gt rỗng")
+    pred = pred or ""
+    return sum(1 for p, g in zip(pred, gt) if p == g) / len(gt)
+
+
+def plate_correct(pred: str | None, gt: str) -> bool:
+    """True khi đọc đúng trọn biển (cùng độ dài, đúng mọi ký tự)."""
+    return pred is not None and pred == gt
+
+
+def bootstrap_ci(values, n_boot: int = 1000, alpha: float = 0.05, seed: int = 42) -> tuple[float, float, float]:
+    """Khoảng tin cậy bootstrap percentile cho trung bình (dùng cho tỉ lệ: mảng 0/1).
+
+    Output: (trung bình, cận dưới, cận trên). Mảng rỗng → (nan, nan, nan).
+    """
+    v = np.asarray(list(values), dtype=float)
+    if v.size == 0:
+        return float("nan"), float("nan"), float("nan")
+    rng = np.random.default_rng(seed)
+    means = v[rng.integers(0, v.size, size=(n_boot, v.size))].mean(axis=1)
+    lo, hi = np.quantile(means, [alpha / 2, 1 - alpha / 2])
+    return float(v.mean()), float(lo), float(hi)

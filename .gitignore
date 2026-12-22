@@ -10,3 +10,7 @@ data/vn_custom/candidates/
 data/vn_custom/_sheet_final.jpg
 data/vn_custom/images/*
 !data/vn_custom/images/.gitkeep
+
+# Dữ liệu cuối kỳ (dựng bằng extract_pool.py + build_extra.py)
+data/ccpd_extra/
+data/chars/

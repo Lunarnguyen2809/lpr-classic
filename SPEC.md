@@ -447,7 +447,7 @@ hog_svm:
   score_threshold: 0.0
 rectify:
   plate_size: [220, 70]                    # tỉ lệ 440:140 mm của biển xanh Trung Quốc
-  quad_method: approxpoly                  # minarearect | approxpoly
+  quad_method: lines                       # minarearect | approxpoly | lines (giữa kỳ: approxpoly; lines từ cuối kỳ C2a)
 binarize:
   method: otsu                             # otsu | adaptive
   adaptive: {block_size: 25, C: 7}
@@ -457,10 +457,13 @@ segment:
   char_aspect_range: [0.10, 1.0]           # rộng / cao
   min_area: 30
   projection: {min_gap: 2, min_width: 4}
-  # Vị trí khuôn ký tự (mm, biển 440×140): rộng 45, cách 12, sau ký tự thứ 2 cách 34.
-  # Kiểm tra lại trên 5 ảnh thật ngày 6 rồi mới dùng chính thức.
-  char_template_mm: [[15.5, 60.5], [72.5, 117.5], [151.5, 196.5], [208.5, 253.5],
-                     [265.5, 310.5], [322.5, 367.5], [379.5, 424.5]]
+  # Thước position_hits (mm, biển 440×140), ô rộng 45 mm. Cuối kỳ E7: tâm ô 1–6 đo lại trên crop gt
+  # train-ck (experiments/calibrate_char_template.py); ô 0 giữ khuôn giữa kỳ.
+  char_template_mm: [[15.5, 60.5], [67.5, 112.5], [144.5, 189.5], [200.5, 245.5],
+                     [256.5, 301.5], [312.5, 357.5], [369.5, 414.5]]
+  # Khuôn giữa kỳ (theo chuẩn biển: rộng 45, cách 12, sau ký tự thứ 2 cách 34), giữ để đối chiếu số giữa kỳ.
+  char_template_mm_gk: [[15.5, 60.5], [72.5, 117.5], [151.5, 196.5], [208.5, 253.5],
+                        [265.5, 310.5], [322.5, 367.5], [379.5, 424.5]]
 evaluate:
   iou_threshold: 0.5
   char_iou_threshold: 0.5
@@ -574,7 +577,7 @@ def localize_edge_svm(img: np.ndarray, model, cfg: dict) -> list[Candidate]: ...
 
 ```python
 def order_quad(pts: np.ndarray) -> Quad: ...                             # sắp 4 điểm bất kỳ về TL, TR, BR, BL
-def quad_from_candidate(img: np.ndarray, cand: Candidate, method: str) -> Quad: ...  # minarearect | approxpoly
+def quad_from_candidate(img: np.ndarray, cand: Candidate, method: str) -> Quad: ...  # minarearect | approxpoly | lines (cuối kỳ)
 def crop_bbox(img: np.ndarray, bbox: BBox, size: tuple[int, int]) -> np.ndarray: ...
 def warp_plate(img: np.ndarray, quad: Quad, size: tuple[int, int]) -> np.ndarray: ...
 def rectify(img: np.ndarray, bbox: BBox, quad: Quad | None, method: CropMethod,
@@ -641,7 +644,7 @@ def exp_vn_qualitative(cfg, args) -> None: ...   # E8
 def main() -> None: ...
 ```
 
-CLI: `python experiments/run_all.py --exp <tên>|all [--split test] [--limit N] [--config config/default.yaml] [--list]`. Cờ `--limit` để chạy thử nhanh trên N ảnh.
+CLI: `python experiments/run_all.py --exp <tên>|all [--split test|test_ck] [--limit N] [--config config/default.yaml] [--list]`. Cờ `--limit` để chạy thử nhanh trên N ảnh.
 
 ---
 
@@ -694,7 +697,9 @@ Bảng E2/E3 có thêm cột `split` (tune/test) và `chosen` (True ở giá tr�
 
 ### 10.1 Schema `results/predictions/localization.csv`
 
-`image_id, subset, method, denoise, rank, x1, y1, x2, y2, score, iou, is_tp, ms`
+`image_id, subset, method, denoise, rank, x1, y1, x2, y2, score, iou, is_tp, ms, iou_poly`
+
+(`iou_poly` thêm ở cuối kỳ C2b: IoU tứ giác ứng viên với quad thật. Bảng tổng hợp E2/E3 có thêm `recall_at_1_lo`, `recall_at_1_hi` (CI 95% bootstrap theo ảnh) và `recall_at_1_poly`; bảng tách ký tự có `all_correct_lo`, `all_correct_hi`.)
 
 ### 10.2 Schema `results/predictions/segmentation.csv`
 
@@ -779,6 +784,6 @@ gantt
 | Google Drive báo lỗi quota khi tải CCPD | Không có dữ liệu ngày 1 | Tải từ tối 02/11, có Kaggle/BaiduYun/tải tay dự phòng |
 | Homography từ minAreaRect chỉ là chữ nhật xoay | Có thể không thắng crop bbox | Vẫn báo cáo, phân tích lý do; thử thêm approxPolyDP |
 | Ký tự Hán vỡ nét khi CCA | count_match thấp | merge_split_boxes; báo cáo pos0 riêng |
-| Khuôn vị trí ký tự lệch với ảnh thực | position_hits sai | Kiểm tra trên 5 ảnh ngày 6, chỉnh `char_template_mm` |
+| Khuôn vị trí ký tự lệch với ảnh thực | position_hits sai | Giữa kỳ: kiểm 5 ảnh, chưa sửa. Cuối kỳ E7: đo lại trên train-ck, sửa `char_template_mm`, giữ khuôn cũ ở `char_template_mm_gk` |
 | Ảnh VN 2 dòng khác phân bố | Không đánh giá định lượng được | Chỉ test định tính, ghi vào phần hạn chế |
 | Biển xanh chữ trắng và biển vàng chữ đen | Đảo cực sai | `ensure_text_white` |

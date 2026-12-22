@@ -162,6 +162,156 @@ Nhận xét: SVM chỉ xếp lại ≤ top_k = 5 ứng viên nên không cứu �
 
 Quyết định khi SPEC chưa nói rõ: `build_patch_dataset` raise `ValueError` nếu có record không phải tune; âm ngẫu nhiên có rộng 8-45% rộng ảnh, aspect trong `localize.aspect_range`, IoU < 0.3 với bbox thật; HOG dùng L2-Hys; `score_candidates` không lọc theo `score_threshold` (để tính Recall@k) và bỏ ứng viên có bbox rỗng; dict CV có khóa accuracy/precision/recall/f1 (+ `_std`, `folds`).
 
+### Cuối kỳ C1a: ứng viên theo màu (`localize_color`), 2026-12-21, Châu Anh
+
+Cấu hình `localize_color` trong `default.yaml`. Đo R@k (IoU bbox ≥ 0.5) theo điểm heuristic, chưa có SVM. `R@pool` = có ứng viên đúng trong toàn bộ danh sách (edge_color tối đa 10). Script đo ở scratchpad (không trong repo).
+
+HSV trong biển (tune, base): H trung vị 107 (p5 94, p95 116), S 160 (p5 79), V 199 (p5 80). db lệch hẳn: S trung vị 48, V 42, nên mặt nạ màu yếu ở ảnh tối.
+
+Lỗi chính của mặt nạ xanh thuần: vùng biển dính vào thân xe / nền xanh lớn gấp 2–36 lần biển (41/150 ảnh base tune bỏ sót, phần lớn kiểu này). Sửa bằng **mặt nạ chuyển tiếp xanh–trắng** (pixel có cả xanh và trắng trong lân cận ngang 9 px, tức nền xanh sát ký tự trắng): color tune R@5 0.662 → 0.793. Thử "thu hộp về lõi xanh" cho ứng viên quá rộng: không thêm ảnh nào trúng (trần recall giữ 0.929), còn làm hỏng ứng viên đúng (R@5 0.889 → 0.808–0.833) nên bỏ.
+
+**tune** (n=198):
+
+| Cách | R@1 | R@5 | R@pool | 0 ứng viên | ms/ảnh |
+|---|---|---|---|---|---|
+| edge | 0.747 | 0.828 | 0.828 | 7 | 230 |
+| color | 0.646 | 0.793 | 0.793 | 9 | 39 |
+| edge ∪ color (top 5) | 0.687 | 0.889 | — | 0 | 270 |
+
+**train-ck mẫu 500 ảnh** (random_state 0, có fn/rotate/weather):
+
+| Nhóm | n | edge R@5 | color R@5 | edge∪color R@5 | edge∪color R@pool |
+|---|---|---|---|---|---|
+| base | 262 | 0.878 | 0.828 | 0.901 | **0.966** |
+| blur | 38 | 0.447 | 0.632 | 0.711 | 0.763 |
+| challenge | 25 | 0.640 | 0.440 | 0.560 | 0.720 |
+| db | 34 | 0.588 | 0.382 | 0.706 | 0.735 |
+| fn | 43 | 0.302 | 0.674 | 0.721 | 0.721 |
+| rotate | 35 | 0.686 | 0.686 | 0.714 | 0.886 |
+| tilt | 23 | 0.565 | 0.739 | 0.783 | 0.826 |
+| weather | 40 | 0.875 | 0.775 | 0.850 | 0.950 |
+| **ALL** | 500 | 0.736 | 0.732 | 0.818 | **0.888** |
+
+Nhận xét:
+- Màu bù đúng chỗ cạnh yếu: fn (biển xa, nhỏ) 0.30 → 0.72, blur 0.45 → 0.71. Cạnh bù chỗ màu yếu: db (tối, S thấp).
+- Gộp lại không ảnh nào còn 0 ứng viên. Khoảng cách R@1 (0.606) với R@pool (0.888) là lỗi **xếp hạng**: điểm heuristic của edge và color không cùng thang. Việc tiếp theo C1b: SVM chấm lại toàn bộ pool.
+- Còn mất ở challenge, db, blur (~25%): ứng viên đúng chỗ nhưng hộp ôm cả vùng xung quanh (IoU 0.3–0.47).
+
+### Cuối kỳ C1b: xếp hạng lại ứng viên (`localize/ranker.py`), 2026-12-21, Châu Anh
+
+`experiments/train_ranker.py`. Mỗi ứng viên của `localize_edge_color` → HOG xám (như hog_svm) ⊕ 15 đặc trưng tay (tỉ lệ xanh chặt/lỏng, trắng, chuyển tiếp xanh–trắng, S/V trung bình, độ lệch V, tỉ lệ cạnh, log diện tích, |góc|, tâm x/y, độ rộng tương đối, cờ nguồn color, điểm heuristic). Nhãn: IoU ≥ 0.5 → 1, < 0.3 → 0, ở giữa bỏ. Học trên **chính ứng viên pipeline** nên mẫu âm là mẫu khó thật. Không dùng bbox thật làm mẫu dương: đặc trưng nguồn của nó là giả (model sẽ học lối tắt). CV **GroupKFold(5) theo ảnh** trên train-ck (3000 ảnh, 15 914 ứng viên); tune (198) không dùng để fit.
+
+| Bộ xếp hạng | CV train-ck R@1 | tune R@1 | tune R@5 | fit (s) |
+|---|---|---|---|---|
+| điểm heuristic (C1a) | 0.624 | 0.687 | 0.889 | — |
+| Linear C=0.1 | 0.842 | 0.869 | 0.924 | 57 |
+| Linear C=0.01 | 0.850 | 0.874 | 0.924 | 31 |
+| Linear C=0.003 | 0.856 | 0.884 | 0.924 | 26 |
+| Linear C=0.001 | 0.858 | 0.904 | 0.924 | 27 |
+| **RBF C=1 (chọn, theo CV)** | **0.872** | **0.909** | 0.924 | 238 |
+| RBF C=10 | 0.872 | 0.909 | 0.924 | 273 |
+
+Trần (có ứng viên đúng trong pool ≤ 10): train-ck 0.886 (toàn bộ 3000 ảnh; mẫu 500 ảnh ở C1a ra 0.888), tune 0.924. RBF đạt 98% trần, nên **xếp hạng đã gần bão hòa; nút thắt giờ là sinh ứng viên** (C1c).
+
+R@1 theo nhóm, CV train-ck, RBF C=1 (giữa ngoặc: điểm heuristic): base 0.948 (0.709), blur 0.782 (0.576), challenge 0.817 (0.520), db 0.670 (0.523), fn 0.690 (0.473), rotate 0.852 (0.463), tilt 0.798 (0.581), weather 0.931 (0.620). db và fn yếu nhất.
+
+Thời gian (40 ảnh tune): sinh ứng viên 266 ms, xếp hạng 53 ms (RBF 2551 vector hỗ trợ). Model ở `models/ranker.joblib` (gitignore, dựng lại bằng script).
+
+### Cuối kỳ C1c: sinh thêm ứng viên cho db, fn, 2026-12-21, Châu Anh
+
+Phân tích 341/3000 ảnh train-ck không có ứng viên đúng (sau C1b): db 62, base 61, fn 55, blur 47, tilt 38. Xem lưới ảnh sót:
+- **db**: ảnh sót phần lớn là ảnh **chói / cháy sáng** (độ sáng CCPD trung vị 199 ở ảnh sót, 26 ở ảnh trúng), biển bạc màu, S thấp; và ảnh có **ám màu** (đèn vàng ban đêm, biển ngả lục lam, H < 95).
+- **fn**: biển rất gần (to, nghiêng phối cảnh) mà kernel close thiết kế cho ảnh rộng 800 không nối nổi các mảnh; một số biển xa nhỏ.
+
+Thử từng biến thể, đo R@pool (có ứng viên IoU ≥ 0.5 trong pool) trên **toàn bộ train-ck 3000 ảnh** (script scratchpad `eval_pool.py`):
+
+| Biến thể | ALL | base | blur | challenge | db | fn | rotate | tilt | weather | pool TB |
+|---|---|---|---|---|---|---|---|---|---|---|
+| C1a (cũ) | 0.886 | 0.959 | 0.803 | 0.817 | 0.685 | 0.729 | 0.869 | 0.808 | 0.943 | 4.3 |
+| + gray-world | 0.910 | 0.969 | 0.803 | 0.880 | 0.787 | 0.783 | 0.885 | 0.848 | 0.959 | 5.0 |
+| + 2 tỉ lệ (800, 400) | 0.891 | 0.961 | 0.798 | 0.840 | 0.690 | 0.749 | 0.865 | 0.833 | 0.943 | 4.5 |
+| gray-world + 2 tỉ lệ | 0.912 | 0.966 | 0.815 | 0.880 | 0.772 | 0.808 | 0.885 | 0.859 | 0.963 | 5.2 |
+| ... + color top 8, pool 12 | 0.919 | 0.969 | 0.815 | 0.897 | 0.782 | 0.828 | 0.906 | 0.874 | 0.963 | 6.4 |
+| ... + cạnh trên ảnh gamma 2 khi xám TB ≥ 120 | 0.923 | 0.972 | 0.828 | 0.903 | 0.797 | 0.828 | 0.910 | 0.874 | 0.967 | 6.7 |
+| ... + H từ 88 (thay vì 95) | 0.922 | 0.969 | 0.819 | 0.909 | 0.822 | 0.833 | 0.914 | 0.848 | 0.963 | 6.7 |
+| **gamma + H 88 (chọn)** | **0.926** | 0.973 | 0.824 | 0.914 | **0.827** | **0.833** | 0.918 | 0.848 | 0.971 | 7.0 |
+
+Gray-world là bước lớn nhất (+0.024, db +0.10): cân bằng trắng trả biển ám màu về dải xanh. Nới H xuống 88 giúp db (+0.03) nhưng tilt giảm 0.874 → 0.848 (~7 ảnh); tổng vẫn tăng nên giữ.
+
+Huấn luyện lại bộ xếp hạng trên pool mới (cache dựng lại, 20 983 ứng viên train-ck):
+
+| | CV train-ck R@1 | tune R@1 | tune R@5 | trần train-ck / tune |
+|---|---|---|---|---|
+| C1b (pool cũ), RBF C=1 | 0.872 | 0.909 | 0.924 | 0.886 / 0.924 |
+| C1c, Linear C=0.001 | 0.887 | 0.919 | 0.955 | 0.926 / 0.955 |
+| **C1c, RBF C=1 (chọn)** | **0.904** | **0.924** | 0.955 | 0.926 / 0.955 |
+
+R@1 theo nhóm (CV train-ck, RBF): base 0.959, blur 0.803, challenge 0.897, db 0.787, fn 0.788, rotate 0.889, tilt 0.808, weather 0.955.
+
+⚠ **Thời gian tăng**: sinh ứng viên 416 ms + xếp hạng 75 ms (3237 vector hỗ trợ) ≈ 490 ms/ảnh (40 ảnh tune), vượt mức tối thiểu 400 ms. Phần nặng là `localize_edge` (3 kernel close) chạy thêm lần gamma. Để sau (tối ưu ở N10): chỉ chạy gamma khi thật chói, bỏ bớt kernel, hoặc dùng Linear (R@1 thấp hơn 0.017 nhưng nhanh hơn).
+
+### Cuối kỳ C5a/C5d: `run_pipeline` + chế độ lô, 2026-12-22, Châu Anh
+
+`src/lpr/pipeline.py` gom phần nối các khâu (trước nằm trong `app/gradio_app.py.analyze` của Bích) thành `run_pipeline(img, cfg, models, ...)`; Gradio và `experiments/batch_read.py` đều gọi hàm này. Khóa thời gian trong log đổi sang `localize / rectify / segment / ocr`.
+
+Kiểm tính nhất quán: `batch_read.py --split tune` (198 ảnh, mặc định: ranked → lines → Otsu → template → kNN có ràng buộc, ngưỡng 0.3) ra **plate acc 0.586 [0.510, 0.652]**, char acc 0.767, định vị 0.924, nhận 73.2%, đúng trên ảnh nhận 0.80 — trùng khớp bảng `eval_plate_ocr` của Bích (dòng pred / template). Thời gian TB 835 ms/ảnh khi chạy 6 tiến trình song song (máy bận; không dùng làm số E7).
+
+Bộ nhớ: mỗi tiến trình nạp ranker RBF (42 MB) + kNN OCR (109 MB, giữ toàn bộ ảnh huấn luyện); 20 tiến trình làm OpenCV báo hết bộ nhớ, nên mặc định `--workers` ≤ 6. kNN to và chậm là thêm một lý do cho C4b (SVM gọn hơn).
+
+### Cuối kỳ C4b: OCR HOG + SVM, 2026-12-22, Châu Anh
+
+`CharClassifier("svm")` trong `ocr.py`: SVC nhân RBF (C = 5, gamma "scale") trên cùng HOG của kNN (9 hướng, ô 4×4, khối 2×2); xác suất = softmax(điểm ovr / T) rồi ràng buộc nhóm vị trí; T chọn trên **val** (cực tiểu NLL, `calibrate`). Dữ liệu: `data/chars` của Bích (train 36 078 ký tự có rung quad, val 2 961, tune 1 386; 58 lớp). Thời gian fit trong bảng đo bằng script thử chạy riêng (máy rảnh hơn); trong lần chạy `train_ocr.py` chính thức (máy bận, chạy cùng việc khác) `c4_ocr.csv` ghi fit kNN 29 s, SVM 1406 s. Đo bằng `experiments/train_ocr.py` (crop gt) và `batch_read.py --ocr svm` (đầu-cuối, crop pred).
+
+Thử (char acc / plate acc crop gt, có ràng buộc):
+
+| Bộ phân lớp | val char | val Hán | val ô 1–6 | val plate | tune char | tune plate | fit | ms/ký tự |
+|---|---|---|---|---|---|---|---|---|
+| template NCC (B) | 0.693 | 0.494 | 0.726 | 0.236 | 0.750 | 0.308 | <1 s | 0.01 |
+| kNN k=5 (B) | 0.885 | 0.924 | 0.878 | 0.681 | 0.922 | 0.763 | ~1 s | 1.2 |
+| Linear SVM C=0.1 (chuẩn hóa) | 0.857 | 0.941 | 0.843 | 0.631 | 0.903 | 0.732 | 10 phút | — |
+| Linear SVM C=1 | 0.843 | 0.941 | 0.827 | 0.598 | 0.886 | 0.687 | 39 phút | — |
+| **SVM RBF C=5, HOG** | **0.904** | **0.974** | **0.892** | **0.709** | **0.937** | **0.778** | 10 phút | 23 |
+| SVM RBF C=5, HOG + HOG ô 8×8 + pixel 8×16 | 0.906 | 0.969 | 0.895 | 0.714 | 0.937 | 0.783 | 18 phút | — |
+
+**Đầu-cuối trên tune** (ranked → lines → template → OCR, ngưỡng từ chối 0.3):
+
+| OCR | plate acc [CI 95%] | char acc | tỉ lệ nhận | đúng / nhận |
+|---|---|---|---|---|
+| kNN | **0.586** [0.510, 0.652] | 0.767 | 0.73 | **0.80** |
+| SVM RBF | 0.581 [0.510, 0.652] | 0.789 | 1.00 | 0.58 |
+
+Nhận xét:
+- SVM RBF tốt hơn kNN trên crop gt (+0.02 char, +0.03 plate val), rõ nhất ở ô Hán (0.974 vs 0.924: kNN hay nhầm 皖 → 京). Đặc trưng giàu hơn gần như không thêm gì. Linear SVM kém hơn kNN.
+- **Đầu-cuối thì không hơn** (0.581 vs 0.586): trên crop dự đoán, ô ký tự lệch / vỡ nét nên mọi bộ phân lớp cùng sai. Khớp kết luận C4 của Bích: nút thắt là ô cắt, không phải bộ phân lớp. Mục tiêu char acc val ≥ 0.95 **không đạt** bằng thay bộ phân lớp.
+- **Độ tin cậy của SVM kém cho từ chối**: điểm ovr của SVC suy từ bỏ phiếu một-đấu-một, lớp nhất thường hơn lớp nhì đúng ~1 phiếu, nên softmax dồn về ~0.63 ở cả ảnh đúng lẫn sai (T tối ưu NLL = 1 trong lưới 0.05–20). kNN (tỉ lệ láng giềng) tách tốt: ngưỡng 0.7 còn nhận 54% với 97% đúng. Platt 5-fold của sklearn có thể sửa nhưng fit chậm gấp 5.
+- Nhầm lẫn chính của SVM trên val: chữ số → "A" (7, 8, 3, 0, 2, 6 → A; 5–8 lần mỗi cặp), tức ô lệch cắt phải nửa chữ.
+- SVM chậm 20× (23 ms/ký tự, ~160 ms/biển). **Giữ kNN làm mặc định** (`ocr.method: knn`); SVM có trong app và `train_ocr.py` để so sánh trong báo cáo.
+
+### Cuối kỳ: chọn giả thuyết trong `run_pipeline` (Mốc 2), 2026-12-22, Châu Anh
+
+Ý tưởng: C4b cho thấy nút thắt đầu-cuối là ô ký tự cắt lệch từ quad dự đoán, không phải bộ phân lớp; mà độ tin cậy kNN (tỉ lệ láng giềng) tách đúng/sai tốt. Vậy đọc biển với nhiều **giả thuyết** (k ứng viên đầu của bộ xếp hạng × các cách nắn `lines` / `approxpoly` / `minarearect`) rồi giữ kết quả có confidence OCR (min xác suất ký tự) cao nhất. Giả thuyết đầu (ứng viên 1, `lines`) được ưu tiên: một giả thuyết sau chỉ thay giả thuyết tốt nhất hiện tại khi confidence hơn nó ít nhất `switch_margin`. Cấu hình `pipeline.hypotheses`; kết quả ghi `hypothesis` (giả thuyết được chọn). Script so sánh ở scratchpad (`eval_hyp.py`, định vị chạy một lần mỗi ảnh rồi dùng lại).
+
+Plate acc đầu-cuối (OCR kNN, ngưỡng từ chối 0.3):
+
+| Cấu hình | tune (198) | train-ck 400 ảnh* | nhận (tune) | đúng / nhận (tune) |
+|---|---|---|---|---|
+| V0: 1 ứng viên × lines (trước) | 0.586 [0.510, 0.652] | 0.537 [0.487, 0.588] | 0.73 | 0.800 |
+| V1: 1 × 3 cách nắn | 0.662 [0.596, 0.722] | 0.585 | 0.83 | 0.794 |
+| V2: 2 × lines | 0.601 | 0.555 | 0.79 | 0.763 |
+| V3: 2 × 3 | 0.672 [0.601, 0.732] | 0.600 | 0.88 | 0.764 |
+| V4: 3 × 3 | 0.682 [0.616, 0.742] | 0.603 | 0.92 | 0.738 |
+| **V3, margin 0.05 (chọn)** | **0.672** [0.606, 0.737] | **0.610** [0.560, 0.660] | 0.88 | 0.764 |
+| V3, margin 0.15 | 0.667 | 0.608 | 0.86 | 0.772 |
+
+\* train-ck: 400 ảnh đầu của split, có các nhóm fn / rotate / weather; lạc quan vì OCR học từ crop gt của chính các ảnh này, chỉ dùng để so tương đối giữa cấu hình (không dùng để chọn tham số OCR).
+
+Nhận xét:
+- Đổi cách nắn là đòn bẩy chính (+0.076 ở tune, +0.048 ở train-ck); thêm ứng viên thứ 2 cộng thêm ~0.01–0.02. Trên tune, giả thuyết được chọn: ứng viên 1 với lines 120–127 ảnh, minarearect 25–30, approxpoly 24–26, ứng viên 2 10–11.
+- Chọn V3 + margin 0.05: tốt nhất trên train-ck, ngang V3 trên tune; V4 hơn 0.01 trên tune (2 ảnh) nhưng không hơn trên train-ck và tốn thêm 3 giả thuyết.
+- Đánh đổi: tỉ lệ nhận tăng (0.73 → 0.88) nhưng đúng trên ảnh nhận giảm (0.80 → 0.76) vì lấy max confidence đẩy confidence lên. Cần chọn lại ngưỡng từ chối cho cấu hình mới (chưa làm).
+- `loc_acc` của lô (IoU bbox của giả thuyết được chọn) 0.924 → 0.894: vài ảnh chọn ứng viên 2 tuy đọc đúng nhưng hộp không trùng bbox thật đủ 0.5. Số định vị trong báo cáo vẫn lấy theo top-1 của bộ xếp hạng (E3), không theo giả thuyết.
+- **Dừng sớm** `stop_confidence: 0.9`: plate acc không đổi (0.6717 cả hai). Trên toàn tune (198 ảnh) trung bình chạy **3.41** giả thuyết / ảnh thay vì ~6 (85 ảnh dừng ngay ở giả thuyết đầu, 86 ảnh chạy đủ 6, còn lại 2–4). Thời gian sau định vị đo trên 30 ảnh tune đầu, một tiến trình (mẫu này dễ hơn: TB 2.43 giả thuyết, không dừng sớm 5.7 vì vài ảnh chỉ có 1 ứng viên): 1 giả thuyết trung vị 168 ms; 6 giả thuyết 923 ms; 6 + dừng sớm **196 ms** (TB 408 ms). OCR kNN tốn ~117 ms / giả thuyết, là phần chậm nhất sau định vị.
+
 ## Nắn
 
 2026-11-05. Đo trên tập tune, chỉ ảnh mà top-1 `localize_edge` có IoU ≥ 0.5 với GT (n=128), corner_error theo pixel ảnh gốc so với quad GT.
@@ -177,6 +327,143 @@ Phương pháp: `approxpoly` = mặt nạ HSV xanh dương (H 95-135, S ≥ 70, 
 | ALL | 128 | 19.72 / 13.37 | 17.62 / 12.20 | 0.09 | 0.59 / 3.19 |
 
 Chọn `rectify.quad_method: approxpoly` (mean 19.7 -> 17.6 px). Mức lợi chỉ có ở trung bình, không có ý nghĩa theo từng ảnh (45 ảnh tốt hơn / 48 kém hơn / 35 hòa; Wilcoxon p = 0.46; CI 95% của chênh lệch trung bình [0.5, 4.0] px); hằng số đã chỉnh và đo trên cùng 128 ảnh tune; 107/128 ảnh có ít nhất một góc thật nằm ngoài quad ứng viên nên trần sai số do bước định vị quyết định, không phải approxpoly. Cải thiện nhỏ: sai số chủ yếu do bbox/quad ứng viên đã lệch (IoU ≥ 0.5 vẫn có thể lệch 10-20 px), mặt nạ chỉ sửa được trong quad ứng viên. Mặt nạ không giới hạn theo quad ứng viên cho mean 25.6 (tệ hơn minAreaRect) vì rò vào nền xanh/xám xanh. Nhóm tilt/db/blur mẫu quá ít (n ≤ 7), fallback cao, chưa kết luận được. Kiểm tra mắt: warp quad GT cho biển thẳng, lấp đầy, không bị lật; tốt hơn hẳn crop bbox ở ảnh nghiêng (ví dụ tilt_0004, challenge_0004).
+
+### Cuối kỳ C2a: quad `lines` (fit 4 cạnh), 2026-12-21, Châu Anh
+
+`rectify.quad_from_candidate(..., "lines")`, mặc định mới `rectify.quad_method: lines` (giữa kỳ: approxpoly). Đo trên **top-1 đúng** của pipeline định vị cuối kỳ (`localize_ranked`), sai số góc = trung bình khoảng cách 4 góc tới góc CCPD (px ảnh gốc). Script đo ở scratchpad (`eval_quad.py`).
+
+Cách làm: vùng cắt = bbox nới 20%, nhân hệ số gray-world của toàn ảnh → mặt nạ "độ xanh" 255−b (Lab) ngưỡng **Otsu trong vùng cắt** ∩ dải H xanh lỏng → close (≈ ¼ chiều cao) lấp ký tự → thành phần chứa tâm → điểm biên gán cho cạnh gần nhất của minAreaRect → `fitLine` Huber trên **đoạn giữa 15–85%** mỗi cạnh (bỏ góc bo / ốc vít) → 4 giao điểm. Kiểm tra: lồi, diện tích 0.5–1.6× hull, góc không lệch quá 0.2× cạnh dài so với minAreaRect; hỏng thì lùi approxpoly → minAreaRect.
+
+Các bước thử (tune, n=183 ảnh top-1 đúng, trung vị px):
+
+| Thử | fit được | trung vị (ALL) | ghi chú |
+|---|---|---|---|
+| approxpoly (giữa kỳ) | — | 12.9 | |
+| minAreaRect ứng viên | — | 12.6 | |
+| lines, mặt nạ HSV, fit cả cạnh | 0.95 | 14.4 | góc bo làm đường fit chéo; một số đường vọt ra ngoài |
+| + chỉ đoạn giữa cạnh + kiểm tra lệch | 0.70 | 13.2 | |
+| + bù lệch viền (hiệu chỉnh trên train-ck) | 0.70 | 11.2 | |
+| gray-world tính trên toàn ảnh (thay vì vùng cắt) | 0.59 | tệ hơn | gray-world trên vùng cắt vô tình làm "thích nghi"; tính đúng thì mặt nạ lấn nền xanh |
+| **mặt nạ Otsu "độ xanh" trong vùng cắt + hiệu chỉnh lại** | **0.86** | **8.4** | ngưỡng thích nghi tự tách biển khỏi xung quanh |
+
+**Lệch có hệ thống**: góc CCPD tính cả viền trắng, mặt nạ xanh nằm trong viền → quad thấp hơn ~8% mỗi phía theo chiều dọc. `experiments/calibrate_quad.py` đo trung vị độ lệch trong hệ chuẩn hóa của quad, trên **train-ck** (dùng bbox thật làm ứng viên, 972/1200 ảnh fit được): TL (0.007, −0.082), TR (0.028, −0.075), BR (0.037, 0.073), BL (−0.008, 0.102) → `rectify.LINES_OFFSET`. Tune không dùng để hiệu chỉnh.
+
+Kết quả (trung vị px; ≤8 = tỉ lệ ảnh sai số ≤ 8 px):
+
+| Nhóm | tune approxpoly | tune lines | train-ck 600: minAreaRect | approxpoly | **lines** |
+|---|---|---|---|---|---|
+| base | 12.1 | **6.8** | 12.6 | 12.6 | **7.1** |
+| blur | 9.8 | 11.1 | 12.8 | 16.3 | 12.5 |
+| challenge | 15.5 | 16.3 | 12.5 | 11.3 | **9.0** |
+| db | 26.6 | 28.0 | 21.5 | 22.2 | 23.9 |
+| fn | — | — | 41.8 | 34.1 | **26.7** |
+| rotate | — | — | 18.0 | 16.6 | **11.5** |
+| tilt | 27.0 | **20.3** | 28.8 | 23.4 | **17.0** |
+| weather | — | — | 12.2 | 14.1 | **8.4** |
+| **ALL** | 12.9 | **8.4** | 14.6 | 14.4 | **9.1** |
+| ≤ 8 px | 0.19 | **0.48** | 0.18 | 0.13 | **0.43** |
+
+(train-ck 600 ảnh mẫu random_state 1, 561 top-1 đúng; fit lines được 82%.) db vẫn yếu (biển chói/tối, mặt nạ màu kém) và lines hơi tệ hơn minAreaRect ở db. Chưa đạt mục tiêu 8 px ở ALL nhưng đạt mức tối thiểu ≤ 11. Tác động thật lên tách ký tự đo ở C3d / Mốc 1.
+
+### Cuối kỳ C3a–C3c: khuôn 7 ô, `segment_template`, chọn kênh nhị phân, 2026-12-21, Bích
+
+Chỉ tune (198 ảnh), crop warp quad **gt** 220×70. Script: `experiments/check_channels.py` (bảng `results/tables/c3c_channels.csv`, hình `results/figures/c3a_template_overlay.png`).
+
+**C3a, đo khuôn.** Profile cột trung bình (Otsu gray, đã bỏ viền/ốc), ngưỡng 0.2: tâm 7 ô = 15.5, 45, 83.5, 111.5, 139.5, 167.5, 196 px; rộng ô 22.5; dải hàng chữ y 14–55. Bước ô 2–6 = 28.1 px (khuôn mm × 0.5 cũ: 28.5), cả khuôn **lệch trái ~4 px** so với `char_template_mm` × 0.5 (tâm cũ 19, 47.5, 87, …, 201). Ghi vào `segment.template` trong config.
+
+**C3b, `segment_template`.** Quét dịch ±10 px, scale vị trí 0.9–1.1 (bước 0.02) quanh tâm biển; điểm = trung bình profile cột có trọng số tam giác (đỉnh ở tâm ô) − trung bình trong 6 khe. Bản đầu dùng trung bình phẳng trong ô: ký tự hẹp hơn ô tạo vùng phẳng và ưu tiên ô nhỏ, test tổng hợp lệch tới 3.7 px; đổi sang tam giác thì khớp ≤ 1.5 px. Trên tune: dịch tìm được p5–p95 = −3…+3 px, scale 0.92–1.04. Co từng ô theo pixel chữ (nới 2 px); ô co theo y thấp hơn 0.7 dải chữ thì giữ dải chữ (soát lưới ký tự val thấy ô bị bóp dẹt theo vệt nhiễu).
+
+**C3c, kênh × bộ tách** (tỉ lệ đúng 7/7 = `count_match` và 7 `position_hits`):
+
+| kênh | CCA | projection | template |
+|---|---|---|---|
+| Otsu gray | 0.475 | 0.520 | **0.778** |
+| adaptive gray | 0.535 | 0.540 | 0.763 |
+| Otsu S | 0.106 | 0.116 | 0.495 |
+| Otsu 255−b | 0.010 | 0.040 | 0.359 |
+
+Chọn **Otsu gray** (hoà adaptive ở template, điểm khớp khuôn cao nhất, giống giữa kỳ). S và 255−b kém vì nền xanh tách khỏi cả chữ lẫn viền/ốc trắng, nên viền dính vào chữ.
+
+⚠ `position_hits` vẫn chấm theo `char_template_mm` × 0.5 (lệch 4–5 px so với ảnh thật), nên template "trượt" tăng dần sang phải (ô 0: 9, ô 6: 29 / 198) dù hộp nằm đúng chữ (xem hình chồng khuôn). Template luôn ra 7 hộp nên `count_match` = 1 theo định nghĩa; số 7/7 của template không so ngang được với CCA/projection. Thước đo chính của C3 là OCR đầu-cuối bên dưới. Chưa đổi `char_template_mm` vì sẽ đổi số giữa kỳ (cần nhóm quyết). → Đã sửa ở E7 bên dưới (2026-12-22).
+
+### Cuối kỳ E7: sửa thước chấm tách ký tự `char_template_mm`, 2026-12-22, Châu Anh
+
+**Painpoint.** `position_hits` chấm theo khuôn mm giữa kỳ (lấy từ chuẩn biển). Giữa kỳ kiểm 5 biển thấy chữ thật lệch trái ~3 px nhưng chưa sửa; C3a đo lệch 4–5 px. Hệ quả: hộp nằm đúng chữ vẫn bị chấm trượt, càng sang phải càng nặng (template ô 6 chỉ trúng 0.854). Số giữa kỳ đã báo cáo, nên giờ sửa thước và giữ khuôn cũ ở `segment.char_template_mm_gk` để chạy lại số cũ đối chiếu.
+
+**Cách đo** (`experiments/calibrate_char_template.py`). Crop gt **train-ck** 3000 ảnh (không dùng tune, vì `segment.template` đo trên tune) → Otsu gray → bỏ viền / ốc → tỉ lệ pixel chữ theo cột trong dải hàng chữ, trung bình mọi ảnh. Tâm ô = điểm giữa dải cột > 0.4 × đỉnh. Dùng điểm giữa dải chứ không dùng trọng tâm mực, vì `position_hits` so khoảng hộp, còn chữ Hán dồn mực sang trái. Ngưỡng 0.3 / 0.4 / 0.5 cho tâm lệch nhau ≤ 0.5 px. Ô 0 (Hán) ở ngưỡng 0.3 chạm mép trái crop (profile cột 0 = 0.22), tức dải bị cắt cụt và điểm giữa lệch vào trong, nên ô 0 giữ khuôn cũ. Độ rộng ô giữ 45 mm.
+
+| ô | 0 | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|---|---|---|
+| tâm giữa kỳ (px) | 19.0 | 47.5 | 87.0 | 115.5 | 144.0 | 172.5 | 201.0 |
+| tâm đo train-ck (px) | (14.5, cụt) | 45.0 | 83.5 | 111.5 | 139.5 | 167.5 | 196.0 |
+| thước mới (px) | 19.0 | 45.0 | 83.5 | 111.5 | 139.5 | 167.5 | 196.0 |
+
+Khớp với C3a đo độc lập trên tune (15.5, 45, 83.5, 111.5, 139.5, 167.5, 196) trong ≤ 1 px ở ô 1–6.
+
+**Kiểm với 30 biển gán tay** (chỉ kiểm, không dùng để chỉnh): hộp gán tay trúng 0.943 → **0.957**, lệch tâm TB |hộp − khuôn| 3.91 → **2.52 px**. Ô 2–6 lệch còn 0.75–1.45 px (cũ −2.1…−4.3). Ô 1 lệch +2.6 px (cũ +0.1); hộp gán tay và profile train-ck không thống nhất ở ô này, nhưng IoU trục x vẫn ≈ 0.8.
+
+**Trước / sau trên tune** (crop gt, Otsu gray, `results/tables/e7_ruler_tune.csv`), tỉ lệ đúng 7/7 = count_match và 7 position_hits:
+
+| bộ tách | khuôn giữa kỳ | thước E7 |
+|---|---|---|
+| CCA | 0.475 | 0.520 |
+| projection | 0.520 | 0.581 |
+| template | 0.778 | **0.874** |
+
+Template trúng theo ô, giữa kỳ → E7: ô 0 0.955 → 0.955, ô 1 0.949 → 0.955, ô 2 0.980 → 0.960 (giảm), ô 3 0.924 → 0.960, ô 4 0.909 → 0.949, ô 5 0.924 → 0.975, ô 6 0.854 → 0.924. Mốc 1 "tách gt ≥ 0.85" đạt khi chấm bằng thước E7 (0.874). Đây là sửa **thước đo**, không phải bộ tách: cả 3 bộ tách đều tăng. Khi so với số giữa kỳ phải dùng cùng một thước. Plate acc đầu-cuối không đổi vì OCR không dùng `position_hits`.
+
+### Cuối kỳ N2-B, C4a, C4c: dữ liệu ký tự + OCR template/kNN, 2026-12-21, Bích
+
+`scripts/fetch_extra.py` dựng lại `data/ccpd_extra/` (5012 ảnh) từ `CCPD2019.tar.xz` theo `annotations_extra.csv` (một lượt đọc tar ~100 phút). `scripts/build_chars.py`: warp quad gt → Otsu gray → `segment_template` → `ocr.crop_char` trên xám chữ sáng, 16×32; nhãn ô i = ký tự thứ i của chuỗi.
+
+| tập | biển | ký tự | lớp | ghi chú |
+|---|---|---|---|---|
+| train | 2577 | 36 078 | 58 | 85% train-ck + 1 bản cắt từ quad gt rung σ = 3% rộng biển |
+| val | 423 | 2961 | 46 | 15% train-ck theo băm md5 image_id (tách theo ảnh), quad gt |
+| tune | 198 | 1386 | 43 | chỉ đo, **không** huấn luyện (giữ Mốc 2 sạch) |
+
+Ô 0 gần như toàn 皖 (train 4814 / 5154); tỉnh khác ≤ 100 mẫu, nhiều tỉnh 1–2 mẫu. Soát lưới 50 ký tự val (`results/figures/chars_sheet.png`): ~45/50 cắt đúng trước khi thêm luật chiều cao tối thiểu.
+
+OCR (`src/lpr/ocr.py`, `experiments/train_ocr.py`, bảng `results/tables/c4_ocr.csv`), crop gt:
+
+| method | ràng buộc vị trí | char acc val | ô 0 (Hán) | ô 1–6 | plate acc val | plate acc tune [CI 95%] |
+|---|---|---|---|---|---|---|
+| template NCC | không | 0.655 | 0.489 | 0.683 | 0.220 | 0.273 |
+| template NCC | có | 0.693 | 0.494 | 0.726 | 0.236 | 0.308 |
+| kNN HOG (k=5) | không | 0.869 | 0.875 | 0.868 | 0.660 | 0.753 |
+| **kNN HOG (k=5)** | **có** | **0.885** | 0.924 | 0.878 | **0.681** | **0.763** [0.70, 0.82] |
+
+Ràng buộc nhóm vị trí (ô 0 tỉnh, ô 1 chữ cái, ô 2–6 chữ/số) +1–5 điểm. Thử thêm (val, có ràng buộc): k = 1/3/5/9 → 0.864/0.880/0.883/0.883; augment dịch ±1–2 px 0.888; + PCA 60/120 0.886; rung quad 2 bản σ 4% không hơn 1 bản σ 3% (pred tune 0.576 vs 0.586) mà chậm gấp 3. kNN bão hoà ~0.88: nút thắt là ô cắt (chữ vỡ / mờ / ô lệch), không phải bộ phân lớp. **Chưa đạt** char acc val ≥ 0.95 (mục tiêu của C4b HOG+SVM, CA).
+
+Nhầm lẫn val nhiều nhất (`results/tables/c4_confusion_val.csv`): 皖 → 京 (18), 7/2/3 → 1 (9/5/4: ô chỉ còn một nét đứng), 3 → 5 (7), 6 → A (5), 0 → D (5), A → L (4). Tune: 5 → 1, 9 → 0, 皖 → 京 (mỗi cặp 3). Tỉnh hiếm (赣, 闽, 鲁, 陕, 湘, 川) sai hết: 1–2 mẫu huấn luyện.
+
+### Cuối kỳ C3d, C4d: tách + OCR đầu-cuối trên crop pred, ngưỡng từ chối, 2026-12-21, Bích
+
+`experiments/eval_plate_ocr.py`, tune. Định vị = `localize_ranked` (ranker RBF C=1 huấn luyện lại trên máy B bằng `train_ranker.py --models linear rbf`: CV train-ck 0.904, tune R@1 **0.924**, khớp số của CA) → quad `lines` → warp. Bảng `results/tables/c4_plate_tune*.csv`.
+
+| crop | bộ tách | plate acc (ràng buộc) [CI 95%] | char acc | đủ 7 hộp |
+|---|---|---|---|---|
+| gt | CCA | 0.475 | 0.537 | 0.551 |
+| gt | projection | 0.525 | 0.595 | 0.611 |
+| gt | **template** | **0.763** [0.70, 0.82] | 0.922 | 1.000 |
+| pred | CCA | 0.439 | 0.504 | 0.525 |
+| pred | projection | 0.439 | 0.491 | 0.510 |
+| pred | **template** | **0.586** [0.51, 0.65] | 0.767 | 1.000 |
+
+Theo nhóm (template, pred): base 0.740, tilt 0.333, challenge 0.083, blur 0.000, db 0.000 (mỗi nhóm khó chỉ 12 ảnh).
+
+◆ **Mốc 2 (plate acc đầu-cuối tune ≥ 0.65): chưa đạt, 0.586.** Phân rã gt → pred: 15 ảnh định vị trượt; 34 ảnh định vị đúng, crop gt đọc đúng mà crop pred sai: sai số góc quad trung vị 21.0 px (ảnh vẫn đọc đúng: 5.9 px). Ba kiểu: quad quá rộng (biển chỉ chiếm 60–80% crop), quad hụt mép trái (mất chữ Hán), đảo cực sai do nền ngoài biển. Đã thử và **bỏ**: quét khuôn rộng hơn (dịch ±16, scale 0.8–1.2: 0.48–0.56); nắn lần 2 bằng hộp bao mặt nạ xanh (pred 0.31–0.50, gt 0.76 → 0.48 vì hộp xanh bỏ viền trắng, lệch khuôn). Giữ: rung quad khi cắt ký tự train (pred 0.561 → 0.586, gt 0.758 → 0.763). Đòn bẩy còn lại: quad (C2), OCR SVM (C4b).
+
+**C4d, ngưỡng từ chối** trên confidence = min xác suất ký tự (template, có ràng buộc):
+
+| ngưỡng | pred: từ chối | pred: plate acc ảnh nhận | pred: plate acc toàn bộ | gt: từ chối | gt: plate acc ảnh nhận |
+|---|---|---|---|---|---|
+| 0 | 0 | 0.586 | 0.586 | 0 | 0.763 |
+| **0.3** | **0.268** | **0.800** | **0.586** | 0.096 | 0.844 |
+| 0.5 | 0.374 | 0.911 | 0.571 | 0.177 | 0.908 |
+| 0.7 | 0.460 | 0.972 | 0.525 | 0.217 | 0.935 |
+
+Chọn **0.3** (`ocr.reject_threshold`): không mất ảnh đọc đúng nào, ảnh được nhận đúng 80%. Luật vị trí "ô 1 chỉ chữ, không I/O" đã nằm trong bảng ALPHABETS/ADS của CCPD (không có I, O), nên trùng với ràng buộc nhóm vị trí.
 
 ## Nhị phân
 

@@ -130,3 +130,51 @@ def test_approxpoly_falls_back_without_blue():
     img = np.full((260, 420, 3), 128, np.uint8)
     c = _candidate()
     np.testing.assert_allclose(quad_from_candidate(img, c, "approxpoly"), order_quad(c.quad))
+
+
+# --- cuối kỳ C2a: quad "lines" ---
+import cv2 as _cv2  # noqa: E402
+
+from lpr.rectify import _lines_quad, apply_offset, corner_error as _ce, quad_from_candidate as _qfc  # noqa: E402
+from lpr.types import Candidate as _Cand  # noqa: E402
+
+
+def _persp_plate():
+    """Biển xanh phối cảnh (hai cạnh đứng không song song) có ký tự trắng, trên nền xám."""
+    img = np.full((500, 700, 3), 110, np.uint8)
+    quad = np.array([[220, 200], [480, 215], [470, 300], [230, 280]], np.float32)  # TL TR BR BL
+    _cv2.fillConvexPoly(img, quad.astype(np.int32), (190, 85, 20))
+    for i in range(7):
+        t = 0.08 + i * 0.125
+        top = quad[0] + t * (quad[1] - quad[0])
+        bot = quad[3] + t * (quad[2] - quad[3])
+        p1 = top + 0.25 * (bot - top)
+        p2 = top + 0.75 * (bot - top)
+        _cv2.line(img, tuple(int(v) for v in p1), tuple(int(v) for v in p2), (255, 255, 255), 9)
+    x1, y1 = quad.min(axis=0).astype(int)
+    x2, y2 = quad.max(axis=0).astype(int) + 1
+    box = np.array([[x1, y1], [x2, y1], [x2, y2], [x1, y2]], np.float32)
+    return img, quad, _Cand(bbox=(int(x1), int(y1), int(x2), int(y2)), quad=box, score=0.5, method="edge")
+
+
+def test_lines_quad_follows_perspective():
+    img, gt, cand = _persp_plate()
+    q = _lines_quad(img, cand)
+    assert q is not None
+    assert _ce(q, gt) < 4.0
+    assert _ce(q, gt) < _ce(cand.quad, gt)  # tốt hơn hộp trục ngang
+
+
+def test_apply_offset_identity_and_axis():
+    sq = np.array([[0, 0], [100, 0], [100, 40], [0, 40]], np.float32)
+    assert np.allclose(apply_offset(sq, np.zeros((4, 2), np.float32)), sq, atol=1e-3)
+    off = np.array([[0, -0.1], [0, -0.1], [0, 0.1], [0, 0.1]], np.float32)  # nới 10% chiều cao mỗi phía
+    out = apply_offset(sq, off)
+    assert np.allclose(out, [[0, -4], [100, -4], [100, 44], [0, 44]], atol=1e-3)
+
+
+def test_quad_from_candidate_lines_falls_back():
+    img = np.full((200, 300, 3), 110, np.uint8)  # không có biển xanh → lùi về minAreaRect của ứng viên
+    box = np.array([[50, 50], [150, 50], [150, 80], [50, 80]], np.float32)
+    c = _Cand(bbox=(50, 50, 150, 80), quad=box, score=0.1, method="edge")
+    assert np.allclose(_qfc(img, c, "lines"), box)
