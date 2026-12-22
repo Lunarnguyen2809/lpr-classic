@@ -65,7 +65,11 @@ def run_pipeline(img: np.ndarray, cfg: dict, models: dict, localizer: str = "ran
               | no_plate (không có ứng viên);
       text, confidence (min xác suất ký tự), char_probs, loc_score (điểm xếp hạng top-1),
       n_candidates, bbox, quad, boxes (CharBox trên ảnh biển 220×70), plate (BGR), binary,
-      ms: {localize, rectify, segment, ocr} (bước chưa chạy thì vắng).
+      ms: {localize, rectify, segment, ocr} (bước chưa chạy thì vắng; nhiều giả thuyết thì cộng dồn),
+      hypothesis: {candidate_rank, quad_method, n_hypotheses} (giả thuyết được chọn; vắng khi no_plate).
+    cfg["pipeline"]["hypotheses"] = {top_candidates, quad_methods, switch_margin, stop_confidence}: đọc
+    nhiều giả thuyết (ứng viên đầu × cách nắn) và giữ kết quả có confidence cao nhất; dừng sớm khi kết quả
+    tốt nhất đạt stop_confidence.
     """
     cfg = copy.deepcopy(cfg)
     if binarizer is not None:
@@ -90,22 +94,44 @@ def run_pipeline(img: np.ndarray, cfg: dict, models: dict, localizer: str = "ran
     out["n_candidates"] = len(cands)
     if not cands:
         return out
-    top = cands[0]
-    with timer() as t:
-        quad = quad_from_candidate(img, top, quad_method)
-        plate = warp_plate(img, quad, tuple(cfg["rectify"]["plate_size"]))
-    out["ms"]["rectify"] = t.ms
-    with timer() as t:
-        _, binary = normalize_plate(plate, cfg)
-        boxes = segment(binary, segmenter, cfg)
-    out["ms"]["segment"] = t.ms
-    with timer() as t:
-        res = read_plate(plate, boxes, models["ocr"], cfg, constrain=constrain)
-    out["ms"]["ocr"] = t.ms
+    # Chọn giả thuyết (cuối kỳ): đọc với vài ứng viên đầu × vài cách nắn, giữ kết quả có độ tin cậy OCR cao
+    # nhất. Mặc định (pipeline.hypotheses vắng) = 1 ứng viên × quad_method, đúng như trước.
+    hyp = cfg.get("pipeline", {}).get("hypotheses") or {}
+    quad_methods = [quad_method] + [m for m in hyp.get("quad_methods", []) if m != quad_method]
+    cand_list = cands[: max(1, int(hyp.get("top_candidates", 1)))]
+    margin = float(hyp.get("switch_margin", 0.0))
+    stop = float(hyp.get("stop_confidence", 2.0))   # > 1 = không dừng sớm
+    best, ms = None, {"rectify": 0.0, "segment": 0.0, "ocr": 0.0}
+    n_hyp = 0
+    for ci, cand in enumerate(cand_list):
+        for qm in quad_methods:
+            n_hyp += 1
+            with timer() as t:
+                quad = quad_from_candidate(img, cand, qm)
+                plate = warp_plate(img, quad, tuple(cfg["rectify"]["plate_size"]))
+            ms["rectify"] += t.ms
+            with timer() as t:
+                _, binary = normalize_plate(plate, cfg)
+                boxes = segment(binary, segmenter, cfg)
+            ms["segment"] += t.ms
+            with timer() as t:
+                res = read_plate(plate, boxes, models["ocr"], cfg, constrain=constrain)
+            ms["ocr"] += t.ms
+            conf = float(res["confidence"]) if res["text"] is not None else -1.0
+            # giả thuyết đầu (ứng viên 1, cách nắn mặc định) được ưu tiên: giả thuyết sau phải hơn `margin`
+            if best is None or conf > best[0] + margin:
+                best = (conf, ci, qm, cand, quad, plate, binary, boxes, res)
+            if best[0] >= stop:   # đã đủ chắc: bỏ các giả thuyết còn lại (tiết kiệm thời gian)
+                break
+        if best[0] >= stop:
+            break
+    out["ms"].update(ms)
+    _, ci, qm, cand, quad, plate, binary, boxes, res = best
     status = "bad_segmentation" if res["text"] is None else "rejected" if res["rejected"] else "ok"
     out.update(status=status, text=res["text"], confidence=float(res["confidence"]),
-               char_probs=list(res["char_probs"]), loc_score=float(top.score), bbox=top.bbox, quad=quad,
-               boxes=boxes, plate=plate, binary=binary)
+               char_probs=list(res["char_probs"]), loc_score=float(cand.score), bbox=cand.bbox, quad=quad,
+               boxes=boxes, plate=plate, binary=binary,
+               hypothesis={"candidate_rank": ci + 1, "quad_method": qm, "n_hypotheses": n_hyp})
     return out
 
 
@@ -120,6 +146,7 @@ def to_log(res: dict, options: dict | None = None) -> dict:
         "quad": None if res["quad"] is None else np.round(np.asarray(res["quad"], float), 1).tolist(),
         "char_boxes": [[int(b.x1), int(b.y1), int(b.x2), int(b.y2)] for b in res["boxes"]],
         "ms": {k: round(float(v), 1) for k, v in res["ms"].items()},
+        "hypothesis": res.get("hypothesis"),
         "ms_total": round(float(sum(res["ms"].values())), 1),
         "options": options or {},
     }

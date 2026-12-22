@@ -287,6 +287,31 @@ Nhận xét:
 - Nhầm lẫn chính của SVM trên val: chữ số → "A" (7, 8, 3, 0, 2, 6 → A; 5–8 lần mỗi cặp), tức ô lệch cắt phải nửa chữ.
 - SVM chậm 20× (23 ms/ký tự, ~160 ms/biển). **Giữ kNN làm mặc định** (`ocr.method: knn`); SVM có trong app và `train_ocr.py` để so sánh trong báo cáo.
 
+### Cuối kỳ: chọn giả thuyết trong `run_pipeline` (Mốc 2), 2026-12-22, Châu Anh
+
+Ý tưởng: C4b cho thấy nút thắt đầu-cuối là ô ký tự cắt lệch từ quad dự đoán, không phải bộ phân lớp; mà độ tin cậy kNN (tỉ lệ láng giềng) tách đúng/sai tốt. Vậy đọc biển với nhiều **giả thuyết** (k ứng viên đầu của bộ xếp hạng × các cách nắn `lines` / `approxpoly` / `minarearect`) rồi giữ kết quả có confidence OCR (min xác suất ký tự) cao nhất. Giả thuyết đầu (ứng viên 1, `lines`) được ưu tiên: một giả thuyết sau chỉ thay giả thuyết tốt nhất hiện tại khi confidence hơn nó ít nhất `switch_margin`. Cấu hình `pipeline.hypotheses`; kết quả ghi `hypothesis` (giả thuyết được chọn). Script so sánh ở scratchpad (`eval_hyp.py`, định vị chạy một lần mỗi ảnh rồi dùng lại).
+
+Plate acc đầu-cuối (OCR kNN, ngưỡng từ chối 0.3):
+
+| Cấu hình | tune (198) | train-ck 400 ảnh* | nhận (tune) | đúng / nhận (tune) |
+|---|---|---|---|---|
+| V0: 1 ứng viên × lines (trước) | 0.586 [0.510, 0.652] | 0.537 [0.487, 0.588] | 0.73 | 0.800 |
+| V1: 1 × 3 cách nắn | 0.662 [0.596, 0.722] | 0.585 | 0.83 | 0.794 |
+| V2: 2 × lines | 0.601 | 0.555 | 0.79 | 0.763 |
+| V3: 2 × 3 | 0.672 [0.601, 0.732] | 0.600 | 0.88 | 0.764 |
+| V4: 3 × 3 | 0.682 [0.616, 0.742] | 0.603 | 0.92 | 0.738 |
+| **V3, margin 0.05 (chọn)** | **0.672** [0.606, 0.737] | **0.610** [0.560, 0.660] | 0.88 | 0.764 |
+| V3, margin 0.15 | 0.667 | 0.608 | 0.86 | 0.772 |
+
+\* train-ck: 400 ảnh đầu của split, có các nhóm fn / rotate / weather; lạc quan vì OCR học từ crop gt của chính các ảnh này, chỉ dùng để so tương đối giữa cấu hình (không dùng để chọn tham số OCR).
+
+Nhận xét:
+- Đổi cách nắn là đòn bẩy chính (+0.076 ở tune, +0.048 ở train-ck); thêm ứng viên thứ 2 cộng thêm ~0.01–0.02. Trên tune, giả thuyết được chọn: ứng viên 1 với lines 120–127 ảnh, minarearect 25–30, approxpoly 24–26, ứng viên 2 10–11.
+- Chọn V3 + margin 0.05: tốt nhất trên train-ck, ngang V3 trên tune; V4 hơn 0.01 trên tune (2 ảnh) nhưng không hơn trên train-ck và tốn thêm 3 giả thuyết.
+- Đánh đổi: tỉ lệ nhận tăng (0.73 → 0.88) nhưng đúng trên ảnh nhận giảm (0.80 → 0.76) vì lấy max confidence đẩy confidence lên. Cần chọn lại ngưỡng từ chối cho cấu hình mới (chưa làm).
+- `loc_acc` của lô (IoU bbox của giả thuyết được chọn) 0.924 → 0.894: vài ảnh chọn ứng viên 2 tuy đọc đúng nhưng hộp không trùng bbox thật đủ 0.5. Số định vị trong báo cáo vẫn lấy theo top-1 của bộ xếp hạng (E3), không theo giả thuyết.
+- **Dừng sớm** `stop_confidence: 0.9`: plate acc không đổi (0.6717 cả hai). Trên toàn tune (198 ảnh) trung bình chạy **3.41** giả thuyết / ảnh thay vì ~6 (85 ảnh dừng ngay ở giả thuyết đầu, 86 ảnh chạy đủ 6, còn lại 2–4). Thời gian sau định vị đo trên 30 ảnh tune đầu, một tiến trình (mẫu này dễ hơn: TB 2.43 giả thuyết, không dừng sớm 5.7 vì vài ảnh chỉ có 1 ứng viên): 1 giả thuyết trung vị 168 ms; 6 giả thuyết 923 ms; 6 + dừng sớm **196 ms** (TB 408 ms). OCR kNN tốn ~117 ms / giả thuyết, là phần chậm nhất sau định vị.
+
 ## Nắn
 
 2026-11-05. Đo trên tập tune, chỉ ảnh mà top-1 `localize_edge` có IoU ≥ 0.5 với GT (n=128), corner_error theo pixel ảnh gốc so với quad GT.

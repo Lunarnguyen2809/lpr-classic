@@ -52,7 +52,10 @@ def _one(job: dict) -> dict:
            "loc_score": log["loc_score"], "n_candidates": log["n_candidates"],
            "bbox": json.dumps(log["bbox"]), "quad": json.dumps(log["quad"]),
            **{f"ms_{k}": v for k, v in log["ms"].items()}, "ms_total": log["ms_total"],
-           "char_probs": json.dumps(log["char_probs"])}
+           "char_probs": json.dumps(log["char_probs"]),
+           "hyp_candidate": (log["hypothesis"] or {}).get("candidate_rank"),
+           "hyp_quad": (log["hypothesis"] or {}).get("quad_method"),
+           "n_hypotheses": (log["hypothesis"] or {}).get("n_hypotheses", 0)}
     if job.get("text"):
         gt = job["text"]
         row["gt_text"] = gt

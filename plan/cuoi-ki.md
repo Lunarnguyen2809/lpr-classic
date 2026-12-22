@@ -144,7 +144,7 @@ Quy tắc: thêm hàm mới (`localize_color`, `quad_color`, `segment_template`,
 | N8 | CA | ✅ **C5a** `lpr/pipeline.py`: `run_pipeline` + `to_log` + `load_models`; Gradio gọi qua đây (làm sớm 22/12). Platt chưa làm: confidence = min xác suất ký tự, điểm định vị ghi thô | ✅ 6 test; batch tune khớp đúng bảng `eval_plate_ocr` của B: plate acc 0.586 [0.51, 0.65], nhận 73%, đúng/nhận 0.80 |
 | N9 T4 30/12 | CA | **C5b** `run_all.py`: E9 OCR, E10 đầu-cuối; CSV + hình chồng kết quả | chạy hết tune < 5 phút |
 | N9 | B | ✅ **C4d** ràng buộc nhóm vị trí + ngưỡng từ chối `ocr.reject_threshold: 0.3` | ✅ pred: ràng buộc 0.551 → 0.586; ngưỡng 0.3 từ chối 27%, ảnh nhận đúng 0.80 |
-| N9 | chung | ◆ **Mốc 2 (tune):** plate acc đầu-cuối ≥ 0.65 | Nếu trượt: xem triage mới, sửa khâu mất nhiều nhất trong N10 sáng. **21/12 (B): 0.586 [0.51, 0.65], chưa đạt**; mất chủ yếu ở quad pred (34 ảnh, sai số góc trung vị 21.0 px), xem `notes.md` C3d |
+| N9 | chung | ◆ **Mốc 2 (tune):** plate acc đầu-cuối ≥ 0.65 | Nếu trượt: xem triage mới, sửa khâu mất nhiều nhất trong N10 sáng. **21/12 (B): 0.586 [0.51, 0.65], chưa đạt**; mất chủ yếu ở quad pred (34 ảnh, sai số góc trung vị 21.0 px), xem `notes.md` C3d. ✅ **22/12 (CA): 0.672 [0.606, 0.737], đạt** nhờ chọn giả thuyết (2 ứng viên × 3 cách nắn, giữ confidence OCR cao nhất, dừng sớm ở 0.9); train-ck 400 ảnh 0.537 → 0.610 |
 
 ### Giai đoạn 4 — chạy test, phân tích, sản phẩm (N10–N11)
 

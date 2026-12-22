@@ -212,7 +212,7 @@ lpr-classic/
 Tham số đọc từ `config/default.yaml`. Mọi tham số và lựa chọn phương pháp đều chọn trên tập tune; tập test chỉ dùng để báo cáo.
 
 ```bash
-# 1. Kiểm tra cài đặt (268 test, không cần dữ liệu)
+# 1. Kiểm tra cài đặt (270 test, không cần dữ liệu)
 pytest -q
 python experiments/run_all.py --list
 
@@ -256,7 +256,7 @@ Thí nghiệm sau tự đọc lựa chọn tốt nhất của thí nghiệm trư
 python app/gradio_app.py    # mở http://127.0.0.1:7860
 ```
 
-**Đọc cả lô ảnh (cuối kỳ):** giao diện và chế độ lô cùng gọi `lpr.pipeline.run_pipeline` (định vị → nắn → tách → OCR). Mỗi ảnh ghi trạng thái (`ok` / `rejected` / `bad_segmentation` / `no_plate`), chuỗi, độ tin cậy, điểm định vị, bbox, quad, thời gian từng khâu; chạy theo split có nhãn thì thêm cột đúng/sai và file tóm tắt có plate acc + CI 95%:
+**Đọc cả lô ảnh (cuối kỳ):** giao diện và chế độ lô cùng gọi `lpr.pipeline.run_pipeline` (định vị → nắn → tách → OCR). Mặc định pipeline **chọn giả thuyết** (`pipeline.hypotheses` trong config): đọc 2 ứng viên đầu × 3 cách nắn, giữ kết quả có độ tin cậy OCR cao nhất, dừng sớm khi đã đủ chắc. Mỗi ảnh ghi trạng thái (`ok` / `rejected` / `bad_segmentation` / `no_plate`), chuỗi, độ tin cậy, điểm định vị, bbox, quad, thời gian từng khâu; chạy theo split có nhãn thì thêm cột đúng/sai và file tóm tắt có plate acc + CI 95%:
 
 ```bash
 python experiments/batch_read.py --dir <thư mục ảnh> --out results/batch/demo     # ra demo.csv, demo.jsonl, demo_summary.json

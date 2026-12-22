@@ -92,6 +92,12 @@ ocr:                                       # cuối kỳ C4 (src/lpr/ocr.py)
   constrain: true                          # ràng buộc nhóm vị trí: ô 0 Hán, ô 1 chữ cái, ô 2–6 chữ/số
   reject_threshold: 0.3                    # C4d: confidence = min xác suất ký tự < ngưỡng -> từ chối; 0.3 chọn trên tune (pred: từ chối 27%, plate acc ảnh nhận 0.80, không mất ảnh đúng)
   model_path: models/ocr_knn.joblib
+pipeline:                                  # cuối kỳ: lpr/pipeline.py run_pipeline
+  hypotheses:                              # chọn giả thuyết: đọc ứng viên đầu × cách nắn, giữ confidence OCR cao nhất
+    top_candidates: 2
+    quad_methods: [lines, approxpoly, minarearect]
+    switch_margin: 0.05                    # giả thuyết sau phải hơn giả thuyết tốt nhất hiện tại ít nhất chừng này mới thay
+    stop_confidence: 0.9                   # đạt confidence này thì không thử giả thuyết còn lại
 evaluate:
   iou_threshold: 0.5
   char_iou_threshold: 0.5

@@ -95,3 +95,43 @@ def test_batch_summarize():
     assert s["plate_acc"] == 0.5 and s["accept_rate"] == 0.5 and s["acc_on_accepted"] == 0.5
     assert s["loc_acc"] == 0.75 and s["ms_mean"] == 162.5
     assert s["plate_acc_ci"][0] <= 0.5 <= s["plate_acc_ci"][1]
+
+
+class SeqOcr:
+    """OCR giả: độ tin cậy lần lượt theo danh sách (mỗi lần gọi = một giả thuyết)."""
+
+    def __init__(self, probs):
+        self.probs, self.i = list(probs), 0
+
+    def predict(self, chars, positions, constrain=True):
+        p = self.probs[min(self.i, len(self.probs) - 1)]
+        self.i += 1
+        return list("皖A12345"), np.array([1.0] * 6 + [p])
+
+
+def _two_cands(i, m, c):
+    return [Candidate(bbox=BOX, quad=QUAD.copy(), score=2.0, method="edge_rank"),
+            Candidate(bbox=(10, 10, 230, 80), quad=QUAD.copy() - 90, score=1.0, method="color_rank")]
+
+
+def test_hypotheses_pick_highest_confidence(monkeypatch, cfg, img):
+    monkeypatch.setattr(pipeline, "localize_ranked", _two_cands)
+    cfg = {**cfg, "pipeline": {"hypotheses": {"top_candidates": 2, "quad_methods": ["minarearect", "approxpoly"]}}}
+    # thứ tự giả thuyết: (ứng viên 1, minarearect), (1, approxpoly), (2, minarearect), (2, approxpoly)
+    res = pipeline.run_pipeline(img, cfg, {"localizer": None, "ocr": SeqOcr([0.4, 0.5, 0.9, 0.6])},
+                                quad_method="minarearect")
+    assert res["hypothesis"] == {"candidate_rank": 2, "quad_method": "minarearect", "n_hypotheses": 4}
+    assert res["confidence"] == pytest.approx(0.9) and res["bbox"] == (10, 10, 230, 80)
+    assert res["loc_score"] == 1.0
+
+
+def test_hypotheses_margin_and_default(monkeypatch, cfg, img):
+    monkeypatch.setattr(pipeline, "localize_ranked", _two_cands)
+    hyp = {"top_candidates": 2, "quad_methods": ["minarearect"], "switch_margin": 0.2}
+    res = pipeline.run_pipeline(img, {**cfg, "pipeline": {"hypotheses": hyp}},
+                                {"localizer": None, "ocr": SeqOcr([0.6, 0.7])}, quad_method="minarearect")
+    assert res["hypothesis"]["candidate_rank"] == 1          # 0.7 không hơn tốt nhất hiện tại 0.6 + 0.2: giữ
+    no_hyp = {k: v for k, v in cfg.items() if k != "pipeline"}
+    res = pipeline.run_pipeline(img, no_hyp, {"localizer": None, "ocr": SeqOcr([0.1, 0.99])},
+                                quad_method="minarearect")
+    assert res["hypothesis"]["n_hypotheses"] == 1 and res["confidence"] == pytest.approx(0.1)
