@@ -112,6 +112,11 @@ def filter_candidates(rects: list[tuple], img_shape: tuple[int, int], edge: np.n
     out: list[Candidate] = []
     h, w = img_shape
     for rect in rects:
+        # loại theo hình học trước (rẻ): đa số vùng là mảnh nhỏ, không cần đếm pixel trong candidate_features
+        long_s, short_s = max(rect[1]), min(rect[1])
+        if short_s <= 1e-6 or not (a_lo <= long_s / short_s <= a_hi
+                                   and r_lo <= long_s * short_s / (h * w) <= r_hi):
+            continue
         f = candidate_features(rect, img_shape, edge, mask)
         if not (a_lo <= f["aspect"] <= a_hi and r_lo <= f["area_ratio"] <= r_hi):
             continue

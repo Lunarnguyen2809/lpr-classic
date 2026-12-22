@@ -15,7 +15,10 @@ import math
 
 import cv2
 import numpy as np
+from sklearn.pipeline import Pipeline
+from sklearn.svm import SVC
 
+from lpr.fastmath import matmul
 from lpr.localize.color import _params as color_params, blue_mask, localize_edge_color, transition_mask
 from lpr.localize.hog_svm import _crop, _to_gray, extract_hog
 from lpr.types import Candidate
@@ -74,12 +77,30 @@ def candidate_vectors(img: np.ndarray, cands: list[Candidate], cfg: dict) -> tup
     return kept, np.stack(rows)
 
 
+def decision_scores(model, X: np.ndarray) -> np.ndarray:
+    """model.decision_function(X); với StandardScaler + SVC RBF hai lớp thì tính bằng tích ma trận.
+
+    Cùng công thức f(x) = Σ αᵢ·exp(−γ‖x − svᵢ‖²) + b, sai khác cỡ làm tròn số thực, nhanh hơn vòng lặp libsvm.
+    """
+    svc = model.steps[-1][1] if isinstance(model, Pipeline) else None
+    if not (isinstance(svc, SVC) and svc.kernel == "rbf" and len(svc.classes_) == 2):
+        return model.decision_function(X)
+    Z = np.asarray(model[:-1].transform(X), dtype=np.float64)
+    sv = svc.support_vectors_
+    cached_sv, sv_sq = getattr(svc, "_lpr_sv_sq", (None, None))   # ‖sv‖² tính một lần cho mỗi lần fit
+    if cached_sv is not sv:
+        sv_sq = np.einsum("ij,ij->i", sv, sv)
+        svc._lpr_sv_sq = (sv, sv_sq)
+    d2 = np.einsum("ij,ij->i", Z, Z)[:, None] + sv_sq[None] - 2.0 * matmul(Z, sv.T)
+    return np.exp(-svc._gamma * np.maximum(d2, 0.0)) @ svc.dual_coef_[0] + svc.intercept_[0]
+
+
 def rank_candidates(img: np.ndarray, cands: list[Candidate], model, cfg: dict) -> list[Candidate]:
     """Chấm điểm lại bằng model (có decision_function), sắp giảm dần. method = "<gốc>_rank"."""
     kept, X = candidate_vectors(img, cands, cfg)
     if not kept:
         return []
-    scores = model.decision_function(X)
+    scores = decision_scores(model, X)
     out = [Candidate(bbox=c.bbox, quad=c.quad.copy(), score=float(s), method=f"{c.method}_rank",
                      features={**c.features, "heuristic": c.score}) for c, s in zip(kept, scores)]
     out.sort(key=lambda c: -c.score)

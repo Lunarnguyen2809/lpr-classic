@@ -13,6 +13,7 @@ Ví dụ:
 from __future__ import annotations
 
 import argparse
+import glob
 import hashlib
 import json
 import os
@@ -22,6 +23,7 @@ import joblib
 import numpy as np
 import pandas as pd
 
+import lpr
 from lpr.config import load_config
 from lpr.data.dataset import load_records
 from lpr.evaluate import bootstrap_ci, char_accuracy, iou, plate_correct
@@ -40,15 +42,22 @@ THRESHOLDS = [0.0, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
 
 
 # mục config không ảnh hưởng quad dự đoán: đổi chúng thì cache vẫn dùng được
+PKG = os.path.dirname(os.path.abspath(lpr.__file__))
+QUAD_CODE = ("localize/*.py", "preprocess.py", "rectify.py", "fastmath.py", "evaluate.py", "io_utils.py", "types.py")
 NOT_QUAD_KEYS = ("binarize", "segment", "ocr", "pipeline", "evaluate", "demo")
 
 
 def cache_key(cfg: dict, model_path: str) -> str:
-    """Dấu vết của mọi thứ quyết định quad dự đoán: config liên quan, LINES_OFFSET, nội dung ranker.joblib."""
+    """Dấu vết của những thứ quyết định quad dự đoán: config liên quan, code định vị / nắn, LINES_OFFSET,
+    nội dung ranker.joblib. Sửa bất kỳ dòng nào trong QUAD_CODE (kể cả chú thích) cũng làm cache tính lại."""
     used = {k: v for k, v in cfg.items() if k not in NOT_QUAD_KEYS}
     text = json.dumps([used, np.asarray(LINES_OFFSET).tolist()], sort_keys=True, default=str)
-    with open(model_path, "rb") as f:
-        return hashlib.md5(text.encode("utf-8") + hashlib.md5(f.read()).digest()).hexdigest()
+    h = hashlib.md5(text.encode("utf-8"))
+    code = [p for pat in QUAD_CODE for p in sorted(glob.glob(os.path.join(PKG, pat)))]
+    for path in [*code, model_path]:
+        with open(path, "rb") as f:
+            h.update(hashlib.md5(f.read()).digest())
+    return h.hexdigest()
 
 
 def pred_quads(cfg: dict, records: list, cache: str) -> dict[str, dict]:
@@ -60,11 +69,11 @@ def pred_quads(cfg: dict, records: list, cache: str) -> dict[str, dict]:
     key = cache_key(cfg, model_path)
     if os.path.isfile(cache):
         with np.load(cache, allow_pickle=True) as z:
-            if "key" in z and str(z["key"]) == key:
-                d = z["data"].item()
-                if set(d) >= {r.image_id for r in records}:
-                    return d
-        print(f"cache {cache} khác config / model hiện tại, tính lại")
+            same = "key" in z and str(z["key"]) == key
+            d = z["data"].item() if same else {}
+        if same and set(d) >= {r.image_id for r in records}:
+            return d
+        print(f"cache {cache} {'thiếu ảnh' if same else 'khác config / code / model hiện tại'}, tính lại")
     model = joblib.load(model_path)
     out = {}
     for r in records:

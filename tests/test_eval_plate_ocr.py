@@ -33,5 +33,13 @@ def test_cache_key_follows_quad_inputs(cfg, tmp_path, monkeypatch):
     monkeypatch.setattr(ev, "LINES_OFFSET", np.asarray(ev.LINES_OFFSET) + 0.01)
     assert ev.cache_key(cfg, str(model)) != base
     monkeypatch.undo()
+    pkg = tmp_path / "pkg"
+    pkg.mkdir()
+    (pkg / "rectify.py").write_text("x = 1")
+    monkeypatch.setattr(ev, "PKG", str(pkg))
+    before = ev.cache_key(cfg, str(model))
+    (pkg / "rectify.py").write_text("x = 2")         # sửa code nắn → khoá đổi
+    assert ev.cache_key(cfg, str(model)) != before
+    monkeypatch.undo()
     model.write_bytes(b"b")
     assert ev.cache_key(cfg, str(model)) != base

@@ -158,6 +158,7 @@ lpr-classic/
 │   └── raw/                     # (*) CCPD2019 gốc, chỉ có khi tự dựng lại
 ├── src/lpr/                     # thư viện chính
 │   ├── types.py, config.py, io_utils.py
+│   ├── fastmath.py              # (cuối kỳ) nhân ma trận với số luồng BLAS giới hạn
 │   ├── data/                    # đọc nhãn CCPD, nạp tập dữ liệu
 │   ├── preprocess.py            # resize, ảnh xám, CLAHE, lọc nhiễu
 │   ├── color_analysis.py        # phân tích hệ màu (E1)
@@ -199,7 +200,7 @@ lpr-classic/
 │   └── 02_pipeline_demo.ipynb   # demo từng bước trên 4 ảnh test
 ├── app/
 │   └── gradio_app.py            # (cuối kỳ) giao diện Gradio offline, xem từng bước của một ảnh
-├── tests/                       # 23 file test (pytest)
+├── tests/                       # 24 file test (pytest)
 ├── report/                      # mã LaTeX báo cáo, hình, bảng
 ├── slides/                      # mã LaTeX slide
 ├── models/                      # (*) svm.joblib, (cuối kỳ) ranker.joblib, ocr_knn.joblib, ocr_template.joblib, ocr_svm.joblib
@@ -213,7 +214,7 @@ lpr-classic/
 Tham số đọc từ `config/default.yaml`. Mọi tham số và lựa chọn phương pháp đều chọn trên tập tune; tập test chỉ dùng để báo cáo.
 
 ```bash
-# 1. Kiểm tra cài đặt (276 test, không cần dữ liệu)
+# 1. Kiểm tra cài đặt (291 test, không cần dữ liệu)
 pytest -q
 python experiments/run_all.py --list
 

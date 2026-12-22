@@ -16,10 +16,12 @@ from sklearn.svm import SVC
 
 from lpr.binarize import binarize_plate, ensure_text_white
 from lpr.data.ccpd import ADS, ALPHABETS, PROVINCES
+from lpr.fastmath import matmul
 from lpr.types import CharBox
 
 CHAR_W, CHAR_H = 16, 32
 GROUPS: list[list[str]] = [PROVINCES[:-1], ALPHABETS[:-1]] + [ADS[:-1]] * 5   # lớp hợp lệ theo vị trí
+KNN_SHORTLIST = 32   # số mẫu gần nhất (float32) được tính lại khoảng cách đúng
 ALL_CLASSES: list[str] = sorted(set(PROVINCES[:-1]) | set(ADS[:-1]))
 
 
@@ -103,6 +105,7 @@ class CharClassifier:
             self.knn_ = KNeighborsClassifier(n_neighbors=self.k, weights="distance")
             self.knn_.fit(char_features(chars), labels)
             self.classes_ = list(self.knn_.classes_)
+            self._knn_sq = None
         return self
 
     def predict_proba(self, chars: np.ndarray, positions: list[int] | None = None,
@@ -120,7 +123,7 @@ class CharClassifier:
             e = np.exp((s - s.max(1, keepdims=True)) / self.temperature)
             proba = e / e.sum(1, keepdims=True)
         else:
-            proba = self.knn_.predict_proba(char_features(chars))
+            proba = self._knn_proba(char_features(chars))
         if constrain:
             if positions is None:
                 raise ValueError("constrain=True cần positions")
@@ -134,6 +137,32 @@ class CharClassifier:
                     row /= s
                 elif mask.any():                 # mọi xác suất rơi vào lớp bị cấm: chia đều lớp hợp lệ
                     row[mask] = 1.0 / mask.sum()
+        return proba
+
+    def _knn_proba(self, X: np.ndarray) -> np.ndarray:
+        """Như `self.knn_.predict_proba(X)` (Euclid, trọng số 1/d) nhưng tìm láng giềng bằng một tích ma trận.
+
+        ‖x − t‖² = ‖x‖² + ‖t‖² − 2x·t ở float32 để lọc KNN_SHORTLIST mẫu gần nhất, rồi tính lại khoảng cách
+        đúng ở float64 trên danh sách ngắn, nên láng giềng và xác suất khớp bản sklearn (trừ sai số làm tròn).
+        """
+        T = self.knn_._fit_X
+        t_sq = getattr(self, "_knn_sq", None)      # ‖t‖² tính một lần cho mỗi model
+        if t_sq is None:
+            t_sq = self._knn_sq = np.einsum("ij,ij->i", T, T)
+        k = self.knn_.n_neighbors
+        if k > len(T):
+            return self.knn_.predict_proba(X)      # sklearn báo lỗi thiếu mẫu
+        m = min(max(KNN_SHORTLIST, 4 * k), len(T))
+        approx = t_sq[None] - 2.0 * matmul(X.astype(T.dtype, copy=False), T.T)
+        proba = np.zeros((len(X), len(self.classes_)))
+        for i, row in enumerate(approx):
+            cand = np.argpartition(row, m - 1)[:m]
+            d = np.linalg.norm(T[cand].astype(np.float64) - X[i], axis=1)
+            near = np.lexsort((cand, d))[:k]
+            d, y = d[near], self.knn_._y[cand[near]]
+            # trùng mẫu huấn luyện (d = 0): chỉ các mẫu trùng được bỏ phiếu, như sklearn
+            w = (d == 0).astype(float) if (d == 0).any() else 1.0 / d
+            np.add.at(proba[i], y, w / w.sum())
         return proba
 
     def _svm_scores(self, chars: np.ndarray) -> np.ndarray:
