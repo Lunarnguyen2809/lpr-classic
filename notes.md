@@ -250,6 +250,14 @@ R@1 theo nhóm (CV train-ck, RBF): base 0.959, blur 0.803, challenge 0.897, db 0
 
 ⚠ **Thời gian tăng**: sinh ứng viên 416 ms + xếp hạng 75 ms (3237 vector hỗ trợ) ≈ 490 ms/ảnh (40 ảnh tune), vượt mức tối thiểu 400 ms. Phần nặng là `localize_edge` (3 kernel close) chạy thêm lần gamma. Để sau (tối ưu ở N10): chỉ chạy gamma khi thật chói, bỏ bớt kernel, hoặc dùng Linear (R@1 thấp hơn 0.017 nhưng nhanh hơn).
 
+### Cuối kỳ C5a/C5d: `run_pipeline` + chế độ lô, 2026-12-22, Châu Anh
+
+`src/lpr/pipeline.py` gom phần nối các khâu (trước nằm trong `app/gradio_app.py.analyze` của Bích) thành `run_pipeline(img, cfg, models, ...)`; Gradio và `experiments/batch_read.py` đều gọi hàm này. Khóa thời gian trong log đổi sang `localize / rectify / segment / ocr`.
+
+Kiểm tính nhất quán: `batch_read.py --split tune` (198 ảnh, mặc định: ranked → lines → Otsu → template → kNN có ràng buộc, ngưỡng 0.3) ra **plate acc 0.586 [0.510, 0.652]**, char acc 0.767, định vị 0.924, nhận 73.2%, đúng trên ảnh nhận 0.80 — trùng khớp bảng `eval_plate_ocr` của Bích (dòng pred / template). Thời gian TB 835 ms/ảnh khi chạy 6 tiến trình song song (máy bận; không dùng làm số E7).
+
+Bộ nhớ: mỗi tiến trình nạp ranker RBF (42 MB) + kNN OCR (109 MB, giữ toàn bộ ảnh huấn luyện); 20 tiến trình làm OpenCV báo hết bộ nhớ, nên mặc định `--workers` ≤ 6. kNN to và chậm là thêm một lý do cho C4b (SVM gọn hơn).
+
 ## Nắn
 
 2026-11-05. Đo trên tập tune, chỉ ảnh mà top-1 `localize_edge` có IoU ≥ 0.5 với GT (n=128), corner_error theo pixel ảnh gốc so với quad GT.

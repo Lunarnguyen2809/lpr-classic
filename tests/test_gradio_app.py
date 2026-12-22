@@ -8,6 +8,7 @@ import os
 import numpy as np
 import pytest
 
+from lpr import pipeline
 from lpr.config import load_config
 from lpr.types import Candidate, CharBox
 
@@ -40,7 +41,7 @@ def img() -> np.ndarray:
 
 def _patch(monkeypatch, cands, prob=0.9):
     monkeypatch.setattr(app, "get_model", lambda name, cfg: FakeOcr(prob) if name.startswith("ocr") else object())
-    monkeypatch.setattr(app, "localize_ranked", lambda img, model, cfg: cands)
+    monkeypatch.setattr(pipeline, "localize_ranked", lambda img, model, cfg: cands)
 
 
 def _cand() -> Candidate:
@@ -67,7 +68,7 @@ def test_analyze_rejects_below_threshold(monkeypatch, cfg, img):
 
 def test_analyze_wrong_box_count(monkeypatch, cfg, img):
     _patch(monkeypatch, [_cand()])
-    monkeypatch.setattr(app, "segment", lambda b, m, c: [CharBox(0, 10, 20, 50)] * 5)
+    monkeypatch.setattr(pipeline, "segment", lambda b, m, c: [CharBox(0, 10, 20, 50)] * 5)
     res = app.analyze(img, cfg, quad_method="minarearect", segmenter="cca")
     assert res["status"] == "bad_segmentation" and res["text"] is None
     assert "5 ký tự" in app.summary_html(res)
@@ -86,7 +87,7 @@ def test_log_is_json_serialisable(monkeypatch, cfg, img):
     res = app.analyze(img, cfg, quad_method="minarearect")
     log = json.loads(json.dumps(app.to_log(res, {"ocr": "knn"})))
     assert log["text"] == "皖A12345" and len(log["char_boxes"]) == 7 and len(log["quad"]) == 4
-    assert set(log["ms"]) == {"định vị", "nắn", "tách ký tự", "OCR"}
+    assert set(log["ms"]) == set(pipeline.STEP_NAMES)   # localize, rectify, segment, ocr
 
 
 def test_missing_model_names_the_command(cfg):

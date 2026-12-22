@@ -2,7 +2,7 @@
 """C5c: giao diện Gradio chạy offline, xem từng bước đọc biển số của một ảnh (issue #50).
 
 Mọi bước là xử lý ảnh / học máy cổ điển đã có trong src/lpr; file này chỉ nối và hiển thị.
-`analyze` nối tạm các bước; khi có `run_pipeline` (C5a) thì thay phần nối bằng hàm đó.
+`analyze` nạp model rồi gọi `lpr.pipeline.run_pipeline` (C5a), cùng pipeline với chế độ batch.
 
 Cần: models/ranker.joblib (train_ranker.py), models/ocr_knn.joblib và ocr_template.joblib (train_ocr.py);
 models/svm.joblib (train_hog_svm.py) nếu chọn định vị giữa kỳ.
@@ -13,7 +13,6 @@ Ví dụ:
 from __future__ import annotations
 
 import argparse
-import copy
 import functools
 import html
 import os
@@ -25,13 +24,7 @@ import numpy as np
 import pandas as pd
 
 from lpr.config import load_config
-from lpr.io_utils import timer
-from lpr.localize.edge import localize_edge
-from lpr.localize.hog_svm import localize_edge_svm
-from lpr.localize.ranker import localize_ranked
-from lpr.ocr import normalize_plate, read_plate
-from lpr.rectify import quad_from_candidate, warp_plate
-from lpr.segment import segment
+from lpr.pipeline import LOC_MODEL, MODEL_SCRIPT, run_pipeline, to_log
 from lpr.visualize import draw_char_boxes
 
 for _s in (sys.stdout, sys.stderr):
@@ -46,8 +39,6 @@ QUADS = [("Fit 4 cạnh", "lines"), ("approxPolyDP", "approxpoly"), ("minAreaRec
 BINARIZERS = [("Otsu", "otsu"), ("Adaptive", "adaptive")]
 SEGMENTERS = [("Khớp khuôn 7 ô", "template"), ("Projection", "projection"), ("CCA", "cca")]
 OCRS = [("kNN trên HOG", "knn"), ("So mẫu NCC", "template")]
-MODEL_SCRIPT = {"ranker": "experiments/train_ranker.py --models linear rbf", "svm": "experiments/train_hog_svm.py",
-                "ocr_knn": "experiments/train_ocr.py", "ocr_template": "experiments/train_ocr.py"}
 
 
 @functools.lru_cache(maxsize=None)
@@ -66,64 +57,12 @@ def get_model(name: str, cfg: dict):
 def analyze(img: np.ndarray, cfg: dict, localizer: str = "ranked", quad_method: str = "lines",
             binarizer: str = "otsu", segmenter: str = "template", ocr: str = "knn",
             constrain: bool = True, threshold: float | None = None) -> dict:
-    """Chạy một ảnh BGR qua mọi bước.
-
-    Output: dict {status, text, confidence, char_probs, loc_score, bbox, quad, boxes, n_candidates, ms (theo bước),
-    plate, binary}. status ∈ {ok, rejected, bad_segmentation, no_plate}. Không sửa `cfg` và `img`.
-    """
-    cfg = copy.deepcopy(cfg)
-    cfg["binarize"]["method"] = binarizer
-    if threshold is not None:
-        cfg["ocr"]["reject_threshold"] = float(threshold)
-    out = {"status": "no_plate", "text": None, "confidence": 0.0, "char_probs": [], "loc_score": None,
-           "bbox": None, "quad": None, "boxes": [], "n_candidates": 0, "ms": {}, "plate": None, "binary": None}
-
-    # nạp model trước khi bấm giờ, để ms chỉ tính thời gian xử lý
-    loc_model = None if localizer == "edge" else get_model({"ranked": "ranker", "edge_svm": "svm"}[localizer], cfg)
-    ocr_model = get_model(f"ocr_{ocr}", cfg)
-
-    with timer() as t:
-        if localizer == "ranked":
-            cands = localize_ranked(img, loc_model, cfg)
-        elif localizer == "edge_svm":
-            cands = localize_edge_svm(img, loc_model, cfg)
-        else:
-            cands = localize_edge(img, cfg)
-    out["ms"]["định vị"] = t.ms
-    out["n_candidates"] = len(cands)
-    if not cands:
-        return out
-    top = cands[0]
-    with timer() as t:
-        quad = quad_from_candidate(img, top, quad_method)
-        plate = warp_plate(img, quad, tuple(cfg["rectify"]["plate_size"]))
-    out["ms"]["nắn"] = t.ms
-    with timer() as t:
-        _, binary = normalize_plate(plate, cfg)
-        boxes = segment(binary, segmenter, cfg)
-    out["ms"]["tách ký tự"] = t.ms
-    with timer() as t:
-        res = read_plate(plate, boxes, ocr_model, cfg, constrain=constrain)
-    out["ms"]["OCR"] = t.ms
-    status = "bad_segmentation" if res["text"] is None else "rejected" if res["rejected"] else "ok"
-    out.update(status=status, text=res["text"], confidence=res["confidence"], char_probs=res["char_probs"],
-               loc_score=float(top.score), bbox=top.bbox, quad=quad, boxes=boxes, plate=plate, binary=binary)
-    return out
-
-
-def to_log(res: dict, options: dict) -> dict:
-    """Phần ghi log được (JSON) của kết quả analyze: bỏ ảnh, đổi numpy sang kiểu Python."""
-    return {
-        "status": res["status"], "text": res["text"], "confidence": round(res["confidence"], 4),
-        "char_probs": [round(float(p), 4) for p in res["char_probs"]],
-        "loc_score": None if res["loc_score"] is None else round(res["loc_score"], 4),
-        "n_candidates": res["n_candidates"],
-        "bbox": None if res["bbox"] is None else [int(v) for v in res["bbox"]],
-        "quad": None if res["quad"] is None else np.round(res["quad"], 1).tolist(),
-        "char_boxes": [[int(b.x1), int(b.y1), int(b.x2), int(b.y2)] for b in res["boxes"]],
-        "ms": {k: round(v, 1) for k, v in res["ms"].items()}, "ms_total": round(sum(res["ms"].values()), 1),
-        "options": options,
-    }
+    """Nạp model rồi gọi `lpr.pipeline.run_pipeline` (C5a); output như run_pipeline. Không sửa `cfg`, `img`."""
+    # nạp model trước khi chạy, để ms chỉ tính thời gian xử lý
+    name = LOC_MODEL[localizer]
+    models = {"localizer": get_model(name, cfg) if name else None, "ocr": get_model(f"ocr_{ocr}", cfg)}
+    return run_pipeline(img, cfg, models, localizer=localizer, quad_method=quad_method, binarizer=binarizer,
+                        segmenter=segmenter, constrain=constrain, threshold=threshold)
 
 
 def draw_result(img: np.ndarray, res: dict) -> np.ndarray:

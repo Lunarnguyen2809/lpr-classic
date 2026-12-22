@@ -1,0 +1,97 @@
+"""C5a: run_pipeline / to_log (lpr.pipeline) và tóm tắt lô của experiments/batch_read.py, model giả."""
+from __future__ import annotations
+
+import importlib.util
+import json
+import os
+
+import numpy as np
+import pytest
+
+from lpr import pipeline
+from lpr.config import load_config
+from lpr.types import Candidate
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+BOX = (100, 100, 320, 170)
+QUAD = np.array([[100, 100], [320, 100], [320, 170], [100, 170]], np.float32)
+
+
+class FakeOcr:
+    def __init__(self, prob: float = 0.9):
+        self.prob = prob
+
+    def predict(self, chars, positions, constrain=True):
+        return list("皖A12345"), np.array([0.99] * 6 + [self.prob])
+
+
+@pytest.fixture
+def cfg():
+    return load_config(os.path.join(ROOT, "config", "default.yaml"))
+
+
+@pytest.fixture
+def img():
+    return np.full((400, 500, 3), 90, np.uint8)
+
+
+def _models(prob=0.9):
+    return {"localizer": object(), "ocr": FakeOcr(prob)}
+
+
+def test_run_pipeline_ok(monkeypatch, cfg, img):
+    monkeypatch.setattr(pipeline, "localize_ranked",
+                        lambda i, m, c: [Candidate(bbox=BOX, quad=QUAD.copy(), score=1.2, method="edge_rank")])
+    res = pipeline.run_pipeline(img, cfg, _models(), quad_method="minarearect")
+    assert res["status"] == "ok" and res["text"] == "皖A12345"
+    assert res["confidence"] == pytest.approx(0.9) and res["loc_score"] == 1.2
+    assert len(res["boxes"]) == 7 and res["plate"].shape == (70, 220, 3)
+    assert set(res["ms"]) == set(pipeline.STEP_NAMES)
+
+
+def test_run_pipeline_reject_and_no_plate(monkeypatch, cfg, img):
+    monkeypatch.setattr(pipeline, "localize_ranked",
+                        lambda i, m, c: [Candidate(bbox=BOX, quad=QUAD.copy(), score=0.1, method="edge_rank")])
+    res = pipeline.run_pipeline(img, cfg, _models(prob=0.2), quad_method="minarearect", threshold=0.3)
+    assert res["status"] == "rejected" and res["text"] == "皖A12345"   # vẫn trả chuỗi để log
+    monkeypatch.setattr(pipeline, "localize_ranked", lambda i, m, c: [])
+    res = pipeline.run_pipeline(img, cfg, _models())
+    assert res["status"] == "no_plate" and set(res["ms"]) == {"localize"}
+
+
+def test_run_pipeline_does_not_modify_inputs(monkeypatch, cfg, img):
+    monkeypatch.setattr(pipeline, "localize_ranked",
+                        lambda i, m, c: [Candidate(bbox=BOX, quad=QUAD.copy(), score=1.0, method="edge_rank")])
+    before_cfg, before_img = json.dumps(cfg), img.copy()
+    pipeline.run_pipeline(img, cfg, _models(), binarizer="adaptive", threshold=0.9)
+    assert json.dumps(cfg) == before_cfg and np.array_equal(img, before_img)
+
+
+def test_to_log_json_and_bad_localizer(monkeypatch, cfg, img):
+    monkeypatch.setattr(pipeline, "localize_ranked",
+                        lambda i, m, c: [Candidate(bbox=BOX, quad=QUAD.copy(), score=1.0, method="edge_rank")])
+    log = json.loads(json.dumps(pipeline.to_log(pipeline.run_pipeline(img, cfg, _models()), {"a": 1})))
+    assert log["status"] == "ok" and log["options"] == {"a": 1} and log["ms_total"] >= 0
+    with pytest.raises(ValueError):
+        pipeline.run_pipeline(img, cfg, _models(), localizer="yolo")
+
+
+def test_load_model_missing_says_how_to_build(cfg, tmp_path):
+    cfg = {**cfg, "paths": {**cfg["paths"], "models": str(tmp_path)}}
+    with pytest.raises(FileNotFoundError, match="train_ranker"):
+        pipeline.load_models(cfg, "ranked")
+
+
+def test_batch_summarize():
+    spec = importlib.util.spec_from_file_location("batch_read", os.path.join(ROOT, "experiments", "batch_read.py"))
+    br = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(br)
+    rows = [{"status": "ok", "plate_ok": True, "char_acc": 1.0, "loc_ok": True, "ms_total": 100.0},
+            {"status": "ok", "plate_ok": False, "char_acc": 6 / 7, "loc_ok": True, "ms_total": 200.0},
+            {"status": "rejected", "plate_ok": True, "char_acc": 1.0, "loc_ok": True, "ms_total": 300.0},
+            {"status": "no_plate", "plate_ok": False, "char_acc": 0.0, "loc_ok": False, "ms_total": 50.0}]
+    s = br.summarize(rows)
+    assert s["n"] == 4 and s["status"] == {"ok": 2, "rejected": 1, "no_plate": 1}
+    assert s["plate_acc"] == 0.5 and s["accept_rate"] == 0.5 and s["acc_on_accepted"] == 0.5
+    assert s["loc_acc"] == 0.75 and s["ms_mean"] == 162.5
+    assert s["plate_acc_ci"][0] <= 0.5 <= s["plate_acc_ci"][1]
