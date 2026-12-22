@@ -110,7 +110,7 @@ Máy khác đã có `annotations_extra.csv` (trong repo) thì không cần pool:
 python scripts/fetch_extra.py --archive <đường dẫn>/CCPD2019.tar.xz
 python experiments/train_ranker.py --models linear rbf   # models/ranker.joblib (định vị cuối kỳ)
 python scripts/build_chars.py                            # data/chars/chars_{train,val,tune}.npz
-python experiments/train_ocr.py                          # models/ocr_knn.joblib + bảng c4_ocr.csv
+python experiments/train_ocr.py                          # models/ocr_knn.joblib, ocr_template.joblib + bảng c4_ocr.csv
 python experiments/eval_plate_ocr.py                     # đầu-cuối trên tune: c4_plate_tune*.csv
 ```
 
@@ -194,10 +194,12 @@ lpr-classic/
 │   └── measure_*.py, check_*.py # script phụ dùng khi tinh chỉnh trên tune
 ├── notebooks/
 │   └── 02_pipeline_demo.ipynb   # demo từng bước trên 4 ảnh test
-├── tests/                       # 20 file test (pytest)
+├── app/
+│   └── gradio_app.py            # (cuối kỳ) giao diện Gradio offline, xem từng bước của một ảnh
+├── tests/                       # 21 file test (pytest)
 ├── report/                      # mã LaTeX báo cáo, hình, bảng
 ├── slides/                      # mã LaTeX slide
-├── models/                      # (*) svm.joblib, (cuối kỳ) ranker.joblib, ocr_knn.joblib
+├── models/                      # (*) svm.joblib, (cuối kỳ) ranker.joblib, ocr_knn.joblib, ocr_template.joblib
 └── results/                     # (*) predictions/ tables/ figures/ failures/
 ```
 
@@ -245,6 +247,12 @@ Chạy riêng một thí nghiệm: `python experiments/run_all.py --exp <tên>`,
 | E8 | `vn_qualitative` | Ảnh biển số VN, đánh giá định tính (cần `data/vn_custom/images/`); bảng tính trên mọi ảnh, ví dụ trong hình chỉ chọn từ nguồn ở `e8.figure_sources` (`config/default.yaml`, mặc định `kaggle_tanhphp`, Apache-2.0) | `figures/vn/*.png`, `tables/e8_vn.csv` |
 
 Thí nghiệm sau tự đọc lựa chọn tốt nhất của thí nghiệm trước: E3 dùng bộ lọc E2 chọn; E0, E4, E7, E8 dùng bộ lọc và phương pháp định vị mà E2, E3 chọn; thiếu bảng thì tự chạy lại. E5, E6 đọc kết quả của E0. Bước phân tích lỗi ghi `tables/triage_*.csv`, `failures/<bước lỗi>/` và `figures/triage_stages.png`.
+
+**Giao diện demo (cuối kỳ):** tải ảnh lên hoặc bấm ảnh mẫu để xem vùng biển, 4 góc, biển đã nắn, hộp ký tự, chuỗi đọc được kèm độ tin cậy và log JSON; đổi được phương pháp từng khâu. Chạy trên máy, không cần mạng. Cần `models/ranker.joblib`, `ocr_knn.joblib`, `ocr_template.joblib` (lệnh dựng ở trên), thêm `svm.joblib` nếu chọn định vị giữa kỳ:
+
+```bash
+python app/gradio_app.py    # mở http://127.0.0.1:7860
+```
 
 **Notebook demo:** `notebooks/02_pipeline_demo.ipynb` minh họa từng bước trên 4 ảnh test cố định và đã lưu sẵn output. Muốn chạy lại cần có `data/ccpd_subset/`, `models/svm.joblib` và Jupyter (`pip install jupyter`):
 

@@ -23,11 +23,13 @@ impact: tách ký tự là khâu mất nhiều nhất giữa kỳ (P4, 42.8%), O
 - [x] C3d. Chạy tách + OCR trên crop **pred** tune (localize CA + quad lines), so CCA/projection/template
 - [x] C4d. Luật hậu xử lý theo vị trí + ngưỡng từ chối; plate acc tune trước/sau, tỉ lệ từ chối
 - [x] `pytest -q` pass (250); README, `notes.md`, `plan/cuoi-ki.md` cập nhật; gate độc lập
-- [ ] Commit trên nhánh, push + PR (chỉ khi bà đồng ý)
+- [x] Commit trên nhánh, push + PR #53
+- [x] C5c. `app/gradio_app.py` + `tests/test_gradio_app.py`, nhánh `final/b-gradio` (xếp trên PR #53): `analyze` nối các bước, 6 ảnh mẫu tune, kiểm trên trình duyệt
+- [x] C5c: commit, push + PR xếp trên PR #53
 
 ## Chưa làm ở đây (phụ thuộc CA / Mốc 3)
 
-- C5c Gradio: cần `run_pipeline` (C5a, CA, N8).
+- Thay phần nối trong `analyze` bằng `run_pipeline` khi có C5a (CA, N8).
 - C6a sensitivity: cần lần chạy test Mốc 3 (N10).
 - C4b HOG + SVM: việc của CA; `ocr.py` để sẵn chỗ cho phương pháp `svm`.
 

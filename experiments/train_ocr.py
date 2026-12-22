@@ -2,8 +2,9 @@
 """C4a + C4c: huấn luyện OCR cổ điển (template NCC, kNN HOG) trên data/chars, đo trên val và tune (crop gt).
 
 Số đo: char acc (mọi ô, ô 0 Hán, ô 1–6 Latin), plate acc trên crop gt (đúng cả 7) kèm CI 95% bootstrap,
-có / không ràng buộc nhóm vị trí; bảng nhầm lẫn top cặp. Lưu model tốt nhất (theo char acc val) vào
-cfg["ocr"]["model_path"]. Không dùng test.
+có / không ràng buộc nhóm vị trí; bảng nhầm lẫn top cặp. Lưu mỗi phương pháp một model
+models/ocr_<method>.joblib (app/gradio_app.py cho chọn); pipeline dùng cfg["ocr"]["model_path"].
+Không dùng test.
 
 Ví dụ:
     python scripts/build_chars.py
@@ -82,8 +83,11 @@ def main() -> None:
     print(df.drop(columns=["fit_s"]).round(3).to_string(index=False))
 
     best = (df[(df.split == "val") & df.constrain].sort_values("char_acc", ascending=False).iloc[0]["method"])
-    save_model(models[best], cfg["ocr"]["model_path"])
-    print(f"\nmodel tốt nhất (char acc val, có ràng buộc): {best} → {cfg['ocr']['model_path']}")
+    for method, m in models.items():
+        save_model(m, f"{cfg['paths']['models']}/ocr_{method}.joblib")
+    print(f"\nmodel tốt nhất (char acc val, có ràng buộc): {best} → {cfg['paths']['models']}/ocr_{best}.joblib")
+    if not cfg["ocr"]["model_path"].endswith(f"ocr_{best}.joblib"):
+        print(f"⚠ ocr.model_path trong config đang là {cfg['ocr']['model_path']}")
 
     for split, data in (("val", val), ("tune", tune)):
         pred = preds[(best, split, True)]
