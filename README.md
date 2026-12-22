@@ -199,7 +199,7 @@ lpr-classic/
 │   └── 02_pipeline_demo.ipynb   # demo từng bước trên 4 ảnh test
 ├── app/
 │   └── gradio_app.py            # (cuối kỳ) giao diện Gradio offline, xem từng bước của một ảnh
-├── tests/                       # 22 file test (pytest)
+├── tests/                       # 23 file test (pytest)
 ├── report/                      # mã LaTeX báo cáo, hình, bảng
 ├── slides/                      # mã LaTeX slide
 ├── models/                      # (*) svm.joblib, (cuối kỳ) ranker.joblib, ocr_knn.joblib, ocr_template.joblib, ocr_svm.joblib
@@ -213,7 +213,7 @@ lpr-classic/
 Tham số đọc từ `config/default.yaml`. Mọi tham số và lựa chọn phương pháp đều chọn trên tập tune; tập test chỉ dùng để báo cáo.
 
 ```bash
-# 1. Kiểm tra cài đặt (270 test, không cần dữ liệu)
+# 1. Kiểm tra cài đặt (276 test, không cần dữ liệu)
 pytest -q
 python experiments/run_all.py --list
 
@@ -251,7 +251,7 @@ Chạy riêng một thí nghiệm: `python experiments/run_all.py --exp <tên>`,
 
 Thí nghiệm sau tự đọc lựa chọn tốt nhất của thí nghiệm trước: E3 dùng bộ lọc E2 chọn; E0, E4, E7, E8 dùng bộ lọc và phương pháp định vị mà E2, E3 chọn; thiếu bảng thì tự chạy lại. E5, E6 đọc kết quả của E0. Bước phân tích lỗi ghi `tables/triage_*.csv`, `failures/<bước lỗi>/` và `figures/triage_stages.png`.
 
-**Giao diện demo (cuối kỳ):** tải ảnh lên hoặc bấm ảnh mẫu để xem vùng biển, 4 góc, biển đã nắn, hộp ký tự, chuỗi đọc được kèm độ tin cậy và log JSON; đổi được phương pháp từng khâu. Chạy trên máy, không cần mạng. Cần `models/ranker.joblib`, `ocr_knn.joblib`, `ocr_template.joblib` (lệnh dựng ở trên), thêm `svm.joblib` nếu chọn định vị giữa kỳ:
+**Giao diện demo (cuối kỳ):** tải ảnh lên hoặc bấm ảnh mẫu để xem vùng biển, 4 góc, biển đã nắn, hộp ký tự, chuỗi đọc được kèm độ tin cậy và log JSON; đổi được phương pháp từng khâu (khâu nắn mặc định "Tự động": thử nhiều cách, giữ kết quả tin cậy nhất; chọn một cách thì chỉ chạy cách đó). Chạy trên máy, không cần mạng. Cần `models/ranker.joblib`, `ocr_knn.joblib`, `ocr_template.joblib` (lệnh dựng ở trên), thêm `svm.joblib` nếu chọn định vị giữa kỳ:
 
 ```bash
 python app/gradio_app.py    # mở http://127.0.0.1:7860

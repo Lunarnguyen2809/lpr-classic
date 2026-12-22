@@ -116,10 +116,10 @@ def _two_cands(i, m, c):
 
 def test_hypotheses_pick_highest_confidence(monkeypatch, cfg, img):
     monkeypatch.setattr(pipeline, "localize_ranked", _two_cands)
-    cfg = {**cfg, "pipeline": {"hypotheses": {"top_candidates": 2, "quad_methods": ["minarearect", "approxpoly"]}}}
+    cfg = {**cfg, "rectify": {**cfg["rectify"], "quad_method": "minarearect"},
+           "pipeline": {"hypotheses": {"top_candidates": 2, "quad_methods": ["minarearect", "approxpoly"]}}}
     # thứ tự giả thuyết: (ứng viên 1, minarearect), (1, approxpoly), (2, minarearect), (2, approxpoly)
-    res = pipeline.run_pipeline(img, cfg, {"localizer": None, "ocr": SeqOcr([0.4, 0.5, 0.9, 0.6])},
-                                quad_method="minarearect")
+    res = pipeline.run_pipeline(img, cfg, {"localizer": None, "ocr": SeqOcr([0.4, 0.5, 0.9, 0.6])})
     assert res["hypothesis"] == {"candidate_rank": 2, "quad_method": "minarearect", "n_hypotheses": 4}
     assert res["confidence"] == pytest.approx(0.9) and res["bbox"] == (10, 10, 230, 80)
     assert res["loc_score"] == 1.0
@@ -127,11 +127,21 @@ def test_hypotheses_pick_highest_confidence(monkeypatch, cfg, img):
 
 def test_hypotheses_margin_and_default(monkeypatch, cfg, img):
     monkeypatch.setattr(pipeline, "localize_ranked", _two_cands)
+    cfg = {**cfg, "rectify": {**cfg["rectify"], "quad_method": "minarearect"}}
     hyp = {"top_candidates": 2, "quad_methods": ["minarearect"], "switch_margin": 0.2}
     res = pipeline.run_pipeline(img, {**cfg, "pipeline": {"hypotheses": hyp}},
-                                {"localizer": None, "ocr": SeqOcr([0.6, 0.7])}, quad_method="minarearect")
+                                {"localizer": None, "ocr": SeqOcr([0.6, 0.7])})
     assert res["hypothesis"]["candidate_rank"] == 1          # 0.7 không hơn tốt nhất hiện tại 0.6 + 0.2: giữ
     no_hyp = {k: v for k, v in cfg.items() if k != "pipeline"}
-    res = pipeline.run_pipeline(img, no_hyp, {"localizer": None, "ocr": SeqOcr([0.1, 0.99])},
-                                quad_method="minarearect")
+    res = pipeline.run_pipeline(img, no_hyp, {"localizer": None, "ocr": SeqOcr([0.1, 0.99])})
     assert res["hypothesis"]["n_hypotheses"] == 1 and res["confidence"] == pytest.approx(0.1)
+
+
+@pytest.mark.parametrize("method", ["lines", "approxpoly", "minarearect"])
+def test_explicit_quad_method_runs_only_that_method(monkeypatch, cfg, img, method):
+    """Nêu cách nắn cụ thể → đúng một giả thuyết, dù config bật chọn giả thuyết và lần sau tin cậy hơn."""
+    monkeypatch.setattr(pipeline, "localize_ranked", _two_cands)
+    assert cfg["pipeline"]["hypotheses"]["top_candidates"] > 1
+    res = pipeline.run_pipeline(img, cfg, {"localizer": None, "ocr": SeqOcr([0.1, 0.99])}, quad_method=method)
+    assert res["hypothesis"] == {"candidate_rank": 1, "quad_method": method, "n_hypotheses": 1}
+    assert res["confidence"] == pytest.approx(0.1)

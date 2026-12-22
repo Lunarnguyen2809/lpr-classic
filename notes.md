@@ -308,9 +308,23 @@ Plate acc đầu-cuối (OCR kNN, ngưỡng từ chối 0.3):
 Nhận xét:
 - Đổi cách nắn là đòn bẩy chính (+0.076 ở tune, +0.048 ở train-ck); thêm ứng viên thứ 2 cộng thêm ~0.01–0.02. Trên tune, giả thuyết được chọn: ứng viên 1 với lines 120–127 ảnh, minarearect 25–30, approxpoly 24–26, ứng viên 2 10–11.
 - Chọn V3 + margin 0.05: tốt nhất trên train-ck, ngang V3 trên tune; V4 hơn 0.01 trên tune (2 ảnh) nhưng không hơn trên train-ck và tốn thêm 3 giả thuyết.
-- Đánh đổi: tỉ lệ nhận tăng (0.73 → 0.88) nhưng đúng trên ảnh nhận giảm (0.80 → 0.76) vì lấy max confidence đẩy confidence lên. Cần chọn lại ngưỡng từ chối cho cấu hình mới (chưa làm).
+- Đánh đổi: tỉ lệ nhận tăng (0.73 → 0.88) nhưng đúng trên ảnh nhận giảm (0.80 → 0.76) vì lấy max confidence đẩy confidence lên. Ngưỡng từ chối chọn lại ở mục "Chọn lại ngưỡng từ chối" bên dưới.
 - `loc_acc` của lô (IoU bbox của giả thuyết được chọn) 0.924 → 0.894: vài ảnh chọn ứng viên 2 tuy đọc đúng nhưng hộp không trùng bbox thật đủ 0.5. Số định vị trong báo cáo vẫn lấy theo top-1 của bộ xếp hạng (E3), không theo giả thuyết.
 - **Dừng sớm** `stop_confidence: 0.9`: plate acc không đổi (0.6717 cả hai). Trên toàn tune (198 ảnh) trung bình chạy **3.41** giả thuyết / ảnh thay vì ~6 (85 ảnh dừng ngay ở giả thuyết đầu, 86 ảnh chạy đủ 6, còn lại 2–4). Thời gian sau định vị đo trên 30 ảnh tune đầu, một tiến trình (mẫu này dễ hơn: TB 2.43 giả thuyết, không dừng sớm 5.7 vì vài ảnh chỉ có 1 ứng viên): 1 giả thuyết trung vị 168 ms; 6 giả thuyết 923 ms; 6 + dừng sớm **196 ms** (TB 408 ms). OCR kNN tốn ~117 ms / giả thuyết, là phần chậm nhất sau định vị.
+
+### Cuối kỳ C4d: chọn lại ngưỡng từ chối, 2026-12-22, Bích
+
+Ngưỡng 0.3 chọn khi mỗi ảnh chỉ có 1 giả thuyết. Chọn giả thuyết lấy confidence cao nhất nên đẩy confidence lên; đo lại trên tune (198 ảnh, `batch_read.py --split tune`):
+
+| ngưỡng | tỉ lệ nhận | đúng / nhận | số ảnh đọc đúng bị từ chối |
+|---|---|---|---|
+| 0.3 | 0.879 | 0.764 | 0 |
+| **0.5 (chọn)** | **0.753** | **0.879** | 2 |
+| 0.6 | 0.707 | 0.921 | 4 |
+
+Chọn **0.5**: đúng trên ảnh nhận tăng 0.115, chỉ mất 2/133 ảnh đọc đúng. Plate acc 0.672 không đổi vì tính trên mọi ảnh, không theo ngưỡng.
+
+`run_pipeline(quad_method=...)`: nêu một cách nắn cụ thể thì chỉ chạy cách đó trên ứng viên đầu; để None (app: "Tự động") mới chọn giả thuyết. Trước đó, chọn `approxpoly` trong app vẫn trả kết quả của `lines` ở 5/6 ảnh mẫu.
 
 ## Nắn
 
@@ -463,7 +477,7 @@ Theo nhóm (template, pred): base 0.740, tilt 0.333, challenge 0.083, blur 0.000
 | 0.5 | 0.374 | 0.911 | 0.571 | 0.177 | 0.908 |
 | 0.7 | 0.460 | 0.972 | 0.525 | 0.217 | 0.935 |
 
-Chọn **0.3** (`ocr.reject_threshold`): không mất ảnh đọc đúng nào, ảnh được nhận đúng 80%. Luật vị trí "ô 1 chỉ chữ, không I/O" đã nằm trong bảng ALPHABETS/ADS của CCPD (không có I, O), nên trùng với ràng buộc nhóm vị trí.
+Chọn **0.3** (`ocr.reject_threshold`): không mất ảnh đọc đúng nào, ảnh được nhận đúng 80%. Luật vị trí "ô 1 chỉ chữ, không I/O" đã nằm trong bảng ALPHABETS/ADS của CCPD (không có I, O), nên trùng với ràng buộc nhóm vị trí. → 22/12 đổi thành 0.5 khi bật chọn giả thuyết, xem mục "Chọn lại ngưỡng từ chối".
 
 ## Nhị phân
 

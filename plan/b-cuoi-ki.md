@@ -26,10 +26,11 @@ impact: tách ký tự là khâu mất nhiều nhất giữa kỳ (P4, 42.8%), O
 - [x] Commit trên nhánh, push + PR #53
 - [x] C5c. `app/gradio_app.py` + `tests/test_gradio_app.py`, nhánh `final/b-gradio` (xếp trên PR #53): `analyze` nối các bước, 6 ảnh mẫu tune, kiểm trên trình duyệt
 - [x] C5c: commit, push + PR xếp trên PR #53
+- [x] Sửa sau merge (nhánh `final/b-fix-app`): chọn một cách nắn thì chỉ chạy cách đó + "Tự động" trong app; ngưỡng từ chối 0.5; thêm ảnh mẫu bị từ chối; cache `eval_plate_ocr` kiểm config/model; `build_chars` dùng `load_records`
+- [x] Sửa sau merge: commit, push + PR vào `main`
 
 ## Chưa làm ở đây (phụ thuộc CA / Mốc 3)
 
-- Thay phần nối trong `analyze` bằng `run_pipeline` khi có C5a (CA, N8).
 - C6a sensitivity: cần lần chạy test Mốc 3 (N10).
 - C4b HOG + SVM: việc của CA; `ocr.py` để sẵn chỗ cho phương pháp `svm`.
 

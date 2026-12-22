@@ -144,7 +144,7 @@ Quy tắc: thêm hàm mới (`localize_color`, `quad_color`, `segment_template`,
 | N8 T3 29/12 | B | ✅ **C4c** đo OCR trên crop `gt` + `pred` tune, bảng nhầm lẫn | ✅ `c4_confusion_*.csv`; top: 皖→京, 7/2/3→1, 3→5, 0→D |
 | N8 | CA | ✅ **C5a** `lpr/pipeline.py`: `run_pipeline` + `to_log` + `load_models`; Gradio gọi qua đây (làm sớm 22/12). Platt chưa làm: confidence = min xác suất ký tự, điểm định vị ghi thô | ✅ 6 test; batch tune khớp đúng bảng `eval_plate_ocr` của B: plate acc 0.586 [0.51, 0.65], nhận 73%, đúng/nhận 0.80 |
 | N9 T4 30/12 | CA | **C5b** `run_all.py`: E9 OCR, E10 đầu-cuối; CSV + hình chồng kết quả | chạy hết tune < 5 phút |
-| N9 | B | ✅ **C4d** ràng buộc nhóm vị trí + ngưỡng từ chối `ocr.reject_threshold: 0.3` | ✅ pred: ràng buộc 0.551 → 0.586; ngưỡng 0.3 từ chối 27%, ảnh nhận đúng 0.80 |
+| N9 | B | ✅ **C4d** ràng buộc nhóm vị trí + ngưỡng từ chối `ocr.reject_threshold: 0.3` | ✅ pred: ràng buộc 0.551 → 0.586; ngưỡng 0.3 từ chối 27%, ảnh nhận đúng 0.80. 22/12 chọn lại **0.5** khi có chọn giả thuyết: nhận 75%, đúng 0.88 |
 | N9 | chung | ◆ **Mốc 2 (tune):** plate acc đầu-cuối ≥ 0.65 | Nếu trượt: xem triage mới, sửa khâu mất nhiều nhất trong N10 sáng. **21/12 (B): 0.586 [0.51, 0.65], chưa đạt**; mất chủ yếu ở quad pred (34 ảnh, sai số góc trung vị 21.0 px), xem `notes.md` C3d. ✅ **22/12 (CA): 0.672 [0.606, 0.737], đạt** nhờ chọn giả thuyết (2 ứng viên × 3 cách nắn, giữ confidence OCR cao nhất, dừng sớm ở 0.9); train-ck 400 ảnh 0.537 → 0.610 |
 
 ### Giai đoạn 4 — chạy test, phân tích, sản phẩm (N10–N11)
@@ -154,7 +154,7 @@ Quy tắc: thêm hàm mới (`localize_color`, `quad_color`, `segment_template`,
 | N10 T5 31/12 | chung | ◆ **Mốc 3: khoá code + config**, chạy test **một lần**: E3–E10 + triage mới | CSV trong `results/tables`, tag `v-final-run` |
 | N10 | B | **C6a** sensitivity: R@1, `ok`, plate acc theo độ rộng biển px, mã nghiêng, mã sáng, mã mờ (tứ phân vị) + CI | 4 hình |
 | N10 | CA | **C6b** triage trước/sau (giữa kỳ → cuối kỳ), lưới ảnh lỗi mỗi bước | bảng + 5 lưới |
-| N11 T6 1/1 | B | ✅ **C5c** Gradio offline (`app/gradio_app.py`, làm sớm 22/12): upload → khung, quad, crop nắn, hộp ký tự, chuỗi, score, log JSON; chọn phương pháp từng khâu. Đang nối tạm các bước, thay bằng `run_pipeline` khi có C5a | ✅ 6 ảnh mẫu tune khớp bảng đầu-cuối: 5 đọc đúng, 1 bị từ chối |
+| N11 T6 1/1 | B | ✅ **C5c** Gradio offline (`app/gradio_app.py`, làm sớm 22/12): upload → khung, quad, crop nắn, hộp ký tự, chuỗi, score, log JSON; chọn phương pháp từng khâu. Gọi `run_pipeline`; khâu nắn có "Tự động" | ✅ 7 ảnh mẫu tune: 6 đọc đúng, 1 bị từ chối |
 | N11 | CA | ✅ **C5d** `experiments/batch_read.py` (thư mục hoặc split → CSV + JSONL + tóm tắt); còn: video demo 60 s dự phòng | ✅ tune 198 ảnh; video chưa |
 
 ### Giai đoạn 5 — báo cáo, slide, nộp (N12–N14)
