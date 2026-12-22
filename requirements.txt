@@ -12,3 +12,4 @@ pytest>=7.4
 requests>=2.31
 pillow>=10.0
 kaggle>=1.7  # optional: dataset download (Kaggle API)
+gradio>=6.0  # giao diện demo (app/gradio_app.py)

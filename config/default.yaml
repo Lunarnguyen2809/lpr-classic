@@ -99,3 +99,6 @@ e8:
   # Hình minh họa E8 chỉ chọn ví dụ từ các nguồn này (cột source của sources.csv; [] = mọi nguồn).
   # Chỉ ảnh Apache-2.0 được đưa lên repo công khai; bảng và thống kê vẫn tính trên toàn bộ ảnh VN.
   figure_sources: [kaggle_tanhphp]
+demo:                                      # cuối kỳ C5c (app/gradio_app.py)
+  # ảnh mẫu lấy từ tune: 5 ảnh đọc đúng, ảnh cuối nắn lệch nên hệ thống từ chối (đổi khâu nắn sang approxPolyDP thì đọc đúng)
+  samples: [base_0002, base_0011, challenge_0025, tilt_0037, tilt_0016, base_0055]
