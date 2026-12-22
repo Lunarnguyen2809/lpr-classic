@@ -1,5 +1,6 @@
 # OWNER: B
-"""C4a + C4c: huấn luyện OCR cổ điển (template NCC, kNN HOG) trên data/chars, đo trên val và tune (crop gt).
+"""C4a + C4b + C4c: huấn luyện OCR cổ điển (template NCC, kNN HOG, SVM RBF HOG) trên data/chars, đo trên val
+và tune (crop gt). SVM: temperature của softmax hiệu chỉnh trên val.
 
 Số đo: char acc (mọi ô, ô 0 Hán, ô 1–6 Latin), plate acc trên crop gt (đúng cả 7) kèm CI 95% bootstrap,
 có / không ràng buộc nhóm vị trí; bảng nhầm lẫn top cặp. Lưu mỗi phương pháp một model
@@ -65,9 +66,12 @@ def main() -> None:
         print(f"⚠ lớp có trong tune nhưng không có trong train: {sorted(unseen)}")
 
     rows, preds, models = [], {}, {}
-    for method in ("template", "knn"):
+    for method in ("template", "knn", "svm"):
         with timer() as t:
-            m = CharClassifier(method, k=int(cfg["ocr"]["k"])).fit(train["chars"], train["labels"].tolist())
+            m = CharClassifier(method, k=int(cfg["ocr"]["k"]), C=float(cfg["ocr"].get("svm_C", 5.0)))
+            m.fit(train["chars"], train["labels"].tolist())
+            if method == "svm":   # C4b: temperature của softmax hiệu chỉnh trên val (không dùng tune)
+                print(f"svm temperature = {m.calibrate(val['chars'], val['labels'].tolist(), val['pos'].tolist())}")
         models[method] = m
         for split, data in (("val", val), ("tune", tune)):
             for constrain in (False, True):

@@ -110,7 +110,7 @@ Máy khác đã có `annotations_extra.csv` (trong repo) thì không cần pool:
 python scripts/fetch_extra.py --archive <đường dẫn>/CCPD2019.tar.xz
 python experiments/train_ranker.py --models linear rbf   # models/ranker.joblib (định vị cuối kỳ)
 python scripts/build_chars.py                            # data/chars/chars_{train,val,tune}.npz
-python experiments/train_ocr.py                          # models/ocr_knn.joblib, ocr_template.joblib + bảng c4_ocr.csv
+python experiments/train_ocr.py                          # models/ocr_knn.joblib, ocr_template.joblib, ocr_svm.joblib (~10 phút) + bảng c4_ocr.csv
 python experiments/eval_plate_ocr.py                     # đầu-cuối trên tune: c4_plate_tune*.csv
 ```
 
@@ -170,6 +170,7 @@ lpr-classic/
 │   ├── binarize.py              # nhị phân hóa Otsu, adaptive
 │   ├── segment.py               # tách ký tự CCA, projection, (cuối kỳ) khớp khuôn 7 ô
 │   ├── ocr.py                   # (cuối kỳ) nhận dạng ký tự: template NCC, kNN HOG, ràng buộc vị trí
+│   ├── pipeline.py              # (cuối kỳ) run_pipeline: cả pipeline cho một ảnh + log JSON
 │   ├── evaluate.py              # IoU, P/R/F1, độ đo tách ký tự
 │   └── visualize.py             # vẽ hộp, lưới các bước xử lý
 ├── scripts/
@@ -190,16 +191,17 @@ lpr-classic/
 │   ├── calibrate_quad.py        # (cuối kỳ) hiệu chỉnh lệch góc quad lines trên train-ck
 │   ├── train_ocr.py             # (cuối kỳ) huấn luyện + đo OCR template / kNN trên data/chars
 │   ├── eval_plate_ocr.py        # (cuối kỳ) tách + OCR đầu-cuối trên tune, crop gt / pred, ngưỡng từ chối
+│   ├── batch_read.py            # (cuối kỳ) đọc cả thư mục / split bằng run_pipeline, log CSV + JSONL
 │   ├── triage_failures.py       # phân tích lỗi theo bước
 │   └── measure_*.py, check_*.py # script phụ dùng khi tinh chỉnh trên tune
 ├── notebooks/
 │   └── 02_pipeline_demo.ipynb   # demo từng bước trên 4 ảnh test
 ├── app/
 │   └── gradio_app.py            # (cuối kỳ) giao diện Gradio offline, xem từng bước của một ảnh
-├── tests/                       # 21 file test (pytest)
+├── tests/                       # 22 file test (pytest)
 ├── report/                      # mã LaTeX báo cáo, hình, bảng
 ├── slides/                      # mã LaTeX slide
-├── models/                      # (*) svm.joblib, (cuối kỳ) ranker.joblib, ocr_knn.joblib, ocr_template.joblib
+├── models/                      # (*) svm.joblib, (cuối kỳ) ranker.joblib, ocr_knn.joblib, ocr_template.joblib, ocr_svm.joblib
 └── results/                     # (*) predictions/ tables/ figures/ failures/
 ```
 
@@ -210,7 +212,7 @@ lpr-classic/
 Tham số đọc từ `config/default.yaml`. Mọi tham số và lựa chọn phương pháp đều chọn trên tập tune; tập test chỉ dùng để báo cáo.
 
 ```bash
-# 1. Kiểm tra cài đặt (239 test, không cần dữ liệu)
+# 1. Kiểm tra cài đặt (270 test, không cần dữ liệu)
 pytest -q
 python experiments/run_all.py --list
 
@@ -252,6 +254,13 @@ Thí nghiệm sau tự đọc lựa chọn tốt nhất của thí nghiệm trư
 
 ```bash
 python app/gradio_app.py    # mở http://127.0.0.1:7860
+```
+
+**Đọc cả lô ảnh (cuối kỳ):** giao diện và chế độ lô cùng gọi `lpr.pipeline.run_pipeline` (định vị → nắn → tách → OCR). Mặc định pipeline **chọn giả thuyết** (`pipeline.hypotheses` trong config): đọc 2 ứng viên đầu × 3 cách nắn, giữ kết quả có độ tin cậy OCR cao nhất, dừng sớm khi đã đủ chắc. Mỗi ảnh ghi trạng thái (`ok` / `rejected` / `bad_segmentation` / `no_plate`), chuỗi, độ tin cậy, điểm định vị, bbox, quad, thời gian từng khâu; chạy theo split có nhãn thì thêm cột đúng/sai và file tóm tắt có plate acc + CI 95%:
+
+```bash
+python experiments/batch_read.py --dir <thư mục ảnh> --out results/batch/demo     # ra demo.csv, demo.jsonl, demo_summary.json
+python experiments/batch_read.py --split tune --out results/batch/tune
 ```
 
 **Notebook demo:** `notebooks/02_pipeline_demo.ipynb` minh họa từng bước trên 4 ảnh test cố định và đã lưu sẵn output. Muốn chạy lại cần có `data/ccpd_subset/`, `models/svm.joblib` và Jupyter (`pip install jupyter`):

@@ -45,7 +45,7 @@ def test_crop_char_keeps_aspect_and_size():
     assert crop_char(img, CharBox(5, 5, 5, 5)).shape == (CHAR_H, CHAR_W)   # hộp rỗng không lỗi
 
 
-@pytest.mark.parametrize("method", ["template", "knn"])
+@pytest.mark.parametrize("method", ["template", "knn", "svm"])
 def test_classifier_recognises_clean_glyphs(method):
     X, y = _dataset()
     m = CharClassifier(method, k=3).fit(X, y)
@@ -95,3 +95,16 @@ def test_read_plate_end_to_end(cfg):
     assert out["text"] == text
     assert 0 < out["confidence"] <= 1 and len(out["char_probs"]) == 7
     assert read_plate(plate, boxes[:6], m, cfg)["text"] is None
+
+
+def test_svm_calibrate_temperature_and_constrain():
+    X, y = _dataset()
+    m = CharClassifier("svm").fit(X, y)
+    assert m.temperature == 1.0
+    t = m.calibrate(X, y, [2] * len(y))                     # ô 2–6: chữ hoặc số, nhận mọi GLYPHS
+    assert t in (0.05, 0.1, 0.2, 0.3, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 5.0, 8.0, 12.0, 20.0) and m.temperature == t
+    p = m.predict_proba(_glyph("0")[None], positions=[1], constrain=True)[0]
+    assert p.sum() == pytest.approx(1.0)
+    assert p[[i for i, c in enumerate(m.classes_) if c not in GROUPS[1]]].sum() == 0
+    assert CharClassifier("knn").calibrate(X, y, [2] * len(y)) == 0.05   # không phải svm: giữ nguyên
+
