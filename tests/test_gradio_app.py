@@ -94,3 +94,12 @@ def test_missing_model_names_the_command(cfg):
     cfg["paths"]["models"] = "khong_co_thu_muc_nay"
     with pytest.raises(FileNotFoundError, match="train_ocr.py"):
         app.get_model("ocr_knn", cfg)
+
+
+def test_auto_tries_hypotheses_and_explicit_does_not(monkeypatch, cfg, img):
+    _patch(monkeypatch, [_cand(), _cand()], prob=0.2)
+    auto = app.analyze(img, cfg)                     # mặc định = tự động
+    assert auto["hypothesis"]["n_hypotheses"] > 1 and "lần thử" in app.summary_html(auto)
+    one = app.analyze(img, cfg, quad_method="approxpoly")
+    assert one["hypothesis"] == {"candidate_rank": 1, "quad_method": "approxpoly", "n_hypotheses": 1}
+    assert "approxPolyDP" in app.summary_html(one) and "lần thử" not in app.summary_html(one)

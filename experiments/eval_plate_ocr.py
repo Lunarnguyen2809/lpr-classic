@@ -13,6 +13,8 @@ Ví dụ:
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 import os
 import sys
 
@@ -26,7 +28,7 @@ from lpr.evaluate import bootstrap_ci, char_accuracy, iou, plate_correct
 from lpr.io_utils import ensure_dir, read_image, timer
 from lpr.localize.ranker import localize_ranked
 from lpr.ocr import load_model, normalize_plate, read_plate
-from lpr.rectify import quad_from_candidate, warp_plate
+from lpr.rectify import LINES_OFFSET, quad_from_candidate, warp_plate
 from lpr.segment import segment
 
 for _s in (sys.stdout, sys.stderr):
@@ -37,13 +39,33 @@ SEGMENTERS = ["cca", "projection", "template"]
 THRESHOLDS = [0.0, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
 
 
+# mục config không ảnh hưởng quad dự đoán: đổi chúng thì cache vẫn dùng được
+NOT_QUAD_KEYS = ("binarize", "segment", "ocr", "pipeline", "evaluate", "demo")
+
+
+def cache_key(cfg: dict, model_path: str) -> str:
+    """Dấu vết của mọi thứ quyết định quad dự đoán: config liên quan, LINES_OFFSET, nội dung ranker.joblib."""
+    used = {k: v for k, v in cfg.items() if k not in NOT_QUAD_KEYS}
+    text = json.dumps([used, np.asarray(LINES_OFFSET).tolist()], sort_keys=True, default=str)
+    with open(model_path, "rb") as f:
+        return hashlib.md5(text.encode("utf-8") + hashlib.md5(f.read()).digest()).hexdigest()
+
+
 def pred_quads(cfg: dict, records: list, cache: str) -> dict[str, dict]:
-    """Top-1 của localize_ranked + quad (cfg rectify.quad_method) cho từng ảnh; lưu cache npz."""
+    """Top-1 của localize_ranked + quad (cfg rectify.quad_method) cho từng ảnh; lưu cache npz.
+
+    Cache ghi kèm `cache_key`; config hoặc model đổi thì tính lại.
+    """
+    model_path = os.path.join(cfg["paths"]["models"], "ranker.joblib")
+    key = cache_key(cfg, model_path)
     if os.path.isfile(cache):
-        d = np.load(cache, allow_pickle=True)["data"].item()
-        if set(d) >= {r.image_id for r in records}:
-            return d
-    model = joblib.load(os.path.join(cfg["paths"]["models"], "ranker.joblib"))
+        with np.load(cache, allow_pickle=True) as z:
+            if "key" in z and str(z["key"]) == key:
+                d = z["data"].item()
+                if set(d) >= {r.image_id for r in records}:
+                    return d
+        print(f"cache {cache} khác config / model hiện tại, tính lại")
+    model = joblib.load(model_path)
     out = {}
     for r in records:
         img = read_image(r.path)
@@ -53,7 +75,7 @@ def pred_quads(cfg: dict, records: list, cache: str) -> dict[str, dict]:
         out[r.image_id] = {"bbox": cands[0].bbox if cands else None, "quad": quad, "ms": t.ms,
                            "score": float(cands[0].score) if cands else float("nan")}
     ensure_dir(os.path.dirname(cache))
-    np.savez_compressed(cache, data=np.array(out, dtype=object))
+    np.savez_compressed(cache, data=np.array(out, dtype=object), key=key)
     return out
 
 

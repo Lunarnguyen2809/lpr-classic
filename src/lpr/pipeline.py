@@ -59,7 +59,9 @@ def run_pipeline(img: np.ndarray, cfg: dict, models: dict, localizer: str = "ran
                  constrain: bool | None = None, threshold: float | None = None) -> dict:
     """Đọc biển số trên một ảnh BGR. Không sửa `img` và `cfg`.
 
-    Tham số None → lấy từ cfg (rectify.quad_method, binarize.method, ocr.constrain, ocr.reject_threshold).
+    Tham số None → lấy từ cfg (binarize.method, ocr.constrain, ocr.reject_threshold).
+    quad_method: None → chọn giả thuyết theo cfg["pipeline"]["hypotheses"] (thử rectify.quad_method trước);
+    nêu một cách cụ thể → chỉ chạy cách đó trên ứng viên đầu, không chọn giả thuyết (để so phương pháp).
     Output dict:
       status: ok | rejected (đọc được nhưng confidence < ngưỡng) | bad_segmentation (không đủ 7 hộp)
               | no_plate (không có ứng viên);
@@ -76,6 +78,7 @@ def run_pipeline(img: np.ndarray, cfg: dict, models: dict, localizer: str = "ran
         cfg["binarize"]["method"] = binarizer
     if threshold is not None:
         cfg.setdefault("ocr", {})["reject_threshold"] = float(threshold)
+    hyp = {} if quad_method is not None else cfg.get("pipeline", {}).get("hypotheses") or {}
     quad_method = quad_method or cfg["rectify"]["quad_method"]
     constrain = cfg["ocr"].get("constrain", True) if constrain is None else constrain
     out = {"status": "no_plate", "text": None, "confidence": 0.0, "char_probs": [], "loc_score": None,
@@ -95,8 +98,7 @@ def run_pipeline(img: np.ndarray, cfg: dict, models: dict, localizer: str = "ran
     if not cands:
         return out
     # Chọn giả thuyết (cuối kỳ): đọc với vài ứng viên đầu × vài cách nắn, giữ kết quả có độ tin cậy OCR cao
-    # nhất. Mặc định (pipeline.hypotheses vắng) = 1 ứng viên × quad_method, đúng như trước.
-    hyp = cfg.get("pipeline", {}).get("hypotheses") or {}
+    # nhất. pipeline.hypotheses vắng hoặc quad_method nêu cụ thể = 1 ứng viên × quad_method.
     quad_methods = [quad_method] + [m for m in hyp.get("quad_methods", []) if m != quad_method]
     cand_list = cands[: max(1, int(hyp.get("top_candidates", 1)))]
     margin = float(hyp.get("switch_margin", 0.0))

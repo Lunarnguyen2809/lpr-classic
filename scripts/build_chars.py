@@ -22,10 +22,9 @@ from collections import Counter
 
 import cv2
 import numpy as np
-import pandas as pd
 
 from lpr.config import load_config
-from lpr.data.dataset import _row_to_record, load_records
+from lpr.data.dataset import load_records
 from lpr.io_utils import ensure_dir, read_image, write_image
 from lpr.ocr import crop_char, normalize_plate
 from lpr.rectify import warp_plate
@@ -41,14 +40,6 @@ VAL_PERCENT = 15
 def is_val(image_id: str) -> bool:
     """15% ảnh train-ck làm validation, chọn theo băm md5 (ổn định giữa các máy)."""
     return int(hashlib.md5(image_id.encode("utf-8")).hexdigest(), 16) % 100 < VAL_PERCENT
-
-
-def extra_records(cfg: dict) -> list:
-    ann = pd.read_csv("data/annotations_extra.csv", dtype={"image_id": str, "text": str})
-    sp = pd.read_csv("data/splits_extra.csv", dtype=str)
-    df = ann.merge(sp, on="image_id")
-    df = df[df["split"] == "train_ck"]
-    return [_row_to_record(r) for _, r in df.iterrows()]
 
 
 def jitter_quad(quad: np.ndarray, sigma: float, rng: np.random.Generator) -> np.ndarray:
@@ -112,7 +103,7 @@ def main() -> None:
 
     cfg = load_config(args.config)
     ensure_dir(args.out)
-    train_ck = extra_records(cfg)
+    train_ck = load_records(cfg, split="train_ck")
     parts = {
         "train": [r for r in train_ck if not is_val(r.image_id)],
         "val": [r for r in train_ck if is_val(r.image_id)],

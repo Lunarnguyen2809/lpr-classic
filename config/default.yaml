@@ -95,7 +95,9 @@ ocr:                                       # cuối kỳ C4 (src/lpr/ocr.py)
   k: 5
   svm_C: 5.0                               # C4b: C của SVC RBF (chọn trên val)
   constrain: true                          # ràng buộc nhóm vị trí: ô 0 Hán, ô 1 chữ cái, ô 2–6 chữ/số
-  reject_threshold: 0.3                    # C4d: confidence = min xác suất ký tự < ngưỡng -> từ chối; 0.3 chọn trên tune (pred: từ chối 27%, plate acc ảnh nhận 0.80, không mất ảnh đúng)
+  # C4d: confidence = min xác suất ký tự < ngưỡng -> từ chối. 0.5 chọn trên tune với chọn giả thuyết:
+  # nhận 75% ảnh, đúng trên ảnh nhận 0.88 (0.3: 88% / 0.76), mất 2 ảnh đọc đúng
+  reject_threshold: 0.5
   model_path: models/ocr_knn.joblib
 pipeline:                                  # cuối kỳ: lpr/pipeline.py run_pipeline
   hypotheses:                              # chọn giả thuyết: đọc ứng viên đầu × cách nắn, giữ confidence OCR cao nhất
@@ -112,5 +114,6 @@ e8:
   # Chỉ ảnh Apache-2.0 được đưa lên repo công khai; bảng và thống kê vẫn tính trên toàn bộ ảnh VN.
   figure_sources: [kaggle_tanhphp]
 demo:                                      # cuối kỳ C5c (app/gradio_app.py)
-  # ảnh mẫu lấy từ tune: 5 ảnh đọc đúng, ảnh cuối nắn lệch nên hệ thống từ chối (đổi khâu nắn sang approxPolyDP thì đọc đúng)
-  samples: [base_0002, base_0011, challenge_0025, tilt_0037, tilt_0016, base_0055]
+  # ảnh mẫu lấy từ tune: 5 ảnh đầu đọc đúng; base_0055 chỉ "Fit 4 cạnh" thì bị từ chối, "Tự động" thì đọc đúng;
+  # tilt_0026 đọc sai và bị từ chối
+  samples: [base_0002, base_0011, challenge_0025, tilt_0037, tilt_0016, base_0055, tilt_0026]

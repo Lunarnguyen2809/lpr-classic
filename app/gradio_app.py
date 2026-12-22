@@ -35,7 +35,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # (nhãn hiển thị, giá trị); giá trị đầu là mặc định của pipeline cuối kỳ
 LOCALIZERS = [("Cuối kỳ: cạnh + màu + xếp hạng SVM", "ranked"), ("Giữa kỳ: cạnh + SVM", "edge_svm"),
               ("Chỉ cạnh Sobel", "edge")]
-QUADS = [("Fit 4 cạnh", "lines"), ("approxPolyDP", "approxpoly"), ("minAreaRect", "minarearect")]
+AUTO = "auto"   # thử nhiều giả thuyết (ứng viên × cách nắn), giữ kết quả tin cậy nhất
+QUADS = [("Tự động (chọn kết quả tin cậy nhất)", AUTO), ("Fit 4 cạnh", "lines"), ("approxPolyDP", "approxpoly"), ("minAreaRect", "minarearect")]
 BINARIZERS = [("Otsu", "otsu"), ("Adaptive", "adaptive")]
 SEGMENTERS = [("Khớp khuôn 7 ô", "template"), ("Projection", "projection"), ("CCA", "cca")]
 OCRS = [("kNN trên HOG", "knn"), ("SVM RBF trên HOG", "svm"), ("So mẫu NCC", "template")]
@@ -54,14 +55,18 @@ def get_model(name: str, cfg: dict):
     return _load(path)
 
 
-def analyze(img: np.ndarray, cfg: dict, localizer: str = "ranked", quad_method: str = "lines",
+def analyze(img: np.ndarray, cfg: dict, localizer: str = "ranked", quad_method: str = AUTO,
             binarizer: str = "otsu", segmenter: str = "template", ocr: str = "knn",
             constrain: bool = True, threshold: float | None = None) -> dict:
-    """Nạp model rồi gọi `lpr.pipeline.run_pipeline` (C5a); output như run_pipeline. Không sửa `cfg`, `img`."""
+    """Nạp model rồi gọi `lpr.pipeline.run_pipeline` (C5a); output như run_pipeline. Không sửa `cfg`, `img`.
+
+    quad_method "auto" → chọn giả thuyết; cách cụ thể → chỉ chạy cách đó.
+    """
     # nạp model trước khi chạy, để ms chỉ tính thời gian xử lý
     name = LOC_MODEL[localizer]
     models = {"localizer": get_model(name, cfg) if name else None, "ocr": get_model(f"ocr_{ocr}", cfg)}
-    return run_pipeline(img, cfg, models, localizer=localizer, quad_method=quad_method, binarizer=binarizer,
+    return run_pipeline(img, cfg, models, localizer=localizer,
+                        quad_method=None if quad_method == AUTO else quad_method, binarizer=binarizer,
                         segmenter=segmenter, constrain=constrain, threshold=threshold)
 
 
@@ -87,10 +92,14 @@ def summary_html(res: dict) -> str:
     }[res["status"]]
     text = html.escape(res["text"]) if res["text"] else "—"
     conf = f"Độ tin cậy {res['confidence']:.0%} (ký tự yếu nhất)" if res["text"] else ""
+    hyp = res.get("hypothesis")
+    how = f"Nắn bằng {dict((v, k) for k, v in QUADS)[hyp['quad_method']]}" if hyp else ""
+    if hyp and hyp["n_hypotheses"] > 1:
+        how += f", chọn từ {hyp['n_hypotheses']} lần thử"
     return (f'<div style="border-left:6px solid {colour};padding:8px 16px">'
             f'<div style="color:{colour};font-weight:600">{title}</div>'
             f'<div style="font-size:2.2rem;font-weight:700;letter-spacing:.12em;line-height:1.4">{text}</div>'
-            f'<div>{conf}</div></div>')
+            f'<div>{conf}</div><div>{how}</div></div>')
 
 
 def _rgb(img: np.ndarray | None) -> np.ndarray | None:
@@ -144,7 +153,7 @@ def build_ui(cfg: dict):
                     gr.Examples(samples, inputs=image, label="Ảnh mẫu")
                 with gr.Accordion("Chọn phương pháp từng khâu", open=False):
                     localizer = gr.Radio(LOCALIZERS, value="ranked", label="Định vị")
-                    quad_method = gr.Radio(QUADS, value=cfg["rectify"]["quad_method"], label="Nắn")
+                    quad_method = gr.Radio(QUADS, value=AUTO, label="Nắn")
                     binarizer = gr.Radio(BINARIZERS, value=cfg["binarize"]["method"], label="Nhị phân")
                     segmenter = gr.Radio(SEGMENTERS, value="template", label="Tách ký tự")
                     ocr = gr.Radio(OCRS, value=cfg["ocr"]["method"], label="Đọc ký tự")
