@@ -208,7 +208,7 @@ lpr-classic/
 Tham số đọc từ `config/default.yaml`. Mọi tham số và lựa chọn phương pháp đều chọn trên tập tune; tập test chỉ dùng để báo cáo.
 
 ```bash
-# 1. Kiểm tra cài đặt (235 test, không cần dữ liệu)
+# 1. Kiểm tra cài đặt (239 test, không cần dữ liệu)
 pytest -q
 python experiments/run_all.py --list
 
@@ -230,7 +230,7 @@ python experiments/run_all.py --exp all
 python experiments/triage_failures.py
 ```
 
-Chạy riêng một thí nghiệm: `python experiments/run_all.py --exp <tên>`, thêm `--split tune` hoặc `--limit N` nếu cần.
+Chạy riêng một thí nghiệm: `python experiments/run_all.py --exp <tên>`, thêm `--split tune` hoặc `--limit N` nếu cần. `--split test_ck` chạy trên tập test cuối kỳ (2012 ảnh, bỏ 150 ảnh không biển); theo plan chỉ chạy **một lần** ở Mốc 3. Bảng định vị có thêm CI 95% của R@1 và R@1 theo IoU đa giác; bảng tách ký tự có CI của all_correct.
 
 | Mã | `--exp` | Nội dung | Kết quả (trong `results/`) |
 |---|---|---|---|

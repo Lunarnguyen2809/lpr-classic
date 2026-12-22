@@ -4,6 +4,8 @@ paths:
   subset: data/ccpd_subset
   annotations: data/annotations.csv
   splits: data/splits.csv
+  annotations_extra: data/annotations_extra.csv   # cuối kỳ: train_ck / test_ck (scripts/build_extra.py)
+  splits_extra: data/splits_extra.csv
   vn: data/vn_custom/annotations.csv
   char_labels: data/char_labels/char_boxes.csv
   models: models

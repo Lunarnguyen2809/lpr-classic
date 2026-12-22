@@ -42,13 +42,39 @@ def _row_to_record(row: pd.Series) -> PlateRecord:
         quad=quad,
         text=row["text"],
         n_lines=int(row["n_lines"]),
-        meta={k: int(row[k]) for k in META_COLS},
+        meta={k: int(float(row[k])) for k in META_COLS},
     )
+
+
+EXTRA_SPLITS = ("train_ck", "test_ck")
+
+
+def load_extra_annotations(cfg: dict) -> pd.DataFrame:
+    """Đọc annotations_extra.csv (dữ liệu cuối kỳ) gộp splits_extra.csv. Có cả ảnh np (n_lines = 0, không bbox)."""
+    df = pd.read_csv(get(cfg, "paths.annotations_extra", "data/annotations_extra.csv"),
+                     dtype={"image_id": str, "text": str, "tags": str})
+    sp = pd.read_csv(get(cfg, "paths.splits_extra", "data/splits_extra.csv"), dtype=str)
+    return df.merge(sp, on="image_id", how="left")
 
 
 def load_records(cfg: dict, split: Split | None = None,
                  subsets: list[str] | None = None) -> list[PlateRecord]:
-    """Trả về danh sách PlateRecord của CCPD, lọc theo split và/hoặc subset nếu có."""
+    """Trả về danh sách PlateRecord của CCPD, lọc theo split và/hoặc subset nếu có.
+
+    split train_ck / test_ck đọc dữ liệu cuối kỳ (annotations_extra.csv), bỏ ảnh np (không có biển);
+    meta có thêm "tags" (tập nhóm, vd. "blur|challenge"). Không truyền split thì chỉ đọc 660 ảnh giữa kỳ.
+    """
+    if split in EXTRA_SPLITS:
+        df = load_extra_annotations(cfg)
+        df = df[(df["split"] == split) & (df["n_lines"] == 1)]
+        if subsets is not None:
+            df = df[df["subset"].isin(subsets)]
+        recs = []
+        for _, r in df.iterrows():
+            rec = _row_to_record(r)
+            rec.meta["tags"] = r["tags"]
+            recs.append(rec)
+        return recs
     df = load_annotations(cfg)
     if split is not None:
         df = df[df["split"] == split]
