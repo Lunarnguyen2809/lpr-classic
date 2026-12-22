@@ -258,6 +258,35 @@ Kiểm tính nhất quán: `batch_read.py --split tune` (198 ảnh, mặc địn
 
 Bộ nhớ: mỗi tiến trình nạp ranker RBF (42 MB) + kNN OCR (109 MB, giữ toàn bộ ảnh huấn luyện); 20 tiến trình làm OpenCV báo hết bộ nhớ, nên mặc định `--workers` ≤ 6. kNN to và chậm là thêm một lý do cho C4b (SVM gọn hơn).
 
+### Cuối kỳ C4b: OCR HOG + SVM, 2026-12-22, Châu Anh
+
+`CharClassifier("svm")` trong `ocr.py`: SVC nhân RBF (C = 5, gamma "scale") trên cùng HOG của kNN (9 hướng, ô 4×4, khối 2×2); xác suất = softmax(điểm ovr / T) rồi ràng buộc nhóm vị trí; T chọn trên **val** (cực tiểu NLL, `calibrate`). Dữ liệu: `data/chars` của Bích (train 36 078 ký tự có rung quad, val 2 961, tune 1 386; 58 lớp). Thời gian fit trong bảng đo bằng script thử chạy riêng (máy rảnh hơn); trong lần chạy `train_ocr.py` chính thức (máy bận, chạy cùng việc khác) `c4_ocr.csv` ghi fit kNN 29 s, SVM 1406 s. Đo bằng `experiments/train_ocr.py` (crop gt) và `batch_read.py --ocr svm` (đầu-cuối, crop pred).
+
+Thử (char acc / plate acc crop gt, có ràng buộc):
+
+| Bộ phân lớp | val char | val Hán | val ô 1–6 | val plate | tune char | tune plate | fit | ms/ký tự |
+|---|---|---|---|---|---|---|---|---|
+| template NCC (B) | 0.693 | 0.494 | 0.726 | 0.236 | 0.750 | 0.308 | <1 s | 0.01 |
+| kNN k=5 (B) | 0.885 | 0.924 | 0.878 | 0.681 | 0.922 | 0.763 | ~1 s | 1.2 |
+| Linear SVM C=0.1 (chuẩn hóa) | 0.857 | 0.941 | 0.843 | 0.631 | 0.903 | 0.732 | 10 phút | — |
+| Linear SVM C=1 | 0.843 | 0.941 | 0.827 | 0.598 | 0.886 | 0.687 | 39 phút | — |
+| **SVM RBF C=5, HOG** | **0.904** | **0.974** | **0.892** | **0.709** | **0.937** | **0.778** | 10 phút | 23 |
+| SVM RBF C=5, HOG + HOG ô 8×8 + pixel 8×16 | 0.906 | 0.969 | 0.895 | 0.714 | 0.937 | 0.783 | 18 phút | — |
+
+**Đầu-cuối trên tune** (ranked → lines → template → OCR, ngưỡng từ chối 0.3):
+
+| OCR | plate acc [CI 95%] | char acc | tỉ lệ nhận | đúng / nhận |
+|---|---|---|---|---|
+| kNN | **0.586** [0.510, 0.652] | 0.767 | 0.73 | **0.80** |
+| SVM RBF | 0.581 [0.510, 0.652] | 0.789 | 1.00 | 0.58 |
+
+Nhận xét:
+- SVM RBF tốt hơn kNN trên crop gt (+0.02 char, +0.03 plate val), rõ nhất ở ô Hán (0.974 vs 0.924: kNN hay nhầm 皖 → 京). Đặc trưng giàu hơn gần như không thêm gì. Linear SVM kém hơn kNN.
+- **Đầu-cuối thì không hơn** (0.581 vs 0.586): trên crop dự đoán, ô ký tự lệch / vỡ nét nên mọi bộ phân lớp cùng sai. Khớp kết luận C4 của Bích: nút thắt là ô cắt, không phải bộ phân lớp. Mục tiêu char acc val ≥ 0.95 **không đạt** bằng thay bộ phân lớp.
+- **Độ tin cậy của SVM kém cho từ chối**: điểm ovr của SVC suy từ bỏ phiếu một-đấu-một, lớp nhất thường hơn lớp nhì đúng ~1 phiếu, nên softmax dồn về ~0.63 ở cả ảnh đúng lẫn sai (T tối ưu NLL = 1 trong lưới 0.05–20). kNN (tỉ lệ láng giềng) tách tốt: ngưỡng 0.7 còn nhận 54% với 97% đúng. Platt 5-fold của sklearn có thể sửa nhưng fit chậm gấp 5.
+- Nhầm lẫn chính của SVM trên val: chữ số → "A" (7, 8, 3, 0, 2, 6 → A; 5–8 lần mỗi cặp), tức ô lệch cắt phải nửa chữ.
+- SVM chậm 20× (23 ms/ký tự, ~160 ms/biển). **Giữ kNN làm mặc định** (`ocr.method: knn`); SVM có trong app và `train_ocr.py` để so sánh trong báo cáo.
+
 ## Nắn
 
 2026-11-05. Đo trên tập tune, chỉ ảnh mà top-1 `localize_edge` có IoU ≥ 0.5 với GT (n=128), corner_error theo pixel ảnh gốc so với quad GT.

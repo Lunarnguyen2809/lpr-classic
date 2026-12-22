@@ -110,7 +110,7 @@ Máy khác đã có `annotations_extra.csv` (trong repo) thì không cần pool:
 python scripts/fetch_extra.py --archive <đường dẫn>/CCPD2019.tar.xz
 python experiments/train_ranker.py --models linear rbf   # models/ranker.joblib (định vị cuối kỳ)
 python scripts/build_chars.py                            # data/chars/chars_{train,val,tune}.npz
-python experiments/train_ocr.py                          # models/ocr_knn.joblib, ocr_template.joblib + bảng c4_ocr.csv
+python experiments/train_ocr.py                          # models/ocr_knn.joblib, ocr_template.joblib, ocr_svm.joblib (~10 phút) + bảng c4_ocr.csv
 python experiments/eval_plate_ocr.py                     # đầu-cuối trên tune: c4_plate_tune*.csv
 ```
 
@@ -201,7 +201,7 @@ lpr-classic/
 ├── tests/                       # 22 file test (pytest)
 ├── report/                      # mã LaTeX báo cáo, hình, bảng
 ├── slides/                      # mã LaTeX slide
-├── models/                      # (*) svm.joblib, (cuối kỳ) ranker.joblib, ocr_knn.joblib, ocr_template.joblib
+├── models/                      # (*) svm.joblib, (cuối kỳ) ranker.joblib, ocr_knn.joblib, ocr_template.joblib, ocr_svm.joblib
 └── results/                     # (*) predictions/ tables/ figures/ failures/
 ```
 
@@ -212,7 +212,7 @@ lpr-classic/
 Tham số đọc từ `config/default.yaml`. Mọi tham số và lựa chọn phương pháp đều chọn trên tập tune; tập test chỉ dùng để báo cáo.
 
 ```bash
-# 1. Kiểm tra cài đặt (266 test, không cần dữ liệu)
+# 1. Kiểm tra cài đặt (268 test, không cần dữ liệu)
 pytest -q
 python experiments/run_all.py --list
 

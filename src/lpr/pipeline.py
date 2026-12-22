@@ -27,7 +27,8 @@ from lpr.segment import segment
 LOCALIZERS = ("ranked", "edge_svm", "edge")
 LOC_MODEL = {"ranked": "ranker", "edge_svm": "svm", "edge": None}
 MODEL_SCRIPT = {"ranker": "experiments/train_ranker.py --models rbf:1", "svm": "experiments/train_hog_svm.py",
-                "ocr_knn": "experiments/train_ocr.py", "ocr_template": "experiments/train_ocr.py"}
+                "ocr_knn": "experiments/train_ocr.py", "ocr_template": "experiments/train_ocr.py",
+                "ocr_svm": "experiments/train_ocr.py"}
 STATUSES = ("ok", "rejected", "bad_segmentation", "no_plate")
 STEP_NAMES = ("localize", "rectify", "segment", "ocr")
 _CACHE: dict[str, object] = {}

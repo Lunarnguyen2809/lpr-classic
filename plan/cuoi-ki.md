@@ -139,7 +139,7 @@ Quy tắc: thêm hàm mới (`localize_color`, `quad_color`, `segment_template`,
 | Ngày | Người | Việc | Xong khi |
 |---|---|---|---|
 | N7 T2 28/12 | B | ✅ **C4a** OCR baseline: template NCC + kNN (HOG) trên `data/chars/` (`src/lpr/ocr.py`) | ✅ char acc val: kNN 0.885, template 0.693 (có ràng buộc) |
-| N7 | CA | **C4b** HOG + SVM (RBF hoặc LinearSVC), 3 model theo nhóm vị trí; augment (dịch ±2, xoay ±5°, blur, đổi độ sáng) | char acc val ≥ 0.95 |
+| N7 | CA | ✅ **C4b** `CharClassifier("svm")`: SVC RBF trên HOG, ràng buộc vị trí, softmax có temperature hiệu chỉnh trên val; so Linear SVM, đặc trưng giàu hơn. **Giữ kNN mặc định**: SVM hơn ở crop gt nhưng không hơn đầu-cuối, độ tin cậy kém để từ chối, chậm 20× | ⚠ char acc val 0.904 (kNN 0.885), **chưa đạt 0.95**; đầu-cuối tune pred 0.581 (kNN 0.586) |
 | N8 T3 29/12 | B | ✅ **C4c** đo OCR trên crop `gt` + `pred` tune, bảng nhầm lẫn | ✅ `c4_confusion_*.csv`; top: 皖→京, 7/2/3→1, 3→5, 0→D |
 | N8 | CA | ✅ **C5a** `lpr/pipeline.py`: `run_pipeline` + `to_log` + `load_models`; Gradio gọi qua đây (làm sớm 22/12). Platt chưa làm: confidence = min xác suất ký tự, điểm định vị ghi thô | ✅ 6 test; batch tune khớp đúng bảng `eval_plate_ocr` của B: plate acc 0.586 [0.51, 0.65], nhận 73%, đúng/nhận 0.80 |
 | N9 T4 30/12 | CA | **C5b** `run_all.py`: E9 OCR, E10 đầu-cuối; CSV + hình chồng kết quả | chạy hết tune < 5 phút |

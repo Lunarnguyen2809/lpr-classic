@@ -86,8 +86,9 @@ segment:
   char_template_mm: [[15.5, 60.5], [72.5, 117.5], [151.5, 196.5], [208.5, 253.5],
                      [265.5, 310.5], [322.5, 367.5], [379.5, 424.5]]
 ocr:                                       # cuối kỳ C4 (src/lpr/ocr.py)
-  method: knn                              # template | knn  (C4b HOG+SVM của CA thêm sau)
+  method: knn                              # template | knn | svm (C4b: SVC RBF trên HOG)
   k: 5
+  svm_C: 5.0                               # C4b: C của SVC RBF (chọn trên val)
   constrain: true                          # ràng buộc nhóm vị trí: ô 0 Hán, ô 1 chữ cái, ô 2–6 chữ/số
   reject_threshold: 0.3                    # C4d: confidence = min xác suất ký tự < ngưỡng -> từ chối; 0.3 chọn trên tune (pred: từ chối 27%, plate acc ảnh nhận 0.80, không mất ảnh đúng)
   model_path: models/ocr_knn.joblib

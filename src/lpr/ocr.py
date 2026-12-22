@@ -1,5 +1,6 @@
 # OWNER: B
-"""Nhận dạng ký tự cổ điển (cuối kỳ C4, issue #49): template NCC, kNN trên HOG; ràng buộc nhóm vị trí.
+"""Nhận dạng ký tự cổ điển (cuối kỳ C4, issue #49): template NCC, kNN trên HOG, SVM RBF trên HOG (C4b);
+ràng buộc nhóm vị trí.
 
 Biển CCPD có 7 ô cố định: ô 0 = tỉnh (chữ Hán, bảng PROVINCES), ô 1 = chữ cái (ALPHABETS),
 ô 2–6 = chữ hoặc số (ADS). "O" cuối mỗi bảng là "không có ký tự", không phải lớp.
@@ -11,6 +12,7 @@ import cv2
 import numpy as np
 from skimage.feature import hog
 from sklearn.neighbors import KNeighborsClassifier
+from sklearn.svm import SVC
 
 from lpr.binarize import binarize_plate, ensure_text_white
 from lpr.data.ccpd import ADS, ALPHABETS, PROVINCES
@@ -71,17 +73,20 @@ def _zscore(chars: np.ndarray) -> np.ndarray:
 
 
 class CharClassifier:
-    """Bộ phân lớp ký tự: method ∈ {template, knn}.
+    """Bộ phân lớp ký tự: method ∈ {template, knn, svm}.
 
     - template: ảnh trung bình mỗi lớp, điểm = NCC (tương quan chuẩn hoá) với ảnh vào.
     - knn: k láng giềng (khoảng cách Euclid, trọng số 1/d) trên HOG.
+    - svm (C4b): SVC nhân RBF trên HOG (C = `C`, gamma "scale"); xác suất = softmax(điểm ovr / temperature),
+      temperature hiệu chỉnh bằng `calibrate` trên tập val (cực tiểu NLL), thay cho Platt 5-fold của
+      sklearn (chậm gấp 5 lần khi fit).
     predict_proba trả xác suất trên mọi lớp; `constrain=True` chỉ giữ lớp hợp lệ của vị trí rồi chuẩn hoá lại.
     """
 
-    def __init__(self, method: str = "knn", k: int = 5, temperature: float = 0.05) -> None:
-        if method not in ("template", "knn"):
-            raise ValueError(f"method không hợp lệ: {method!r} (template | knn)")
-        self.method, self.k, self.temperature = method, k, temperature
+    def __init__(self, method: str = "knn", k: int = 5, temperature: float = 0.05, C: float = 5.0) -> None:
+        if method not in ("template", "knn", "svm"):
+            raise ValueError(f"method không hợp lệ: {method!r} (template | knn | svm)")
+        self.method, self.k, self.temperature, self.C = method, k, temperature, C
         self.classes_: list[str] = []
 
     def fit(self, chars: np.ndarray, labels: list[str]) -> "CharClassifier":
@@ -89,6 +94,11 @@ class CharClassifier:
         self.classes_ = sorted(set(labels.tolist()))
         if self.method == "template":
             self.templates_ = _zscore(np.stack([chars[labels == c].mean(0) for c in self.classes_]))
+        elif self.method == "svm":
+            self.svm_ = SVC(C=self.C, kernel="rbf", gamma="scale", decision_function_shape="ovr")
+            self.svm_.fit(char_features(chars), labels)
+            self.classes_ = list(self.svm_.classes_)
+            self.temperature = 1.0
         else:
             self.knn_ = KNeighborsClassifier(n_neighbors=self.k, weights="distance")
             self.knn_.fit(char_features(chars), labels)
@@ -104,6 +114,10 @@ class CharClassifier:
         if self.method == "template":
             ncc = _zscore(chars) @ self.templates_.T
             e = np.exp((ncc - ncc.max(1, keepdims=True)) / self.temperature)
+            proba = e / e.sum(1, keepdims=True)
+        elif self.method == "svm":
+            s = self._svm_scores(chars)
+            e = np.exp((s - s.max(1, keepdims=True)) / self.temperature)
             proba = e / e.sum(1, keepdims=True)
         else:
             proba = self.knn_.predict_proba(char_features(chars))
@@ -121,6 +135,38 @@ class CharClassifier:
                 elif mask.any():                 # mọi xác suất rơi vào lớp bị cấm: chia đều lớp hợp lệ
                     row[mask] = 1.0 / mask.sum()
         return proba
+
+    def _svm_scores(self, chars: np.ndarray) -> np.ndarray:
+        s = self.svm_.decision_function(char_features(chars))
+        return s[None] if s.ndim == 1 else s
+
+    def calibrate(self, chars: np.ndarray, labels: list[str], positions: list[int],
+                  grid: tuple[float, ...] = (0.05, 0.1, 0.2, 0.3, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 5.0, 8.0,
+                                           12.0, 20.0)) -> float:
+        """Chọn temperature (chỉ svm) cực tiểu NLL có ràng buộc vị trí trên tập hiệu chỉnh. Trả temperature.
+
+        Điểm SVM tính một lần; mỗi temperature chỉ tính lại softmax trên các lớp hợp lệ của vị trí.
+        """
+        if self.method != "svm":
+            return self.temperature
+        idx = {c: i for i, c in enumerate(self.classes_)}
+        y = np.array([idx.get(c, -1) for c in labels])
+        keep = y >= 0
+        s = self._svm_scores(np.asarray(chars)[keep])
+        allowed = np.zeros_like(s, dtype=bool)
+        for r, pos in enumerate(np.asarray(positions)[keep]):
+            allowed[r, [idx[c] for c in GROUPS[pos] if c in idx]] = True
+        s = np.where(allowed, s, -np.inf)
+        yk = y[keep]
+        best = (np.inf, self.temperature)
+        for t in grid:
+            z = s / t
+            z = z - z.max(1, keepdims=True)
+            logp = z - np.log(np.exp(z).sum(1, keepdims=True))
+            nll = float(-np.clip(logp[np.arange(len(yk)), yk], np.log(1e-9), 0).mean())
+            best = min(best, (nll, t))
+        self.temperature = best[1]
+        return self.temperature
 
     def predict(self, chars: np.ndarray, positions: list[int] | None = None,
                 constrain: bool = True) -> tuple[list[str], np.ndarray]:

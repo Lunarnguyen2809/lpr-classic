@@ -38,7 +38,7 @@ LOCALIZERS = [("Cuối kỳ: cạnh + màu + xếp hạng SVM", "ranked"), ("Gi�
 QUADS = [("Fit 4 cạnh", "lines"), ("approxPolyDP", "approxpoly"), ("minAreaRect", "minarearect")]
 BINARIZERS = [("Otsu", "otsu"), ("Adaptive", "adaptive")]
 SEGMENTERS = [("Khớp khuôn 7 ô", "template"), ("Projection", "projection"), ("CCA", "cca")]
-OCRS = [("kNN trên HOG", "knn"), ("So mẫu NCC", "template")]
+OCRS = [("kNN trên HOG", "knn"), ("SVM RBF trên HOG", "svm"), ("So mẫu NCC", "template")]
 
 
 @functools.lru_cache(maxsize=None)
