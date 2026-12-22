@@ -189,6 +189,7 @@ lpr-classic/
 │   ├── train_hog_svm.py         # huấn luyện SVM trên tune
 │   ├── train_ranker.py          # (cuối kỳ) huấn luyện bộ xếp hạng ứng viên trên train-ck
 │   ├── calibrate_quad.py        # (cuối kỳ) hiệu chỉnh lệch góc quad lines trên train-ck
+│   ├── calibrate_char_template.py # (cuối kỳ) E7: đo lại thước chấm tách ký tự trên train-ck
 │   ├── train_ocr.py             # (cuối kỳ) huấn luyện + đo OCR template / kNN trên data/chars
 │   ├── eval_plate_ocr.py        # (cuối kỳ) tách + OCR đầu-cuối trên tune, crop gt / pred, ngưỡng từ chối
 │   ├── batch_read.py            # (cuối kỳ) đọc cả thư mục / split bằng run_pipeline, log CSV + JSONL

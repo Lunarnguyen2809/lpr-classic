@@ -384,7 +384,33 @@ Chỉ tune (198 ảnh), crop warp quad **gt** 220×70. Script: `experiments/chec
 
 Chọn **Otsu gray** (hoà adaptive ở template, điểm khớp khuôn cao nhất, giống giữa kỳ). S và 255−b kém vì nền xanh tách khỏi cả chữ lẫn viền/ốc trắng, nên viền dính vào chữ.
 
-⚠ `position_hits` vẫn chấm theo `char_template_mm` × 0.5 (lệch 4–5 px so với ảnh thật), nên template "trượt" tăng dần sang phải (ô 0: 9, ô 6: 29 / 198) dù hộp nằm đúng chữ (xem hình chồng khuôn). Template luôn ra 7 hộp nên `count_match` = 1 theo định nghĩa; số 7/7 của template không so ngang được với CCA/projection. Thước đo chính của C3 là OCR đầu-cuối bên dưới. Chưa đổi `char_template_mm` vì sẽ đổi số giữa kỳ (cần nhóm quyết).
+⚠ `position_hits` vẫn chấm theo `char_template_mm` × 0.5 (lệch 4–5 px so với ảnh thật), nên template "trượt" tăng dần sang phải (ô 0: 9, ô 6: 29 / 198) dù hộp nằm đúng chữ (xem hình chồng khuôn). Template luôn ra 7 hộp nên `count_match` = 1 theo định nghĩa; số 7/7 của template không so ngang được với CCA/projection. Thước đo chính của C3 là OCR đầu-cuối bên dưới. Chưa đổi `char_template_mm` vì sẽ đổi số giữa kỳ (cần nhóm quyết). → Đã sửa ở E7 bên dưới (2026-12-22).
+
+### Cuối kỳ E7: sửa thước chấm tách ký tự `char_template_mm`, 2026-12-22, Châu Anh
+
+**Painpoint.** `position_hits` chấm theo khuôn mm giữa kỳ (lấy từ chuẩn biển). Giữa kỳ kiểm 5 biển thấy chữ thật lệch trái ~3 px nhưng chưa sửa; C3a đo lệch 4–5 px. Hệ quả: hộp nằm đúng chữ vẫn bị chấm trượt, càng sang phải càng nặng (template ô 6 chỉ trúng 0.854). Số giữa kỳ đã báo cáo, nên giờ sửa thước và giữ khuôn cũ ở `segment.char_template_mm_gk` để chạy lại số cũ đối chiếu.
+
+**Cách đo** (`experiments/calibrate_char_template.py`). Crop gt **train-ck** 3000 ảnh (không dùng tune, vì `segment.template` đo trên tune) → Otsu gray → bỏ viền / ốc → tỉ lệ pixel chữ theo cột trong dải hàng chữ, trung bình mọi ảnh. Tâm ô = điểm giữa dải cột > 0.4 × đỉnh. Dùng điểm giữa dải chứ không dùng trọng tâm mực, vì `position_hits` so khoảng hộp, còn chữ Hán dồn mực sang trái. Ngưỡng 0.3 / 0.4 / 0.5 cho tâm lệch nhau ≤ 0.5 px. Ô 0 (Hán) ở ngưỡng 0.3 chạm mép trái crop (profile cột 0 = 0.22), tức dải bị cắt cụt và điểm giữa lệch vào trong, nên ô 0 giữ khuôn cũ. Độ rộng ô giữ 45 mm.
+
+| ô | 0 | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|---|---|---|
+| tâm giữa kỳ (px) | 19.0 | 47.5 | 87.0 | 115.5 | 144.0 | 172.5 | 201.0 |
+| tâm đo train-ck (px) | (14.5, cụt) | 45.0 | 83.5 | 111.5 | 139.5 | 167.5 | 196.0 |
+| thước mới (px) | 19.0 | 45.0 | 83.5 | 111.5 | 139.5 | 167.5 | 196.0 |
+
+Khớp với C3a đo độc lập trên tune (15.5, 45, 83.5, 111.5, 139.5, 167.5, 196) trong ≤ 1 px ở ô 1–6.
+
+**Kiểm với 30 biển gán tay** (chỉ kiểm, không dùng để chỉnh): hộp gán tay trúng 0.943 → **0.957**, lệch tâm TB |hộp − khuôn| 3.91 → **2.52 px**. Ô 2–6 lệch còn 0.75–1.45 px (cũ −2.1…−4.3). Ô 1 lệch +2.6 px (cũ +0.1); hộp gán tay và profile train-ck không thống nhất ở ô này, nhưng IoU trục x vẫn ≈ 0.8.
+
+**Trước / sau trên tune** (crop gt, Otsu gray, `results/tables/e7_ruler_tune.csv`), tỉ lệ đúng 7/7 = count_match và 7 position_hits:
+
+| bộ tách | khuôn giữa kỳ | thước E7 |
+|---|---|---|
+| CCA | 0.475 | 0.520 |
+| projection | 0.520 | 0.581 |
+| template | 0.778 | **0.874** |
+
+Template trúng theo ô, giữa kỳ → E7: ô 0 0.955 → 0.955, ô 1 0.949 → 0.955, ô 2 0.980 → 0.960 (giảm), ô 3 0.924 → 0.960, ô 4 0.909 → 0.949, ô 5 0.924 → 0.975, ô 6 0.854 → 0.924. Mốc 1 "tách gt ≥ 0.85" đạt khi chấm bằng thước E7 (0.874). Đây là sửa **thước đo**, không phải bộ tách: cả 3 bộ tách đều tăng. Khi so với số giữa kỳ phải dùng cùng một thước. Plate acc đầu-cuối không đổi vì OCR không dùng `position_hits`.
 
 ### Cuối kỳ N2-B, C4a, C4c: dữ liệu ký tự + OCR template/kNN, 2026-12-21, Bích
 

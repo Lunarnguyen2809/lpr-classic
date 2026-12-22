@@ -50,6 +50,7 @@ Pipeline giữa kỳ: `edge_svm` → quad `approxpoly` → Otsu → CCA. Chỉ *
 | E4 | Dữ liệu huấn luyện ít (tune 198 ảnh → ~1.4k ký tự, Hán gần như chỉ 皖) | SVM định vị + OCR thiếu mẫu | train-ck 3000 ảnh ngoài 660 ảnh cũ (mục 0) + augment |
 | E5 | Đề: visualization + confidence logging + sản phẩm chạy được | thiếu | `run_pipeline` trả score từng bước, log JSON/CSV, giao diện Gradio offline |
 | E6 | Biển VN (E8) gần như thất bại | không phải trọng tâm | giữ định tính, ghi hạn chế; không tốn sức |
+| E7 | Thước chấm tách ký tự `char_template_mm` (khuôn mm theo chuẩn biển) lệch phải 2.5–5 px so với chữ thật trên crop gt | hộp đúng chữ vẫn bị chấm trượt ở ô phải; template 7/7 bị chấm 0.778 | ✅ 22/12: đo lại trên train-ck (`calibrate_char_template.py`), khuôn cũ giữ ở `char_template_mm_gk` để đối chiếu; template 0.778 → 0.874, projection 0.520 → 0.581, CCA 0.475 → 0.520 (tune, crop gt) |
 
 ### 1.3 Quy trình nhóm
 
@@ -127,12 +128,12 @@ Quy tắc: thêm hàm mới (`localize_color`, `quad_color`, `segment_template`,
 | N3 T5 24/12 | CA | ✅ **C1a** `localize_color` + `localize_edge_color` (HSV 2 mức + mặt nạ chuyển tiếp xanh–trắng) | train-ck 500: R@pool 0.736 → 0.888, xem `notes.md` |
 | N3 | B | ✅ **C3a** khuôn 7 ô CCPD đo từ crop `gt` tune → `segment.template` (lệch trái ~4 px so `char_template_mm`) | ✅ khuôn + `c3a_template_overlay.png` |
 | N4 T6 25/12 | CA | ✅ **C1b** `localize/ranker.py` + `train_ranker.py`: HOG ⊕ màu ⊕ hình học, SVM RBF, học trên ứng viên của pipeline (mẫu âm khó thật), CV theo ảnh | ✅ tune R@1 0.687 → **0.909** (trần 0.924); CV train-ck 0.872 (trần 0.886) |
-| N4 | B | ✅ **C3b** `segment_template`: quét dịch ±10 px, scale 0.9–1.1, điểm tam giác trong ô − khe | ⚠ crop `gt` tune 7/7 **0.778** (projection 0.520) < 0.85; một phần do `position_hits` chấm theo khuôn mm lệch, xem `notes.md` |
+| N4 | B | ✅ **C3b** `segment_template`: quét dịch ±10 px, scale 0.9–1.1, điểm tam giác trong ô − khe | ⚠ crop `gt` tune 7/7 **0.778** (projection 0.520) < 0.85 chấm bằng khuôn giữa kỳ; ✅ chấm bằng thước E7: **0.874** (projection 0.581), xem `notes.md` E7 |
 | N5 T7 26/12 | CA | ✅ **C2a** `quad_method: lines`: Otsu "độ xanh" (255−b) trong vùng nới 20%, fit Huber 4 cạnh (đoạn giữa), bù lệch viền trắng hiệu chỉnh trên train-ck; lùi approxpoly | tune trung vị 12.9 → **8.4 px** (base 6.8), train-ck 14.4 → 9.1; ≤ 8 px 13% → 43% (đạt mức tối thiểu ≤ 11, sát mục tiêu 8) |
 | N5 | B | ✅ **C3c** nhị phân: so Otsu gray / S / 255−b / adaptive trên crop `gt` tune | ✅ chọn Otsu gray (template 0.778, adaptive 0.763, S 0.495, 255−b 0.359) |
 | N6 CN 27/12 | CA | ✅ **C1c** sinh ứng viên: gray-world, màu 2 tỉ lệ, cạnh trên ảnh gamma khi chói, H từ 88; xếp hạng huấn luyện lại. Còn: Platt (để C5a) | ✅ R@pool train-ck 0.886 → 0.926 (db 0.685 → 0.827, fn 0.729 → 0.833); R@1 CV 0.904, tune 0.924. ⚠ 490 ms/ảnh |
 | N6 | B | ✅ **C3d** khớp khuôn trên crop **pred** (tune): luôn 7 hộp (Hán dính A, khung viền không đổi số hộp) | ✅ plate acc pred: template 0.586 vs CCA 0.439, projection 0.439 |
-| N6 | chung | ◆ **Mốc 1 (tune):** R@1 ≥ 0.88, góc ≤ 8 px, tách `gt` ≥ 0.85 | Nếu trượt: dồn N7 sửa khâu kém nhất, OCR lùi nửa ngày |
+| N6 | chung | ◆ **Mốc 1 (tune):** R@1 ≥ 0.88, góc ≤ 8 px, tách `gt` ≥ 0.85 | Nếu trượt: dồn N7 sửa khâu kém nhất, OCR lùi nửa ngày. **22/12:** R@1 0.924 ✅, góc trung vị 8.4 px (sát), tách gt 0.874 ✅ (thước E7) |
 
 ### Giai đoạn 3 — OCR + tích hợp (N7–N9)
 
