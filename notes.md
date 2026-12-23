@@ -384,6 +384,29 @@ Nhầm nhiều nhất của kNN trên crop pred: 皖 → 京 (26 lần), 6 → 5
 - Nhóm khó trên tune chỉ có 12 ảnh mỗi nhóm; mọi so sánh theo nhóm phải chờ test-ck.
 - Hình `e10_examples.png` hiện rõ biển số thật: che trước khi đưa vào báo cáo hoặc repo công khai.
 
+### Cuối kỳ C6a: E11 độ nhạy theo điều kiện ảnh, 2026-12-23, Bích
+
+`python experiments/run_all.py --exp sensitivity --split tune`: đọc `predictions/end_to_end.csv` của E10, không chạy lại pipeline, nên ở Mốc 3 chạy ngay sau E10 trên cùng split. Mỗi điều kiện chia tứ phân vị (~50 ảnh / nhóm trên tune). R@1 theo ứng viên đầu của bộ xếp hạng; `ok` = tìm đúng và tách đúng 7/7 (thước E7); plate acc của cấu hình mặc định. Chưa chạy test-gk / test-ck.
+
+**Độ nghiêng tính lại từ quad thật**, không dùng mã `tilt_h` / `tilt_v` như plan ghi: mã 0 và 90 cùng nghĩa là không nghiêng (tune + train-ck: 177 ảnh mã 0 và 562 ảnh mã 90 có góc ngang thật TB 0.5° và 1.4°), nên mã thô gần như không tương quan với góc thật (Spearman 0.06).
+
+Plate acc theo nhóm, từ giá trị thấp đến cao:
+
+| Điều kiện | Nhóm 1 | Nhóm 2 | Nhóm 3 | Nhóm 4 | Nhóm 4 − nhóm 1 [CI 95%] |
+|---|---|---|---|---|---|
+| Độ rộng biển (nhỏ → lớn) | 0.600 | 0.673 | 0.714 | 0.700 | +0.100 [−0.080, 0.280] |
+| Độ nghiêng (thẳng → nghiêng) | 0.760 | 0.694 | 0.653 | 0.580 | −0.180 [−0.360, 0.000] |
+| Mã sáng (tối → sáng) | 0.580 | 0.717 | 0.681 | 0.708 | +0.128 [−0.053, 0.315] |
+| **Mã mờ (mờ → nét)** | **0.380** | 0.755 | 0.780 | 0.775 | **+0.396 [0.215, 0.577]** |
+
+Nhận xét:
+- **Mã mờ là điều kiện duy nhất có khác biệt rõ trên tune.** Nhóm mờ nhất (mã ≤ 17) đọc đúng 0.38, ba nhóm còn lại ~0.77. Vẫn **tìm** được biển (R@1 0.900) nhưng tách hỏng (`ok` 0.300): mất ở khâu sau định vị.
+- Độ nghiêng: giảm đều qua 4 nhóm (0.76 → 0.58) nhưng CI chạm 0, trên tune chưa đủ chắc.
+- Cỡ biển và độ sáng: chưa thấy khác biệt rõ với ~50 ảnh / nhóm.
+- Các điều kiện đi cùng nhau, nên thử thêm hồi quy logistic plate acc theo cả 4 (chuẩn hoá, log mã mờ, CI bootstrap; script tạm, không trong repo): mã mờ 1.20 [0.79, 1.74], độ nghiêng −0.67 [−1.15, −0.33]; cỡ biển và độ sáng có CI chứa 0. Tức mờ và nghiêng vẫn liên quan khi tính chung.
+- ⚠ **Mã mờ lẫn với nhóm ảnh khó, chưa kết luận được mờ là nguyên nhân.** Nhóm mờ nhất gồm 22 ảnh base và 28 ảnh nhóm khó (blur, challenge, db, tilt). Tách riêng: ảnh base mờ 0.773 (n = 22), base rõ 0.859 (n = 128); ảnh nhóm khó mờ 0.071 (n = 28), nhóm khó rõ hơn cũng chỉ 0.200 (n = 20). Trong mỗi loại, ảnh mờ đều thấp hơn nhưng chênh nhỏ hơn nhiều so với 0.396; hồi quy ở trên không tính nhóm ảnh.
+- So 12 cặp (4 điều kiện × 3 độ đo) mà không hiệu chỉnh; kết luận chính thức chờ test-ck (1862 ảnh có biển, ~465 / nhóm).
+
 ## Nắn
 
 2026-11-05. Đo trên tập tune, chỉ ảnh mà top-1 `localize_edge` có IoU ≥ 0.5 với GT (n=128), corner_error theo pixel ảnh gốc so với quad GT.
