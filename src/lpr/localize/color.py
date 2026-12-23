@@ -11,6 +11,7 @@ Hạn chế: chỉ đúng cho biển nền xanh; ảnh tối (db) có S thấp n
 from __future__ import annotations
 
 import math
+from concurrent.futures import ThreadPoolExecutor
 
 import cv2
 import numpy as np
@@ -19,6 +20,10 @@ from lpr.localize.edge import PLATE_ASPECT, _nms, _rect_angle, localize_edge
 from lpr.preprocess import resize_keep_width
 from lpr.rectify import order_quad
 from lpr.types import Candidate, DebugSteps
+
+# Hai nhóm luồng riêng: lượt cạnh và biến thể màu chạy cùng lúc (OpenCV nhả GIL), không chờ lẫn nhau.
+_EDGE_POOL = ThreadPoolExecutor(2, thread_name_prefix="edge")
+_COLOR_POOL = ThreadPoolExecutor(4, thread_name_prefix="color")
 
 DEFAULTS = {
     "h_range": [88, 130],
@@ -133,10 +138,13 @@ def gray_world(img: np.ndarray) -> np.ndarray:
 
     Sửa ám màu (đèn đường vàng ban đêm, nắng chói làm biển xanh ngả lục lam) trước khi tách màu.
     """
-    f = img.astype(np.float32)
-    means = f.reshape(-1, 3).mean(axis=0)
+    # Giữ đúng cách cộng dồn float32 lúc huấn luyện ranker: ở ảnh sáng tổng này mất chính xác, lệch so với
+    # cv2.mean đủ để đổi mặt nạ và ứng viên. Đổi sang trung bình chính xác thì phải huấn luyện lại ranker.
+    means = img.astype(np.float32).reshape(-1, 3).mean(axis=0)
     gain = means.mean() / np.maximum(means, 1e-3)
-    return np.clip(f * gain, 0, 255).astype(np.uint8)
+    # mỗi kênh chỉ có 256 giá trị vào nên tra bảng thay vì nhân cả ảnh float
+    lut = np.clip(np.arange(256, dtype=np.float32)[:, None] * gain, 0, 255).astype(np.uint8)
+    return cv2.LUT(img, lut.reshape(1, 256, 3))
 
 
 def _color_variant(img: np.ndarray, width: int, p: dict) -> tuple[list[Candidate], list[np.ndarray], np.ndarray]:
@@ -172,12 +180,12 @@ def localize_color(img: np.ndarray, cfg: dict,
     pool: list[Candidate] = []
     masks: list[np.ndarray] = []
     small = None
-    for src in sources:
-        for w in widths:
-            c, m, sm = _color_variant(src, int(w), p)
-            pool += c
-            if small is None:
-                small, masks = sm, m
+    jobs = [_COLOR_POOL.submit(_color_variant, src, int(w), p) for src in sources for w in widths]
+    for job in jobs:                       # gom theo thứ tự cố định để NMS cho kết quả lặp lại được
+        c, m, sm = job.result()
+        pool += c
+        if small is None:
+            small, masks = sm, m
     cands = _nms(pool, p["nms_iou"])[: p["top_k"]]
     if not return_debug:
         return cands
@@ -196,10 +204,13 @@ def localize_edge_color(img: np.ndarray, cfg: dict) -> list[Candidate]:
     R ≈ 0.92, cắt top 5 theo điểm heuristic chỉ còn 0.89, nên xếp hạng là đòn bẩy chính.
     """
     p = _params(cfg)
-    pool = localize_edge(img, cfg) + localize_color(img, cfg)
+    edge = _EDGE_POOL.submit(localize_edge, img, cfg)
+    edge_gamma = None
     g = p.get("edge_gamma")
     if g and float(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY).mean()) >= p.get("edge_gamma_min_mean", 140):
         # ảnh chói / cháy sáng: nén vùng sáng bằng gamma > 1 để ký tự và viền biển có lại tương phản
         lut = (np.linspace(0, 1, 256) ** float(g) * 255).astype(np.uint8)
-        pool += localize_edge(cv2.LUT(img, lut), cfg)
+        edge_gamma = _EDGE_POOL.submit(localize_edge, cv2.LUT(img, lut), cfg)
+    color = localize_color(img, cfg)
+    pool = edge.result() + color + (edge_gamma.result() if edge_gamma else [])
     return _nms(pool, p["nms_iou"])[: p["pool_k"]]

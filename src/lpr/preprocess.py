@@ -2,6 +2,8 @@
 """Tiền xử lý ảnh: resize, đổi hệ màu, CLAHE, khử nhiễu (SPEC mục 8.4)."""
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+
 import cv2
 import numpy as np
 
@@ -64,6 +66,29 @@ def apply_clahe(gray: np.ndarray, clip_limit: float, tile: tuple[int, int]) -> n
     return clahe.apply(gray)
 
 
+BILATERAL_STRIPS = 4
+_POOL = ThreadPoolExecutor(BILATERAL_STRIPS, thread_name_prefix="bilateral")
+
+
+def _bilateral(gray: np.ndarray, d: int, sigma_color: float, sigma_space: float) -> np.ndarray:
+    """cv2.bilateralFilter chạy song song theo dải ngang, cùng kết quả với gọi một lần.
+
+    Bản OpenCV đang dùng (5.0) chạy hàm này trên một luồng. Mỗi dải lấy thêm d // 2 hàng thật ở hai phía
+    rồi bỏ đi, nên mép dải không dùng tới viền giả.
+    """
+    h, r = gray.shape[0], max(d // 2, 1)      # OpenCV dùng bán kính tối thiểu 1
+    if d <= 0 or h < BILATERAL_STRIPS * max(4 * r, 16):      # d ≤ 0: OpenCV tự tính bán kính từ sigma
+        return cv2.bilateralFilter(gray, d, sigma_color, sigma_space)
+    ys = np.linspace(0, h, BILATERAL_STRIPS + 1).astype(int)
+
+    def strip(i: int) -> np.ndarray:
+        y0, y1 = int(ys[i]), int(ys[i + 1])
+        a, b = max(0, y0 - r), min(h, y1 + r)
+        return cv2.bilateralFilter(gray[a:b], d, sigma_color, sigma_space)[y0 - a:y1 - a]
+
+    return np.vstack(list(_POOL.map(strip, range(BILATERAL_STRIPS))))
+
+
 def denoise(gray: np.ndarray, method: DenoiseMethod, params: dict) -> np.ndarray:
     """Khử nhiễu ảnh xám.
 
@@ -79,7 +104,7 @@ def denoise(gray: np.ndarray, method: DenoiseMethod, params: dict) -> np.ndarray
     if method == "median":
         return cv2.medianBlur(gray, params["ksize"])
     if method == "bilateral":
-        return cv2.bilateralFilter(gray, params["d"], params["sigma_color"], params["sigma_space"])
+        return _bilateral(gray, int(params["d"]), params["sigma_color"], params["sigma_space"])
     raise ValueError(f"Phương pháp khử nhiễu không hợp lệ: {method}")
 
 

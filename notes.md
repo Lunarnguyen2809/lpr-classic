@@ -248,7 +248,7 @@ Huấn luyện lại bộ xếp hạng trên pool mới (cache dựng lại, 20 
 
 R@1 theo nhóm (CV train-ck, RBF): base 0.959, blur 0.803, challenge 0.897, db 0.787, fn 0.788, rotate 0.889, tilt 0.808, weather 0.955.
 
-⚠ **Thời gian tăng**: sinh ứng viên 416 ms + xếp hạng 75 ms (3237 vector hỗ trợ) ≈ 490 ms/ảnh (40 ảnh tune), vượt mức tối thiểu 400 ms. Phần nặng là `localize_edge` (3 kernel close) chạy thêm lần gamma. Để sau (tối ưu ở N10): chỉ chạy gamma khi thật chói, bỏ bớt kernel, hoặc dùng Linear (R@1 thấp hơn 0.017 nhưng nhanh hơn).
+⚠ **Thời gian tăng**: sinh ứng viên 416 ms + xếp hạng 75 ms (3237 vector hỗ trợ) ≈ 490 ms/ảnh (40 ảnh tune), vượt mức tối thiểu 400 ms. Phần nặng là `localize_edge` (3 kernel close) chạy thêm lần gamma. Để sau (tối ưu ở N10): chỉ chạy gamma khi thật chói, bỏ bớt kernel, hoặc dùng Linear (R@1 thấp hơn 0.017 nhưng nhanh hơn). → Đã xử lý 23/12 mà không phải bỏ gì, xem mục "Tối ưu tốc độ".
 
 ### Cuối kỳ C5a/C5d: `run_pipeline` + chế độ lô, 2026-12-22, Châu Anh
 
@@ -325,6 +325,36 @@ Ngưỡng 0.3 chọn khi mỗi ảnh chỉ có 1 giả thuyết. Chọn giả th
 Chọn **0.5**: đúng trên ảnh nhận tăng 0.115, chỉ mất 2/133 ảnh đọc đúng. Plate acc 0.672 không đổi vì tính trên mọi ảnh, không theo ngưỡng.
 
 `run_pipeline(quad_method=...)`: nêu một cách nắn cụ thể thì chỉ chạy cách đó trên ứng viên đầu; để None (app: "Tự động") mới chọn giả thuyết. Trước đó, chọn `approxpoly` trong app vẫn trả kết quả của `lines` ở 5/6 ảnh mẫu.
+
+### Cuối kỳ: tối ưu tốc độ, giữ nguyên kết quả, 2026-12-23, Châu Anh
+
+Chỉ đổi cách tính, không đổi thuật toán hay tham số, nên không phải huấn luyện lại model.
+
+| Khâu | Trước | Sau |
+|---|---|---|
+| OCR kNN | `KNeighborsClassifier.predict_proba` | một tích ma trận float32 lọc 32 mẫu gần nhất, tính lại khoảng cách đúng ở float64 |
+| Khớp khuôn 7 ô | vòng lặp mọi scale × dịch, dựng lại khuôn mỗi lần | khuôn dựng sẵn một lần, chấm mọi vị trí bằng tích ma trận |
+| Xếp hạng (SVC RBF) | `decision_function` của libsvm | cùng công thức bằng tích ma trận |
+| Lọc vùng cạnh (TB ~490 vùng mỗi lượt) | đếm pixel rồi mới xét tỉ lệ, diện tích | xét tỉ lệ, diện tích trước |
+| Bilateral | một luồng | 4 dải ngang song song, có hàng chồng mép |
+| Hai lượt cạnh, bốn biến thể màu | tuần tự | song song |
+
+**Kết quả không đổi:** 448 ảnh (tune 198 + 250 ảnh train-ck) cho cùng chuỗi, trạng thái, bbox, quad, hộp ký tự và toàn bộ ứng viên; confidence lệch tối đa 1.5e-8. Plate acc tune giữ 0.672. Không chạy test-gk / test-ck.
+
+**Thời gian** (tune, một tiến trình, đo xen kẽ bản cũ / mới, TB ms/ảnh qua 3 vòng):
+
+| Điều kiện | Cũ | Mới | Nhanh hơn |
+|---|---|---|---|
+| chạy pin (25 / 50 ảnh) | 1809 / 2494 / 1813 | 593 / 578 / 870 | ~3 lần |
+| cắm sạc (33 / 66 ảnh) | 1351 / 1436 / 1296 | 470 / 463 / 539 | ~2.8 lần |
+
+Số tuyệt đối phụ thuộc trạng thái máy: cùng bản cũ, đầu phiên 23/12 đo được 708 ms (66 ảnh), lúc sau cắm sạc lại là ~1360 ms. Vì vậy **chưa kết luận đạt mục tiêu 400 / 250 ms**; số để báo cáo phải đo lại khi máy rảnh, kèm bản giữa kỳ đo cùng lúc.
+
+Hai điều cần nhớ:
+- `gray_world` phải giữ cách cộng dồn float32 cũ. Ở ảnh sáng tổng này mất chính xác (vd. 140.77 thay vì 140.60); thay bằng `cv2.mean` (đúng hơn) đổi ứng viên ở 180/448 ảnh và plate acc tune 0.672 → 0.667, vì ranker học trên ứng viên theo số cũ. Muốn sửa thì phải huấn luyện lại ranker.
+- numpy mặc định mở mọi nhân cho BLAS; với ma trận cỡ này thì chậm đi (xếp hạng: 22 luồng 122 ms, 4 luồng 15 ms). `lpr/fastmath.py` giới hạn 4 luồng.
+
+Cache quad của `eval_plate_ocr.py` giờ tính cả nội dung code định vị / nắn, sửa code là tự tính lại.
 
 ## Nắn
 

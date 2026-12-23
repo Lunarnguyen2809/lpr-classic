@@ -2,6 +2,8 @@
 """Tách ký tự trên ảnh biển nhị phân 220×70 (SPEC mục 8.10)."""
 from __future__ import annotations
 
+import functools
+
 import cv2
 import numpy as np
 
@@ -314,6 +316,35 @@ def _template_grid(n: float, lo: float, hi: float, step: float) -> np.ndarray:
     return np.unique(np.concatenate([np.arange(lo, hi + step / 2, step), [n]]))
 
 
+@functools.lru_cache(maxsize=16)
+def _template_bank(w: int, centers: tuple[float, ...], width: float, shift: float,
+                   s_lo: float, s_hi: float, s_step: float) -> dict:
+    """Mọi vị trí khuôn (scale × dịch) cho ảnh rộng w, dựng một lần vì không phụ thuộc nội dung ảnh.
+
+    Output (G vị trí): c (G × 7 tâm), width (G), tent và gap (G × w, đã chia tổng để nhân với profile
+    ra trung bình), penalty (G).
+    """
+    base = np.asarray(centers)
+    xs = np.arange(w, dtype=float) + 0.5
+    mid = w / 2
+    out: dict[str, list] = {"c": [], "width": [], "tent": [], "gap": [], "penalty": []}
+    for s in _template_grid(1.0, s_lo, s_hi, s_step):
+        for dx in _template_grid(0.0, -shift, shift, 1.0):
+            c = mid + (base - mid) * s + dx
+            dist = np.abs(xs[None, :] - c[:, None])                  # 7 × w
+            tent = np.clip(1 - dist / (width / 2), 0, None).sum(0)
+            gap = np.zeros(w, bool)
+            for r, l in zip(c[:-1] + width / 2, c[1:] - width / 2):
+                gap |= (xs >= r) & (xs < l)
+            out["c"].append(c)
+            out["width"].append(width * s)
+            out["tent"].append(tent / max(float(tent.sum()), 1e-9))
+            out["gap"].append(gap / max(int(gap.sum()), 1))
+            # phạt rất nhỏ theo độ lệch để phá thế hoà về phía khuôn gốc
+            out["penalty"].append(1e-4 * (abs(dx) / max(shift, 1) + abs(s - 1)))
+    return {k: np.asarray(v) for k, v in out.items()}
+
+
 def fit_template(binary: np.ndarray, cfg: dict) -> tuple[np.ndarray, float, float]:
     """Khớp khuôn 7 ô CCPD vào ảnh biển nhị phân bằng chiếu dọc.
 
@@ -337,29 +368,12 @@ def fit_template(binary: np.ndarray, cfg: dict) -> tuple[np.ndarray, float, floa
 
     clean = _without_noise(binary)
     prof = np.count_nonzero(clean[max(0, y0):min(h, y1)], axis=0).astype(float)
-    xs = np.arange(w, dtype=float) + 0.5
-
-    mid = w / 2
-    best = (-np.inf, centers, width)
-    shift = float(tp["shift_px"]) * sx
     s_lo, s_hi = tp["scale_range"]
-    for s in _template_grid(1.0, s_lo, s_hi, float(tp["scale_step"])):
-        for dx in _template_grid(0.0, -shift, shift, 1.0):
-            c = mid + (centers - mid) * s + dx
-            dist = np.abs(xs[None, :] - c[:, None])                  # 7 × w
-            tent = np.clip(1 - dist / (width / 2), 0, None).sum(0)
-            lefts, rights = c - width / 2, c + width / 2
-            gap = np.zeros(w, bool)
-            for r, l in zip(rights[:-1], lefts[1:]):
-                gap |= (xs >= r) & (xs < l)
-            inside = float(prof @ tent) / max(float(tent.sum()), 1e-9)
-            gaps = float(prof[gap].mean()) if gap.any() else 0.0
-            score = (inside - gaps) / max(y1 - y0, 1)
-            # phạt rất nhỏ theo độ lệch để phá thế hoà về phía khuôn gốc
-            score -= 1e-4 * (abs(dx) / max(shift, 1) + abs(s - 1))
-            if score > best[0]:
-                best = (score, c, width * s)
-    return best[1], best[2], float(best[0])
+    bank = _template_bank(w, tuple(centers.tolist()), width, float(tp["shift_px"]) * sx,
+                          float(s_lo), float(s_hi), float(tp["scale_step"]))
+    score = (bank["tent"] @ prof - bank["gap"] @ prof) / max(y1 - y0, 1) - bank["penalty"]
+    i = int(np.argmax(score))
+    return bank["c"][i].copy(), float(bank["width"][i]), float(score[i])
 
 
 def segment_template(binary: np.ndarray, cfg: dict) -> list[CharBox]:
