@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import importlib.util
+import os
 import pathlib
+from types import SimpleNamespace
 
 import cv2
 import numpy as np
@@ -498,6 +500,11 @@ def test_exp_vn_qualitative_writes_csv_and_figures(cfg, tmp_path, monkeypatch):
     monkeypatch.setattr(run_all, "load_vn_records", lambda c: recs)
     monkeypatch.setattr(run_all, "read_image", lambda p: img)
     monkeypatch.setattr(run_all, "localize_edge", lambda im, c: [_cand(BOX)])
+    # máy chỉ có ảnh VN: danh sách CCPD vẫn có (file CSV nằm trong git) nhưng thiếu ảnh -> bỏ dòng đối chiếu
+    monkeypatch.setattr(run_all, "load_records", lambda c, split: [SimpleNamespace(path=str(tmp_path / "khong_co.jpg"))])
+    quads = []
+    real = run_all.quad_from_candidate
+    monkeypatch.setattr(run_all, "quad_from_candidate", lambda im, c, m: quads.append(m) or real(im, c, m))
     calls = iter([[_cand(BOX)], [_cand(WRONG)]])       # ảnh 1 định vị đúng, ảnh 2 sai
     monkeypatch.setattr(run_all, "score_candidates", lambda im, cands, m, c: next(calls))
     tcfg = {**cfg, "paths": {**cfg["paths"], "results": str(tmp_path), "vn": str(tmp_path / "annotations.csv")}}
@@ -510,6 +517,38 @@ def test_exp_vn_qualitative_writes_csv_and_figures(cfg, tmp_path, monkeypatch):
     figs = {p.name for p in (tmp_path / "figures" / "vn").glob("*.png")}
     assert {"vn_success.png", "vn_loc_fail.png", "vn_colour.png", "vn_night.png"} <= figs
     assert "vn_seg_fail.png" not in figs                # nhóm rỗng thì không ghi hình
+    assert set(quads) == {"approxpoly"}                 # ghim như bản đã báo cáo, dù config mặc định là lines
+    g = pd.read_csv(tmp_path / "tables" / "e8_vn_groups.csv").set_index("group")
+    assert g.loc["ALL", "n"] == 2 and g.loc["ô tô 1 dòng", "loc_ok"] == 1 and "CCPD tune" not in g.index
+
+
+def test_vn_groups_counts():
+    df = pd.DataFrame({"image_id": list("abcd"), "vehicle": ["car", "car", "car", "motorbike"],
+                       "plate_colour": ["white"] * 4, "n_lines": [1, 1, 2, 2], "loc_ok": [True, False, True, False],
+                       "seg_ok_gt": [True, True, False, False], "seg_ok_pred": [True, True, False, False],
+                       "aspect": [4.0, 1.5, 1.2, 1.4], "quad_fallback": [True, True, False, None]})
+    g = {r["group"]: r for r in run_all.vn_groups(df)}
+    a = g["ALL"]
+    assert (a["n"], a["n_cand"], a["loc_ok"], a["seg_ok_pred"], a["both"]) == (4, 3, 2, 2, 1)   # b đạt sơ bộ dù sai chỗ
+    assert (a["square"], a["fallback"], a["fallback_loc_ok"]) == (2, 2, 1)
+    assert g["ô tô 2 dòng"]["n"] == 1 and g["2 dòng"]["square"] == 2 and g["xe motorbike"]["n_cand"] == 0
+
+
+def test_ccpd_fallback_row(cfg, tmp_path, monkeypatch):
+    """Nền không xanh thì phải lùi về minAreaRect; đếm riêng ảnh định vị đúng, bỏ ảnh không có ứng viên."""
+    blue = np.zeros((400, 600, 3), np.uint8)
+    blue[BOX[1]:BOX[3], BOX[0]:BOX[2]] = (200, 80, 0)
+    imgs = {"blue": blue, "grey": np.full_like(blue, 128), "wrong": np.full_like(blue, 128), "none": blue}
+    recs = [_vn_rec(k) for k in imgs]
+    for r in recs:
+        r.path = str(tmp_path / r.image_id)
+        (tmp_path / r.image_id).touch()
+    monkeypatch.setattr(run_all, "load_records", lambda c, split: recs if split == "tune" else 1 / 0)
+    monkeypatch.setattr(run_all, "read_image", lambda p: imgs[os.path.basename(p)])
+    order = iter([[_cand(BOX)], [_cand(BOX)], [_cand(WRONG)], []])
+    monkeypatch.setattr(run_all, "localize_edge", lambda im, c: next(order))
+    r = run_all.ccpd_fallback_row(cfg, None)
+    assert (r["n"], r["n_cand"], r["loc_ok"], r["fallback"], r["fallback_loc_ok"]) == (4, 3, 2, 2, 1)
 
 
 def test_exp_vn_qualitative_no_images_exits(cfg, monkeypatch):
