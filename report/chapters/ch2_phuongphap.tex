@@ -1,7 +1,7 @@
 \chapter{PHƯƠNG PHÁP}
 \label{chap:method}
 
-Chương này mô tả toàn bộ pipeline theo thứ tự xử lý: tiền xử lý ảnh, phân tích hệ màu của biển, định vị biển số bằng đặc trưng cạnh và hình thái học, chấm điểm lại ứng viên bằng HOG và SVM tuyến tính, nắn biển về hình chữ nhật chuẩn bằng phép biến đổi phối cảnh, nhị phân hóa và tách ký tự. Dữ liệu, cách chia tập và các độ đo được trình bày ở Chương~\ref{chap:intro}; kết quả thí nghiệm ở Chương~\ref{chap:results}.
+Chương này mô tả toàn bộ pipeline theo thứ tự xử lý: tiền xử lý ảnh, phân tích hệ màu của biển, định vị biển số bằng đặc trưng cạnh và hình thái học, chấm điểm lại ứng viên bằng HOG và SVM tuyến tính, nắn biển về hình chữ nhật chuẩn bằng phép biến đổi phối cảnh, nhị phân hóa và tách ký tự. Các mục từ~\ref{sec:e1topipe} trở đi mô tả phần bổ sung ở cuối kỳ: đưa kết quả hệ màu vào pipeline, tách ký tự bằng khuôn 7 ô, nhận dạng ký tự, chọn giả thuyết và giao diện. Dữ liệu, cách chia tập và các độ đo được trình bày ở Chương~\ref{chap:intro}; kết quả thí nghiệm ở Chương~\ref{chap:results}.
 
 \section{Luồng xử lý}
 \label{sec:flow}
@@ -51,13 +51,13 @@ Mọi tham số của bước định vị phía sau (kernel hình thái, ngư�
 \section{Phân tích hệ màu}
 \label{sec:color}
 
-\textbf{Câu hỏi.} Kênh màu nào tách vùng biển khỏi phần còn lại của ảnh tốt nhất? Câu trả lời cho biết có nên định vị trên ảnh xám (như \code{localize\_edge} hiện tại) hay dùng thêm thông tin màu.
+\textbf{Câu hỏi.} Kênh màu nào tách vùng biển khỏi phần còn lại của ảnh tốt nhất? Câu trả lời cho biết có nên định vị trên ảnh xám (như \code{localize\_edge} ở giữa kỳ) hay dùng thêm thông tin màu.
 
 \textbf{Cách đo.} Với mỗi ảnh tune, tính histogram chuẩn hóa 64 bin của từng kênh trong bbox biển thật ($p$) và trên phần ảnh còn lại ($q$). Độ tách là khoảng cách Bhattacharyya
 \[
 D(p,q)=\sqrt{1-\sum_{i}\sqrt{p_i\,q_i}},
 \]
-bằng 0 khi hai phân bố trùng nhau và bằng 1 khi không chồng lấn. Bảy kênh được so sánh: ảnh xám, ba kênh HSV (H lấy trong $[0,180)$ theo quy ước OpenCV) và ba kênh Lab. Bảng~\ref{tab:e1} cho trung bình $D$ theo nhóm; E1 luôn chạy trên tune vì chỉ là phân tích dữ liệu, không chọn tham số cho pipeline.
+bằng 0 khi hai phân bố trùng nhau và bằng 1 khi không chồng lấn. Bảy kênh được so sánh: ảnh xám, ba kênh HSV (H lấy trong $[0,180)$ theo quy ước OpenCV) và ba kênh Lab. Bảng~\ref{tab:e1} cho trung bình $D$ theo nhóm; E1 luôn chạy trên tune, không dùng ảnh test. Cách kết quả này được đưa vào pipeline cuối kỳ được trình bày ở mục~\ref{sec:e1topipe}.
 
 \section{Định vị dựa trên cạnh (\code{edge})}
 \label{sec:edge}
@@ -207,3 +207,5 @@ Cả hai bộ tách nhận ảnh nhị phân (chữ trắng) và trả danh sác
 \par}
 
 \textbf{Projection.} Sau khi bỏ viền và ốc vít theo cùng luật, \code{split\_lines} chiếu theo hàng để tách dòng (CCPD chỉ có biển một dòng; trường hợp hai dòng được kiểm bằng test giả). Trong mỗi dòng, profile cột là số pixel trắng của từng cột; cột có ít nhất 10\% chiều cao dòng là trắng được coi là cột chữ. Các dải cột chữ cách nhau dưới 2 px được nối, dải hẹp được nối với dải kề (ký tự Hán vỡ), dải dưới 4 px bị bỏ. Dải rộng $\ge 1.7\,w_{\mathrm{med}}$ được cắt tại cột có ít pixel trắng nhất (``thung lũng'') trong khoảng $\pm 0.3\,w_{\mathrm{med}}$ quanh vị trí cắt dự kiến, thay vì cắt đều như CCA. Cuối cùng mỗi hộp được co theo chiều dọc về phần có chữ và lọc như CCA.
+
+\input{chapters/ch2b_cuoiky}

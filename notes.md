@@ -397,10 +397,10 @@ Plate acc theo nhóm, từ giá trị thấp đến cao:
 | Độ rộng biển (nhỏ → lớn) | 0.600 | 0.673 | 0.714 | 0.700 | +0.100 [−0.080, 0.280] |
 | Độ nghiêng (thẳng → nghiêng) | 0.760 | 0.694 | 0.653 | 0.580 | −0.180 [−0.360, 0.000] |
 | Mã sáng (tối → sáng) | 0.580 | 0.717 | 0.681 | 0.708 | +0.128 [−0.053, 0.315] |
-| **Mã mờ (mờ → nét)** | **0.380** | 0.755 | 0.780 | 0.775 | **+0.396 [0.215, 0.577]** |
+| **Mã mờ (mờ → nét)** | **0.380** | 0.755 | 0.780 | 0.776 | **+0.396 [0.215, 0.577]** |
 
 Nhận xét:
-- **Mã mờ là điều kiện duy nhất có khác biệt rõ trên tune.** Nhóm mờ nhất (mã ≤ 17) đọc đúng 0.38, ba nhóm còn lại ~0.77. Vẫn **tìm** được biển (R@1 0.900) nhưng tách hỏng (`ok` 0.300): mất ở khâu sau định vị.
+- **Mã mờ là điều kiện duy nhất có khác biệt rõ trên tune.** Nhóm mờ nhất (mã ≤ 17) đọc đúng 0.38, ba nhóm còn lại ~0.77. Vẫn **tìm** được biển ở phần lớn ảnh (cuối kỳ đầy đủ định vị đúng 42/50 = 0.840; R@1 0.900 là của ứng viên đầu, một giả thuyết) nhưng tách hỏng (`ok` 15/50 = 0.300): phần lớn mất ở khâu sau định vị. Chọn giả thuyết có lúc đổi sang ứng viên sai: toàn tune mất 10 ảnh định vị đúng, được 4 (183 → 177). Đọc đúng 19/50 = 15 + 7 (đọc đúng dù không `ok`: 6 lệch thước tách, 1 IoU < 0.5) − 3 (`ok` nhưng đọc sai).
 - Độ nghiêng: giảm đều qua 4 nhóm (0.76 → 0.58) nhưng CI chạm 0, trên tune chưa đủ chắc.
 - Cỡ biển và độ sáng: chưa thấy khác biệt rõ với ~50 ảnh / nhóm.
 - Các điều kiện đi cùng nhau, nên thử thêm hồi quy logistic plate acc theo cả 4 (chuẩn hoá, log mã mờ, CI bootstrap; script tạm, không trong repo): mã mờ 1.20 [0.79, 1.74], độ nghiêng −0.67 [−1.15, −0.33]; cỡ biển và độ sáng có CI chứa 0. Tức mờ và nghiêng vẫn liên quan khi tính chung.
@@ -460,6 +460,20 @@ Kết quả (trung vị px; ≤8 = tỉ lệ ảnh sai số ≤ 8 px):
 
 (train-ck 600 ảnh mẫu random_state 1, 561 top-1 đúng; fit lines được 82%.) db vẫn yếu (biển chói/tối, mặt nạ màu kém) và lines hơi tệ hơn minAreaRect ở db. Chưa đạt mục tiêu 8 px ở ALL nhưng đạt mức tối thiểu ≤ 11. Tác động thật lên tách ký tự đo ở C3d / Mốc 1.
 
+### Đo riêng mặt nạ kênh b của quad `lines`, 2026-12-23, Bích
+
+`python experiments/ablate_quad_mask.py` (tune, ~40 giây, `results/tables/quad_mask_tune.csv`). Cùng code hiện tại, một giả thuyết, chỉ đổi mặt nạ. Dùng để trả lời "E1 được vận dụng ở đâu, lợi bao nhiêu".
+
+| Cách tìm góc | fit được | góc trung vị (px) | plate acc [CI 95%] |
+|---|---|---|---|
+| approxpoly (giữa kỳ) | — | 12.9 | 0.434 [0.359, 0.505] |
+| lines, HSV cố định | 0.590 | 16.3 | 0.354 [0.288, 0.424] |
+| **lines, Otsu 255−b** | **0.863** | **8.4** | **0.586** [0.510, 0.652] |
+| lines, HSV, tắt bù viền | 0.590 | 15.0 | 0.379 [0.318, 0.444] |
+| lines, Otsu 255−b, tắt bù viền | 0.863 | 11.2 | 0.530 [0.460, 0.596] |
+
+Góc và fit tính trên 183 ảnh top-1 đúng. `LINES_OFFSET` hiệu chỉnh cho mặt nạ 255−b, nên có thêm hai dòng tắt bù. Phép so đổi cả kênh lẫn cách đặt ngưỡng, chưa tách riêng hai thứ. Khác các dòng HSV ở bảng C2a (11.2–14.4 px) vì ở đó gray-world tính trên vùng cắt và độ bù hiệu chỉnh riêng.
+
 ### Cuối kỳ C3a–C3c: khuôn 7 ô, `segment_template`, chọn kênh nhị phân, 2026-12-21, Bích
 
 Chỉ tune (198 ảnh), crop warp quad **gt** 220×70. Script: `experiments/check_channels.py` (bảng `results/tables/c3c_channels.csv`, hình `results/figures/c3a_template_overlay.png`).
@@ -504,6 +518,8 @@ Khớp với C3a đo độc lập trên tune (15.5, 45, 83.5, 111.5, 139.5, 167.
 | CCA | 0.475 | 0.520 |
 | projection | 0.520 | 0.581 |
 | template | 0.778 | **0.874** |
+
+Bảng kênh × bộ tách của C3c đo lại bằng thước E7 (2026-12-23, `check_channels.py`, CCA / projection / template): Otsu gray 0.520 / 0.581 / 0.874, adaptive gray 0.581 / 0.591 / **0.894**, Otsu S 0.106 / 0.136 / 0.535, Otsu 255−b 0.010 / 0.056 / 0.414. Adaptive hơn Otsu gray 4 ảnh ở template, chưa đủ để đổi mặc định.
 
 Template trúng theo ô, giữa kỳ → E7: ô 0 0.955 → 0.955, ô 1 0.949 → 0.955, ô 2 0.980 → 0.960 (giảm), ô 3 0.924 → 0.960, ô 4 0.909 → 0.949, ô 5 0.924 → 0.975, ô 6 0.854 → 0.924. Mốc 1 "tách gt ≥ 0.85" đạt khi chấm bằng thước E7 (0.874). Đây là sửa **thước đo**, không phải bộ tách: cả 3 bộ tách đều tăng. Khi so với số giữa kỳ phải dùng cùng một thước. Plate acc đầu-cuối không đổi vì OCR không dùng `position_hits`.
 

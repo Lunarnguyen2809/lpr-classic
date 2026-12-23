@@ -162,7 +162,7 @@ Quy tắc: thêm hàm mới (`localize_color`, `quad_color`, `segment_template`,
 
 | Ngày | Người | Việc | Xong khi |
 |---|---|---|---|
-| N12 T7 2/1 | chung | Báo cáo: phương pháp mới theo luồng mục 3; bảng `.tex` sinh từ CSV; quyền riêng tư giữ | ch2–ch3 xong |
+| N12 T7 2/1 | chung | Báo cáo: phương pháp mới theo luồng mục 3; bảng `.tex` sinh từ CSV; quyền riêng tư giữ. 23/12 (B): nháp phần của B ở `ch2b_cuoiky.tex`, `ch3b_cuoiky.tex`, xem `plan/bao-cao-cuoi-ki-b.md` | ch2–ch3 xong |
 | N12 | chung | Báo cáo: triage trước/sau, sensitivity, nhầm lẫn OCR, hạn chế, hướng phát triển | ch4 + kết luận xong |
 | N13 CN 3/1 | chung | Slide ≤ 20 chính theo luồng + 1 slide demo; notebook + `ketqua.txt`; zip < 5 MB + `pytest` pass | đủ file nộp |
 | N13 | chung | Review độc lập: CSV = báo cáo = slide = ketqua.txt; không code trong báo cáo/slide; tập lần 1 | danh sách lệch = 0 |

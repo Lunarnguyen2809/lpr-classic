@@ -1,0 +1,55 @@
+% Cuối kỳ, phần của Bích (B). Được \input ở cuối ch3_ketqua.tex.
+% \choso = ô chờ số test ở Mốc 3 (31/12). Điền từ results/tables/e10_*.csv và e11_*.csv, rồi xóa macro ở main.tex.
+
+\section{Kết quả cuối kỳ: đọc biển đầu-cuối (E10)}
+\label{sec:e10}
+
+E10 chạy ba cấu hình trên cùng một hàm pipeline: \emph{giữa kỳ + OCR} (định vị \code{edge\_svm}, góc \code{approxpoly}, tách CCA), \emph{cuối kỳ, một giả thuyết} và \emph{cuối kỳ đầy đủ} (có chọn giả thuyết). Cấu hình thứ nhất dùng OCR và ngưỡng từ chối của cuối kỳ, vì giữa kỳ chưa có bước đọc. Độ đo chính là tỉ lệ biển đọc đúng cả 7 ký tự trên mọi ảnh có biển, kèm khoảng tin cậy 95\% bằng bootstrap (Bảng~\ref{tab:e10}). Test-gk là 462 ảnh test giữa kỳ; test-ck là 1862 ảnh mới có biển.
+
+\begin{table}[htbp]
+\centering
+\caption[E10: đọc đúng trọn biển]{E10: tỉ lệ đọc đúng trọn biển [CI 95\%]. Cột ``Nhận'' và ``Đúng khi nhận'' tính trên tune, ngưỡng từ chối 0.5.}
+\label{tab:e10}
+\small
+\rowcolors{2}{white}{tablerowalt}
+\arrayrulecolor{tableheader}
+\begin{tabularx}{\textwidth}{p{3.1cm}CCCCC}
+\hline
+\rowcolor{tableheader} \tblhd{Cấu hình} & \tblhd{Tune ($n=198$)} & \tblhd{Nhận} & \tblhd{Đúng khi nhận} & \tblhd{Test-gk ($n=462$)} & \tblhd{Test-ck ($n=1862$)} \\
+\hline
+Giữa kỳ + OCR & 0.278 [0.217, 0.343] & 0.328 & 0.831 & \choso & \choso \\
+Cuối kỳ, một giả thuyết & 0.586 [0.510, 0.652] & 0.626 & 0.911 & \choso & \choso \\
+Cuối kỳ đầy đủ & 0.672 [0.606, 0.737] & 0.753 & 0.879 & \choso & \choso \\
+\hline
+\end{tabularx}
+\end{table}
+
+Số trên tune lạc quan vì khuôn 7 ô, ngưỡng từ chối và cấu hình chọn giả thuyết đều được chọn trên tập này; kết luận chính dựa vào hai cột test. Chọn giả thuyết làm tăng số biển đọc đúng nhưng giảm nhẹ tỉ lệ đúng trên các ảnh được nhận (0.911 xuống 0.879), vì lấy độ tin cậy lớn nhất trong nhiều lần đọc đẩy độ tin cậy lên cả ở những ảnh đọc sai.
+
+\textbf{Báo nhầm.} Test-ck có thêm 150 ảnh không có biển. Tỉ lệ ảnh mà pipeline vẫn trả một chuỗi được nhận là \choso.
+
+\section{Độ nhạy theo điều kiện ảnh (E11)}
+\label{sec:e11}
+
+E11 chia ảnh thành bốn nhóm theo tứ phân vị của từng điều kiện: bề rộng biển, độ nghiêng, độ sáng và độ mờ. Độ nghiêng tính từ bốn góc thật, vì mã nghiêng của CCPD dùng cả 0 và 90 cho biển thẳng nên không xếp thứ tự được; độ sáng và độ mờ dùng mã có sẵn của CCPD.
+
+\begin{table}[htbp]
+\centering
+\caption[E11: độ nhạy theo điều kiện ảnh]{E11: tỉ lệ đọc đúng trọn biển ở nhóm thấp nhất và cao nhất của mỗi điều kiện. Chênh lệch là nhóm cao trừ nhóm thấp [CI 95\%], tune $n=198$.}
+\label{tab:e11}
+\small
+\rowcolors{2}{white}{tablerowalt}
+\arrayrulecolor{tableheader}
+\begin{tabularx}{\textwidth}{p{4.1cm}CCp{3.8cm}C}
+\hline
+\rowcolor{tableheader} \tblhd{Điều kiện} & \tblhd{Nhóm thấp} & \tblhd{Nhóm cao} & \tblhd{Chênh lệch, tune} & \tblhd{Chênh lệch, test-ck} \\
+\hline
+Bề rộng biển (nhỏ, lớn) & 0.600 & 0.700 & $+0.100$ [$-0.080$, 0.280] & \choso \\
+Độ nghiêng (thẳng, nghiêng) & 0.760 & 0.580 & $-0.180$ [$-0.360$, 0.000] & \choso \\
+Độ sáng (tối, sáng) & 0.580 & 0.708 & $+0.128$ [$-0.053$, 0.315] & \choso \\
+Độ mờ (mờ, nét) & 0.380 & 0.776 & $+0.396$ [0.215, 0.577] & \choso \\
+\hline
+\end{tabularx}
+\end{table}
+
+Trên tune, chỉ độ mờ cho khác biệt rõ (Bảng~\ref{tab:e11}). Ở nhóm mờ nhất, biển vẫn được tìm thấy ở phần lớn ảnh: cấu hình đầy đủ định vị đúng 42/50 ảnh (0.840), nhưng chỉ 15/50 (0.300) vừa định vị đúng vừa tách đúng 7/7. Phần lớn ảnh mất ở sau bước định vị. Con số 0.840 thấp hơn Recall@1 của ứng viên đứng đầu (0.900) vì bước chọn giả thuyết đôi khi đổi sang ứng viên sai; trên toàn tune nó làm mất 10 ảnh định vị đúng và thêm được 4. Tỉ lệ đọc đúng (19/50, 0.380) cao hơn 0.300 vì có 7 ảnh đọc đúng cả biển dù không đạt tiêu chí định vị và tách (6 ảnh lệch thước tách, 1 ảnh IoU dưới 0.5), còn 3 ảnh đạt tiêu chí đó lại đọc sai. Tuy vậy chưa thể nói mờ là nguyên nhân: 28 trong 50 ảnh của nhóm này thuộc các nhóm khó. Chỉ xét ảnh \code{base}, tỉ lệ đọc đúng là 0.773 ở ảnh mờ ($n=22$) so với 0.859 ở ảnh còn lại ($n=128$), chênh ít hơn nhiều. Nhận xét chính thức chờ test-ck: \choso.

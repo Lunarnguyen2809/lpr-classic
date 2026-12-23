@@ -5,12 +5,15 @@ Cấu trúc:
 - `main.tex`: preamble theo mẫu HUS (extbook 13pt, T5, babel vietnamese, mathptmx), trang bìa, xác nhận, mục lục, danh mục hình và bảng, `\include` các chương, tài liệu tham khảo (`thebibliography`). Thông tin bìa (môn, giảng viên, học kỳ, tên và MSSV) khai báo bằng macro ở đầu file.
 - `chapters/ch1_gioithieu.tex`: bài toán, dữ liệu, chia tập, độ đo.
 - `chapters/ch2_phuongphap.tex`: phương pháp theo thứ tự pipeline (tiền xử lý, phân tích hệ màu, định vị, HOG + SVM, nắn phối cảnh, nhị phân hóa, tách ký tự).
+- `chapters/ch2b_cuoiky.tex` (cuối kỳ, B; `\input` ở cuối ch2): từ E1 đến pipeline, khuôn 7 ô, OCR, chọn giả thuyết và ngưỡng từ chối, giao diện.
 - `chapters/ch3_ketqua.tex`: kết quả thực nghiệm E1 đến E8 (E8 chỉ định tính).
+- `chapters/ch3b_cuoiky.tex` (cuối kỳ, B; `\input` ở cuối ch3): E10 đầu-cuối, E11 độ nhạy. Ô `\choso` (chữ đỏ "[chờ test]") điền sau Mốc 3; tìm còn sót bằng `grep -rn choso report/`.
 - `chapters/ch4_thaoluan.tex`: phân tích lỗi (triage), quan sát định tính, thảo luận, hạn chế, hướng cải thiện.
 - `chapters/ketluan.tex`: kết luận.
 - `tables/*.tex`: bảng sinh tự động từ CSV (mỗi file là một môi trường `table` đầy đủ: caption, label, hàng tiêu đề xanh chữ trắng đậm).
 - `figures/`, `image/HUS.png`: hình và logo (`e1_hist.png`, `e5_binarize.jpg`, `e6_segment.jpg` là hình E1, E5, E6).
 - `make_figures.py`: sinh `tables/*.tex` và `figures/e3_subset_r1.png`.
+- `make_ck_figures.py`: sinh `figures/ck_template_profile.png` (cần `src` và ảnh tune): `PYTHONPATH=src python report/make_ck_figures.py report`.
 - `check_tex.py`: kiểm tra nhanh (gói chỉ dành cho XeLaTeX như `fontspec`, ký tự Unicode không an toàn với T5, cân bằng `\begin`/`\end`, ngoặc, đường dẫn `\input`/`\include`/`\includegraphics`, `\ref`/`\cite` có đích, ký tự `_ # % &` chưa escape, macro cần gói).
 
 ## Biên dịch trên Overleaf
