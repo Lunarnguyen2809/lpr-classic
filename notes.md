@@ -397,10 +397,10 @@ Plate acc theo nhóm, từ giá trị thấp đến cao:
 | Độ rộng biển (nhỏ → lớn) | 0.600 | 0.673 | 0.714 | 0.700 | +0.100 [−0.080, 0.280] |
 | Độ nghiêng (thẳng → nghiêng) | 0.760 | 0.694 | 0.653 | 0.580 | −0.180 [−0.360, 0.000] |
 | Mã sáng (tối → sáng) | 0.580 | 0.717 | 0.681 | 0.708 | +0.128 [−0.053, 0.315] |
-| **Mã mờ (mờ → nét)** | **0.380** | 0.755 | 0.780 | 0.775 | **+0.396 [0.215, 0.577]** |
+| **Mã mờ (mờ → nét)** | **0.380** | 0.755 | 0.780 | 0.776 | **+0.396 [0.215, 0.577]** |
 
 Nhận xét:
-- **Mã mờ là điều kiện duy nhất có khác biệt rõ trên tune.** Nhóm mờ nhất (mã ≤ 17) đọc đúng 0.38, ba nhóm còn lại ~0.77. Vẫn **tìm** được biển (R@1 0.900) nhưng tách hỏng (`ok` 0.300): mất ở khâu sau định vị.
+- **Mã mờ là điều kiện duy nhất có khác biệt rõ trên tune.** Nhóm mờ nhất (mã ≤ 17) đọc đúng 0.38, ba nhóm còn lại ~0.77. Vẫn **tìm** được biển ở phần lớn ảnh (cuối kỳ đầy đủ định vị đúng 42/50 = 0.840; R@1 0.900 là của ứng viên đầu, một giả thuyết) nhưng tách hỏng (`ok` 15/50 = 0.300): phần lớn mất ở khâu sau định vị. Chọn giả thuyết có lúc đổi sang ứng viên sai: toàn tune mất 10 ảnh định vị đúng, được 4 (183 → 177). Đọc đúng 19/50 = 15 + 7 (đọc đúng dù không `ok`: 6 lệch thước tách, 1 IoU < 0.5) − 3 (`ok` nhưng đọc sai).
 - Độ nghiêng: giảm đều qua 4 nhóm (0.76 → 0.58) nhưng CI chạm 0, trên tune chưa đủ chắc.
 - Cỡ biển và độ sáng: chưa thấy khác biệt rõ với ~50 ảnh / nhóm.
 - Các điều kiện đi cùng nhau, nên thử thêm hồi quy logistic plate acc theo cả 4 (chuẩn hoá, log mã mờ, CI bootstrap; script tạm, không trong repo): mã mờ 1.20 [0.79, 1.74], độ nghiêng −0.67 [−1.15, −0.33]; cỡ biển và độ sáng có CI chứa 0. Tức mờ và nghiêng vẫn liên quan khi tính chung.
