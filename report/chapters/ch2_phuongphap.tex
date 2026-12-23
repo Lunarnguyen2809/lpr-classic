@@ -143,7 +143,7 @@ Các ngưỡng này được chọn bằng cách quét trên tập tune (Phụ l
   \item \textbf{Mẫu dương.} Crop bbox thật của 198 ảnh tune.
   \item \textbf{Mẫu âm.} Với mỗi mẫu dương lấy 3 mẫu âm: ưu tiên ứng viên sai của \code{localize\_edge} có IoU với bbox thật dưới 0.3, nếu thiếu thì bù bằng vùng ngẫu nhiên (rộng 8--45\% chiều rộng ảnh, tỉ lệ cạnh trong \code{aspect}, IoU dưới 0.3). Tổng cộng 198 dương và 594 âm.
   \item \textbf{Bộ phân loại.} SVM tuyến tính \cite{svm} (\code{LinearSVC}, $C=1$, seed 42). Điểm của ứng viên là giá trị hàm quyết định; các ứng viên được sắp giảm dần theo điểm này. Không dùng ngưỡng điểm để loại ứng viên, nhằm tính được Recall@$k$.
-  \item \textbf{Kiểm chứng chéo.} 5 fold phân tầng trên tập mẫu của tune để ước lượng chất lượng phân loại patch.
+  \item \textbf{Kiểm chứng chéo.} 5 fold trên tập mẫu của tune, chia theo ảnh: mọi patch cắt từ một ảnh nằm trong cùng một fold, và mỗi fold huấn luyện lại SVM từ đầu. Kết quả là F1 của việc phân loại patch, khác với F1 định vị trên ảnh ở mục~\ref{sec:e3}.
 \end{itemize}
 Thuật toán~\ref{alg:svm} tóm tắt huấn luyện và chấm điểm lại.
 

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Iterable
 
 import cv2
 import joblib
@@ -94,6 +94,15 @@ def build_patch_dataset(records: list[PlateRecord], cfg: dict) -> tuple[np.ndarr
     Raise ValueError nếu có record không thuộc split tune. Ngẫu nhiên dùng cfg["seed"]
     (mỗi ảnh một generator riêng seed + chỉ số) nên kết quả lặp lại được.
     """
+    X, y, _ = build_patch_dataset_grouped(records, cfg)
+    return X, y
+
+
+def build_patch_dataset_grouped(records: list[PlateRecord], cfg: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Như build_patch_dataset, thêm groups = image_id của ảnh mà từng patch được cắt ra (shape (N,)).
+
+    groups dùng cho cross_validate_by_image, để mọi patch của một ảnh nằm trong cùng một fold.
+    """
     bad = [r.image_id for r in records if r.split != "tune"]
     if bad:
         raise ValueError(f"build_patch_dataset chỉ nhận split tune, gặp {len(bad)} record khác: {bad[:3]}")
@@ -102,6 +111,7 @@ def build_patch_dataset(records: list[PlateRecord], cfg: dict) -> tuple[np.ndarr
     aspect = tuple(cfg["localize"]["aspect_range"])  # cùng dải với localize_edge
     feats: list[np.ndarray] = []
     labels: list[int] = []
+    groups: list[str] = []
     for i, r in enumerate(records):
         img = read_image(r.path)
         gray = _to_gray(img)
@@ -110,6 +120,7 @@ def build_patch_dataset(records: list[PlateRecord], cfg: dict) -> tuple[np.ndarr
             continue
         feats.append(extract_hog(pos, cfg))
         labels.append(1)
+        groups.append(r.image_id)
         neg_boxes: list[BBox] = []
         for c in localize_edge(img, cfg):  # đã sắp theo điểm giảm dần
             if len(neg_boxes) >= n_neg:
@@ -123,9 +134,39 @@ def build_patch_dataset(records: list[PlateRecord], cfg: dict) -> tuple[np.ndarr
             if patch is not None:
                 feats.append(extract_hog(patch, cfg))
                 labels.append(0)
+                groups.append(r.image_id)
     if not feats:
         raise ValueError("không dựng được mẫu nào")
-    return np.stack(feats), np.asarray(labels, dtype=np.int64)
+    return np.stack(feats), np.asarray(labels, dtype=np.int64), np.asarray(groups)
+
+
+def _make_svm(cfg: dict) -> "LinearSVC":
+    from sklearn.svm import LinearSVC
+
+    return LinearSVC(C=float(cfg["hog_svm"]["C"]), random_state=int(cfg.get("seed", 42)), max_iter=10000)
+
+
+def _cv_metrics(X: np.ndarray, y: np.ndarray, splits: Iterable[tuple[np.ndarray, np.ndarray]], cfg: dict) -> dict:
+    """Với mỗi (train, validation) trong splits: huấn luyện lại SVM rồi chấm patch validation. Output: dict CV của train_svm."""
+    from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score
+
+    folds: list[dict] = []
+    for tr, te in splits:
+        pred = _make_svm(cfg).fit(X[tr], y[tr]).predict(X[te])
+        folds.append({
+            "accuracy": float(accuracy_score(y[te], pred)),
+            "precision": float(precision_score(y[te], pred, zero_division=0)),
+            "recall": float(recall_score(y[te], pred, zero_division=0)),
+            "f1": float(f1_score(y[te], pred, zero_division=0)),
+        })
+    cv: dict = {"n_splits": len(folds), "n_samples": int(len(y)),
+                "n_pos": int((y == 1).sum()), "n_neg": int((y == 0).sum())}
+    for m in ("accuracy", "precision", "recall", "f1"):
+        vals = np.array([f[m] for f in folds])
+        cv[m] = float(vals.mean())
+        cv[m + "_std"] = float(vals.std())
+    cv["folds"] = folds
+    return cv
 
 
 def train_svm(X: np.ndarray, y: np.ndarray, cfg: dict) -> tuple["LinearSVC", dict]:
@@ -135,36 +176,39 @@ def train_svm(X: np.ndarray, y: np.ndarray, cfg: dict) -> tuple["LinearSVC", dic
     Dict CV: {"n_splits", "n_samples", "n_pos", "n_neg", "accuracy", "precision", "recall", "f1"
     (trung bình các fold), "<metric>_std", "folds": [dict metric từng fold]}.
     CV dùng StratifiedKFold(5, shuffle=True, random_state=cfg["seed"]); model cuối fit trên toàn bộ X.
+    CV này chia theo PATCH: patch của một ảnh có thể nằm ở cả hai phía. Số để báo cáo lấy từ cross_validate_by_image.
     """
-    from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score
     from sklearn.model_selection import StratifiedKFold
-    from sklearn.svm import LinearSVC
 
-    seed = int(cfg.get("seed", 42))
-    C = float(cfg["hog_svm"]["C"])
+    skf = StratifiedKFold(n_splits=5, shuffle=True, random_state=int(cfg.get("seed", 42)))
+    return _make_svm(cfg).fit(X, y), _cv_metrics(X, y, skf.split(X, y), cfg)
 
-    def make() -> "LinearSVC":
-        return LinearSVC(C=C, random_state=seed, max_iter=10000)
 
-    n_splits = 5
-    skf = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=seed)
-    folds: list[dict] = []
-    for tr, te in skf.split(X, y):
-        pred = make().fit(X[tr], y[tr]).predict(X[te])
-        folds.append({
-            "accuracy": float(accuracy_score(y[te], pred)),
-            "precision": float(precision_score(y[te], pred, zero_division=0)),
-            "recall": float(recall_score(y[te], pred, zero_division=0)),
-            "f1": float(f1_score(y[te], pred, zero_division=0)),
-        })
-    cv: dict = {"n_splits": n_splits, "n_samples": int(len(y)),
-                "n_pos": int((y == 1).sum()), "n_neg": int((y == 0).sum())}
-    for m in ("accuracy", "precision", "recall", "f1"):
-        vals = np.array([f[m] for f in folds])
-        cv[m] = float(vals.mean())
-        cv[m + "_std"] = float(vals.std())
-    cv["folds"] = folds
-    return make().fit(X, y), cv
+def image_folds(y: np.ndarray, groups: np.ndarray, seed: int,
+                n_splits: int = 5) -> list[tuple[np.ndarray, np.ndarray]]:
+    """Chia fold theo ẢNH: mọi patch cùng groups nằm trọn một phía. Output: list (chỉ số train, chỉ số validation).
+
+    Xáo thứ tự ảnh bằng seed rồi giao cho GroupKFold, nên lặp lại được và không phụ thuộc thứ tự nhóm trong splits.csv.
+    Raise ValueError nếu groups lệch độ dài với y, hoặc có ít ảnh hơn n_splits.
+    """
+    from sklearn.model_selection import GroupKFold
+
+    if len(groups) != len(y):
+        raise ValueError(f"groups có {len(groups)} phần tử, y có {len(y)}")
+    names, idx = np.unique(groups, return_inverse=True)
+    shuffled = np.random.default_rng(seed).permutation(len(names))[idx]
+    return list(GroupKFold(n_splits=n_splits).split(np.zeros(len(y)), y, groups=shuffled))
+
+
+def cross_validate_by_image(X: np.ndarray, y: np.ndarray, groups: np.ndarray, cfg: dict,
+                            seed: int | None = None) -> dict:
+    """Kiểm chứng chéo 5 fold chia theo ảnh (groups từ build_patch_dataset_grouped), mỗi fold huấn luyện lại từ đầu.
+
+    Output: dict CV như train_svm, thêm "n_images". Đây là F1 phân loại PATCH, không phải F1 định vị trên ảnh.
+    seed mặc định cfg["seed"], chỉ đổi cách chia fold.
+    """
+    folds = image_folds(y, groups, int(cfg.get("seed", 42)) if seed is None else seed)
+    return {**_cv_metrics(X, y, folds, cfg), "n_images": int(len(np.unique(groups)))}
 
 
 def save_model(model, path: str) -> None:
