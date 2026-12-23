@@ -82,3 +82,22 @@ def test_channel_ranking_sorted(monkeypatch):
 def test_channel_ranking_empty():
     df = ca.channel_ranking([], CHANNELS)
     assert df.empty and list(df.columns) == ["channel", "mean_separability", "std"]
+
+
+def test_quad_and_ring_masks():
+    quad = np.array([[40, 40], [120, 40], [120, 60], [40, 60]], np.float32)
+    inside, ring = ca.quad_mask((100, 160), quad), ca.ring_mask((100, 160), quad, 0.25)
+    assert inside[50, 80] and not inside[30, 80]
+    assert not (inside & ring).any()
+    assert ring[37, 80] and not ring[30, 80]                       # vành dày 0.25 × 20 = 5 px
+    tilted = np.array([[40, 40], [120, 60], [120, 80], [40, 60]], np.float32)
+    assert not ca.quad_mask((100, 160), tilted)[75, 45]            # góc của bbox ngang không thuộc biển
+
+
+def test_region_separability_bounds():
+    ch = np.zeros((10, 10), np.uint8)
+    a = np.zeros((10, 10), bool)
+    a[:, :5] = True
+    assert ca.region_separability(ch, "b", a, ~a) == pytest.approx(0.0)
+    ch[a] = 200
+    assert ca.region_separability(ch, "b", a, ~a) == pytest.approx(1.0)

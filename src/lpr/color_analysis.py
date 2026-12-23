@@ -2,12 +2,13 @@
 """Phân tích khả năng tách biển/nền của từng kênh màu (SPEC mục 8.5, thí nghiệm E1)."""
 from __future__ import annotations
 
+import cv2
 import numpy as np
 import pandas as pd
 
 from lpr.io_utils import read_image
 from lpr.preprocess import get_channel
-from lpr.types import BBox, PlateRecord
+from lpr.types import BBox, PlateRecord, Quad
 
 # OpenCV lưu H trong [0, 180), các kênh còn lại trong [0, 256). Dùng đúng dải để bin không bị trống nửa.
 CHANNEL_RANGE = {"H": (0, 180)}
@@ -95,3 +96,28 @@ def channel_ranking(records: list[PlateRecord], channels: list[str]) -> pd.DataF
     g = df.groupby("channel")["separability"]
     out = pd.DataFrame({"mean_separability": g.mean(), "std": g.std(ddof=0)}).reset_index()
     return out.sort_values("mean_separability", ascending=False, ignore_index=True)
+
+
+# --- Cuối kỳ: mặt nạ đa giác, viền sát biển, vùng dễ nhầm (góp ý của thầy cho E1) ---
+
+def quad_mask(shape: tuple[int, int], quad: Quad) -> np.ndarray:
+    """Mặt nạ bool của tứ giác biển thật (không ôm nền ở biển nghiêng như bbox)."""
+    m = np.zeros(shape[:2], np.uint8)
+    cv2.fillConvexPoly(m, np.round(np.asarray(quad)).astype(np.int32), 1)
+    return m > 0
+
+
+def ring_mask(shape: tuple[int, int], quad: Quad, ratio: float = 0.25) -> np.ndarray:
+    """Vành hẹp sát ngoài biển: giãn tứ giác thêm ratio × chiều cao biển mỗi phía, trừ phần biển."""
+    q = np.asarray(quad, dtype=np.float32)
+    height = (np.linalg.norm(q[3] - q[0]) + np.linalg.norm(q[2] - q[1])) / 2
+    k = 2 * max(1, int(round(ratio * height))) + 1
+    inside = quad_mask(shape, quad)
+    big = cv2.dilate(inside.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k))) > 0
+    return big & ~inside
+
+
+def region_separability(channel: np.ndarray, name: str, a: np.ndarray, b: np.ndarray, bins: int = 64) -> float:
+    """Độ tách của một kênh (tên name) giữa hai vùng bool a và b."""
+    rng = CHANNEL_RANGE.get(name, DEFAULT_RANGE)
+    return separability(_norm_hist(channel[a], bins, rng), _norm_hist(channel[b], bins, rng))

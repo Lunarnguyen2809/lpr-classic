@@ -191,6 +191,10 @@ lpr-classic/
 │   ├── train_ranker.py          # (cuối kỳ) huấn luyện bộ xếp hạng ứng viên trên train-ck
 │   ├── calibrate_quad.py        # (cuối kỳ) hiệu chỉnh lệch góc quad lines trên train-ck
 │   ├── ablate_quad_mask.py      # (cuối kỳ) đo riêng mặt nạ kênh b khi tìm 4 góc, tune
+│   ├── color_regions.py         # (cuối kỳ) E1 với tứ giác biển thật và 3 loại nền, b so với H, tune
+│   ├── regrade_midterm.py       # (cuối kỳ) chấm lại số giữa kỳ có đòi định vị đúng, từ dự đoán đã lưu
+│   ├── check_ruler.py           # (cuối kỳ) thước khuôn so với hộp gán tay 2D trên 30 biển
+│   ├── check_polarity.py        # (cuối kỳ) tỉ lệ đoán sai cực tính trên tune
 │   ├── calibrate_char_template.py # (cuối kỳ) E7: đo lại thước chấm tách ký tự trên train-ck
 │   ├── train_ocr.py             # (cuối kỳ) huấn luyện + đo OCR template / kNN trên data/chars
 │   ├── eval_plate_ocr.py        # (cuối kỳ) tách + OCR đầu-cuối trên tune, crop gt / pred, ngưỡng từ chối
@@ -215,7 +219,7 @@ lpr-classic/
 Tham số đọc từ `config/default.yaml`. Mọi tham số và lựa chọn phương pháp đều chọn trên tập tune; tập test chỉ dùng để báo cáo.
 
 ```bash
-# 1. Kiểm tra cài đặt (307 test, không cần dữ liệu)
+# 1. Kiểm tra cài đặt (318 test, không cần dữ liệu)
 pytest -q
 python experiments/run_all.py --list
 
@@ -238,6 +242,8 @@ python experiments/triage_failures.py
 ```
 
 Chạy riêng một thí nghiệm: `python experiments/run_all.py --exp <tên>`, thêm `--split tune` hoặc `--limit N` nếu cần. `--split test_ck` chạy trên tập test cuối kỳ (2012 ảnh, bỏ 150 ảnh không biển); theo plan chỉ chạy **một lần** ở Mốc 3. Bảng định vị có thêm CI 95% của R@1 và R@1 theo IoU đa giác; bảng tách ký tự có CI của all_correct.
+
+Bảng E4, E5, E6 có hai loại số: `count_match`, `pos*`, `all_correct` chỉ chấm trên crop (để chẩn đoán từng khâu); `e2e_*` tính cả quy trình, ảnh định vị sai (IoU < 0.5) là hỏng. E10 có `plate_acc` (đọc đúng cả biển) và `plate_loc_acc` (đọc đúng và định vị đúng). Dự đoán từng ảnh của lần chạy test giữa kỳ, đã rút gọn: `report/data/gk_test_per_image.csv`.
 
 | Mã | `--exp` | Nội dung | Kết quả (trong `results/`) |
 |---|---|---|---|

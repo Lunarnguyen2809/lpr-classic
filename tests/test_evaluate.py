@@ -2,11 +2,13 @@ import pytest
 
 from lpr.config import load_config
 from lpr.evaluate import (
+    boxes_to_image,
     char_box_prf,
     count_match,
     iou,
     iou_1d,
     match_detections,
+    match_quads,
     position_hits,
     prf,
     template_intervals,
@@ -199,3 +201,31 @@ def test_bootstrap_ci():
     assert m == 0.8 and lo < 0.8 < hi and 0.7 < lo and hi < 0.9
     assert bootstrap_ci([1, 0, 1]) == bootstrap_ci([1, 0, 1])  # cùng seed
     assert all(np.isnan(x) for x in bootstrap_ci([]))
+
+
+def test_position_hits_ignores_y_but_2d_boxes_do_not(cfg):
+    """Giới hạn của thước khuôn: hộp nằm sai hàng vẫn trúng 7/7, còn khớp hộp hai chiều thì 0/7."""
+    gt = [CharBox(round(a), 35, round(b), 65) for a, b in template_intervals(cfg)]
+    high = [CharBox(c.x1, 5, c.x2, 35) for c in gt]
+    assert all(position_hits(high, cfg))
+    assert char_box_prf(high, gt, 0.5)["f1"] == 0.0
+
+
+def test_boxes_to_image_inverts_warp_and_compares_two_crops():
+    """Cùng một ký tự nhìn từ hai crop khác nhau: đưa về ảnh gốc thì trùng, để nguyên thì lệch."""
+    size = (220, 70)
+    full = np.array([[100, 50], [319, 50], [319, 119], [100, 119]], np.float32)
+    box = CharBox(20, 10, 40, 60)
+    q = boxes_to_image([box], full, size)[0]
+    assert q == pytest.approx(np.array([[120, 60], [140, 60], [140, 110], [120, 110]]), abs=1e-3)
+    shifted = full + np.array([15, 0], np.float32)                 # crop dự đoán lệch 15 px
+    seen = CharBox(5, 10, 25, 60)                                  # cùng ký tự đó trên crop lệch
+    assert match_quads(boxes_to_image([seen], shifted, size), [q], 0.9) == (1, 0, 0)
+    assert iou((5, 10, 25, 60), (20, 10, 40, 60)) < 0.5
+    assert boxes_to_image([], full, size) == []
+
+
+def test_match_quads_one_to_one():
+    a = np.array([[0, 0], [10, 0], [10, 10], [0, 10]], np.float32)
+    assert match_quads([a, a], [a], 0.5) == (1, 1, 0)              # hai hộp trùng nhau chỉ được tính một
+    assert match_quads([a], [a, a + 50], 0.5) == (1, 0, 1)

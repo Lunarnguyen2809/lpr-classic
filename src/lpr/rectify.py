@@ -282,3 +282,9 @@ def corner_error(pred: Quad, gt: Quad) -> float:
     """Trung bình khoảng cách Euclid giữa 4 góc tương ứng của hai quad (pixel)."""
     p, g = order_quad(pred), order_quad(gt)
     return float(np.linalg.norm(p - g, axis=1).mean())
+
+
+def plate_diag(quad: Quad) -> float:
+    """Đường chéo biển (pixel): trung bình TL–BR và TR–BL. Dùng để chuẩn hóa corner_error theo cỡ biển."""
+    q = order_quad(quad)
+    return float((np.linalg.norm(q[2] - q[0]) + np.linalg.norm(q[3] - q[1])) / 2)

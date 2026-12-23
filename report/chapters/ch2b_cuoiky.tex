@@ -78,7 +78,7 @@ Nhị phân hóa ký tự & Otsu trên S hoặc $255-b$ thay cho ảnh xám & t�
 \end{tabularx}
 \end{table}
 
-Phép so này đổi đồng thời kênh màu và cách đặt ngưỡng (Otsu thích nghi thay cho ngưỡng cố định), nên chưa tách được phần đóng góp của riêng kênh b.
+Phép so này đổi đồng thời kênh màu và cách đặt ngưỡng (Otsu thích nghi thay cho ngưỡng cố định), nên chưa tách được phần đóng góp của riêng kênh b. Lý do chọn b cho bước này nằm ở Bảng~\ref{tab:e1regions}: ở vành hẹp sát biển, đúng nơi cần tìm cạnh, b tách tốt hơn H (0.649 so với 0.603), dù trên cả ảnh hai kênh ngang nhau.
 
 \textbf{Vì sao không dùng cho nhị phân hóa.} E1 đo độ tách giữa \emph{biển} và \emph{phần ngoài biển}, còn nhị phân hóa cần tách \emph{ký tự} khỏi \emph{nền biển}. Trên kênh S và $255-b$, chữ trắng, viền trắng và ốc vít đều khác nền xanh như nhau, nên viền dính vào chữ. Kết quả đo ở Bảng~\ref{tab:channels} xác nhận: kênh tốt cho câu hỏi này không tốt cho câu hỏi kia, và bước nhị phân hóa giữ ảnh xám.
 
@@ -174,7 +174,7 @@ Theo Bảng~\ref{tab:ocrcmp}, SVM tốt hơn kNN khi biển được nắn bằn
 
 \textbf{Độ tin cậy.} Một biển chỉ đúng khi cả 7 ký tự đúng, nên độ tin cậy của biển là xác suất nhỏ nhất trong 7 ký tự.
 
-\textbf{Chọn giả thuyết.} Nắn lệch là nguồn lỗi lớn nhất sau định vị: trên tune có 34 ảnh định vị đúng, đọc đúng với góc thật nhưng đọc sai với góc dự đoán. Thay vì tin một bộ bốn góc duy nhất, pipeline thử tối đa 6 giả thuyết: 2 ứng viên đứng đầu, mỗi ứng viên nắn theo 3 cách (\code{lines}, \code{approxpoly}, \code{minarearect}), rồi giữ kết quả có độ tin cậy cao nhất (Thuật toán~\ref{alg:hyp}). Giả thuyết sau chỉ thay giả thuyết đang giữ khi hơn ít nhất 0.05, và quá trình dừng sớm khi độ tin cậy đạt 0.9. Trên tune, tỉ lệ đọc đúng trọn biển tăng từ 0.586 lên 0.672; phần lớn mức tăng đến từ việc thử nhiều cách nắn (0.662 với một ứng viên và ba cách nắn). Trung bình mỗi ảnh chạy 3.41 giả thuyết.
+\textbf{Chọn giả thuyết.} Kết quả đọc nhạy với bốn góc: trên tune có 34 ảnh định vị đúng, đọc đúng với góc thật nhưng đọc sai với góc dự đoán. Thay vì tin một bộ bốn góc duy nhất, pipeline thử tối đa 6 giả thuyết: 2 ứng viên đứng đầu, mỗi ứng viên nắn theo 3 cách (\code{lines}, \code{approxpoly}, \code{minarearect}), rồi giữ kết quả có độ tin cậy cao nhất (Thuật toán~\ref{alg:hyp}). Giả thuyết sau chỉ thay giả thuyết đang giữ khi hơn ít nhất 0.05, và quá trình dừng sớm khi độ tin cậy đạt 0.9. Trên tune, tỉ lệ đọc đúng trọn biển tăng từ 0.586 lên 0.672; phần lớn mức tăng đến từ việc thử nhiều cách nắn (0.662 với một ứng viên và ba cách nắn). Trung bình mỗi ảnh chạy 3.41 giả thuyết.
 
 \begin{algorithm}[htbp]
 \caption{Đọc biển bằng nhiều giả thuyết}
