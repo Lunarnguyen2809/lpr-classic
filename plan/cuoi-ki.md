@@ -154,7 +154,7 @@ Lịch 14 ngày ban đầu, các ngày từ Mốc 3 trở đi đã dời theo h�
 
 | Ngày | Người | Việc | Xong khi |
 |---|---|---|---|
-| tối 25/12 | chung | ◆ **Mốc 3: khoá code + config**, chạy test **một lần**: E3–E11 + triage mới + `check_ruler.py --final` (hộp 2D trên 30 biển) | CSV trong `results/tables`, tag `v-final-run` |
+| tối 25/12 | chung | ◆ **Mốc 3: khoá code + config**, chạy test **một lần**: E3–E11 + triage mới + `check_ruler.py --final` (hộp 2D trên 30 biển). Mỗi tập test một config: `test_gk.yaml`, `test_ck.yaml`. Triage chưa nhận test-ck, phải thêm ở #66 trước | CSV trong `results/test_gk`, `results/test_ck`; `ruler_*.csv` của `check_ruler.py` trong `results/tables`; tag `v-final-run` |
 | N10 | B | ✅ **C6a** `run_all.py --exp sensitivity` (E11, làm sớm 23/12): R@1, `ok`, plate acc theo độ rộng biển px, độ nghiêng (tính từ quad vì mã CCPD không xếp thứ tự được), mã sáng, mã mờ (tứ phân vị) + CI. Mốc 3: chạy lại sau E10 trên test | ✅ 4 hình trên tune; nhóm mờ nhất 0.38 so với ~0.77 (lẫn với nhóm ảnh khó) |
 | N10 | CA | **C6b** triage trước/sau (giữa kỳ → cuối kỳ), lưới ảnh lỗi mỗi bước | bảng + 5 lưới |
 | N11 T6 1/1 | B | ✅ **C5c** Gradio offline (`app/gradio_app.py`, làm sớm 22/12): upload → khung, quad, crop nắn, hộp ký tự, chuỗi, score, log JSON; chọn phương pháp từng khâu. Gọi `run_pipeline`; khâu nắn có "Tự động" | ✅ 7 ảnh mẫu tune: 6 đọc đúng, 1 bị từ chối |

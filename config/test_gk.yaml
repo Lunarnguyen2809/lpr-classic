@@ -1,0 +1,7 @@
+# Chạy trên tập test giữa kỳ (462 ảnh): mọi tham số lấy từ default.yaml, chỉ đổi thư mục kết quả.
+# KHÔNG thêm tham số thuật toán vào đây, sửa ở default.yaml.
+#   python experiments/run_all.py --config config/test_gk.yaml --split test --exp <tên>
+base: default.yaml
+report_split: test
+paths:
+  results: results/test_gk
