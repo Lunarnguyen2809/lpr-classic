@@ -34,7 +34,7 @@ from lpr.localize.edge import localize_edge
 from lpr.localize.hog_svm import load_model, score_candidates
 from lpr.localize.ranker import localize_ranked
 from lpr.ocr import crop_char, normalize_plate
-from lpr.pipeline import STATUSES, STEP_NAMES, load_model as load_pipeline_model, load_models, run_pipeline
+from lpr.pipeline import MODEL_SCRIPT, STATUSES, STEP_NAMES, load_model as load_pipeline_model, load_models, run_pipeline
 from lpr.preprocess import preprocess, to_gray
 from lpr.rectify import corner_error, plate_diag, quad_from_candidate, rectify, warp_plate
 from lpr.segment import segment
@@ -1655,6 +1655,14 @@ EXPERIMENTS: dict[str, Callable[[dict, argparse.Namespace], None]] = {
 }
 
 
+# Model (tên file trong paths.models, không đuôi) từng thí nghiệm có thể cần; "ocr" = bộ OCR của ocr.method.
+# Thí nghiệm không có ở đây chỉ dùng ảnh hoặc đọc CSV. Chạy riêng mà thiếu CSV của thí nghiệm tiền nhiệm thì
+# model của thí nghiệm đó do hàm nạp kiểm; `--exp all` luôn đủ vì gồm mọi thí nghiệm.
+EXP_MODELS: dict[str, list[str]] = {
+    "predict": ["svm", "ranker"], "localization": ["svm", "ranker"], "rectify": ["svm", "ranker"],
+    "runtime": ["svm", "ranker", "ocr"], "vn_qualitative": ["svm"], "ocr": ["ranker", *(f"ocr_{m}" for m in OCR_METHODS)],
+    "end_to_end": ["svm", "ranker", "ocr"],
+}
 TEST_CONFIGS = {"test": "config/test_gk.yaml", "test_ck": "config/test_ck.yaml"}
 
 
@@ -1670,6 +1678,15 @@ def check_split_config(cfg: dict, split: str) -> None:
                          "(chưa chạy gì). Muốn thử thì dùng --split tune.")
     if want is not None and want != split:
         raise SystemExit(f"config này chỉ dùng cho --split {want}, đang chạy --split {split} (chưa chạy gì)")
+
+
+def check_models(cfg: dict, names: list[str]) -> None:
+    """Dừng trước khi chạy nếu thiếu file model của bất kỳ thí nghiệm nào trong names, kèm lệnh dựng từng file."""
+    need = {f"ocr_{cfg['ocr']['method']}" if m == "ocr" else m for n in names for m in EXP_MODELS.get(n, [])}
+    missing = [m for m in sorted(need) if not os.path.isfile(os.path.join(cfg["paths"]["models"], f"{m}.joblib"))]
+    if missing:
+        lines = [f"  {cfg['paths']['models']}/{m}.joblib: python {MODEL_SCRIPT[m]}" for m in missing]
+        raise SystemExit("thiếu model (chưa chạy gì), dựng bằng:\n" + "\n".join(lines))
 
 
 def main() -> None:
@@ -1696,6 +1713,7 @@ def main() -> None:
 
     cfg = load_config(args.config)
     check_split_config(cfg, args.split)
+    check_models(cfg, names)
     print(f"config={args.config} split={args.split} kết quả: {cfg['paths']['results']}")
     for name in names:
         print(f"== {name} ==")

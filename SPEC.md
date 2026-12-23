@@ -648,7 +648,7 @@ def exp_vn_qualitative(cfg, args) -> None: ...   # E8
 def main() -> None: ...
 ```
 
-CLI: `python experiments/run_all.py --exp <tên>|all [--split test|test_ck] [--limit N] [--config config/default.yaml] [--list]`. Cờ `--limit` để chạy thử nhanh trên N ảnh. `--split test` chỉ chạy với `config/test_gk.yaml`, `--split test_ck` chỉ với `config/test_ck.yaml` (`check_split_config`), để kết quả hai tập không ghi đè nhau.
+CLI: `python experiments/run_all.py --exp <tên>|all [--split test|test_ck] [--limit N] [--config config/default.yaml] [--list]`. Cờ `--limit` để chạy thử nhanh trên N ảnh. `--split test` chỉ chạy với `config/test_gk.yaml`, `--split test_ck` chỉ với `config/test_ck.yaml` (`check_split_config`), để kết quả hai tập không ghi đè nhau. Trước khi chạy, `check_models` dừng nếu thiếu file model của thí nghiệm được gọi (`EXP_MODELS`); model của thí nghiệm tiền nhiệm phải chạy lại vì thiếu CSV thì hàm nạp tự kiểm.
 
 ---
 
