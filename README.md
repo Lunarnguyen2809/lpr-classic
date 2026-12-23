@@ -186,7 +186,7 @@ lpr-classic/
 │   ├── crawl_vn_brave.py        # tìm ảnh VN qua Brave
 │   └── build_vn_set.py          # dựng bộ ảnh VN từ selection.csv
 ├── experiments/
-│   ├── run_all.py               # chạy thí nghiệm E0–E8
+│   ├── run_all.py               # chạy thí nghiệm E0–E10
 │   ├── train_hog_svm.py         # huấn luyện SVM trên tune
 │   ├── train_ranker.py          # (cuối kỳ) huấn luyện bộ xếp hạng ứng viên trên train-ck
 │   ├── calibrate_quad.py        # (cuối kỳ) hiệu chỉnh lệch góc quad lines trên train-ck
@@ -200,7 +200,7 @@ lpr-classic/
 │   └── 02_pipeline_demo.ipynb   # demo từng bước trên 4 ảnh test
 ├── app/
 │   └── gradio_app.py            # (cuối kỳ) giao diện Gradio offline, xem từng bước của một ảnh
-├── tests/                       # 24 file test (pytest)
+├── tests/                       # 25 file test (pytest)
 ├── report/                      # mã LaTeX báo cáo, hình, bảng
 ├── slides/                      # mã LaTeX slide
 ├── models/                      # (*) svm.joblib, (cuối kỳ) ranker.joblib, ocr_knn.joblib, ocr_template.joblib, ocr_svm.joblib
@@ -214,7 +214,7 @@ lpr-classic/
 Tham số đọc từ `config/default.yaml`. Mọi tham số và lựa chọn phương pháp đều chọn trên tập tune; tập test chỉ dùng để báo cáo.
 
 ```bash
-# 1. Kiểm tra cài đặt (291 test, không cần dữ liệu)
+# 1. Kiểm tra cài đặt (299 test, không cần dữ liệu)
 pytest -q
 python experiments/run_all.py --list
 
@@ -229,7 +229,7 @@ python experiments/calibrate_quad.py
 # 3. Chạy thử nhanh trên 20 ảnh (không bắt buộc)
 python experiments/run_all.py --exp predict --limit 20
 
-# 4. Chạy toàn bộ E0–E8 trên tập test
+# 4. Chạy toàn bộ E0–E10 trên tập test (mặc định --split test; trước Mốc 3 của cuối kỳ phải thêm --split tune)
 python experiments/run_all.py --exp all
 
 # 5. Phân tích lỗi theo bước pipeline (cần kết quả E0)
@@ -249,6 +249,8 @@ Chạy riêng một thí nghiệm: `python experiments/run_all.py --exp <tên>`,
 | E6 | `segmentation` | Tách ký tự: CCA và projection | `tables/e6_segmentation.csv` |
 | E7 | `runtime` | Thời gian từng bước | `tables/e7_runtime.csv` |
 | E8 | `vn_qualitative` | Ảnh biển số VN, đánh giá định tính (cần `data/vn_custom/images/`); bảng tính trên mọi ảnh, ví dụ trong hình chỉ chọn từ nguồn ở `e8.figure_sources` (`config/default.yaml`, mặc định `kaggle_tanhphp`, Apache-2.0) | `figures/vn/*.png`, `tables/e8_vn.csv` |
+| E9 | `ocr` | (cuối kỳ) OCR: so mẫu NCC, kNN, SVM; có / không ràng buộc vị trí; crop gt và crop dự đoán | `tables/e9_ocr.csv`, `tables/e9_confusion.csv`, `predictions/ocr.csv` |
+| E10 | `end_to_end` | (cuối kỳ) Ảnh → chuỗi biển: giữa kỳ + OCR, cuối kỳ một giả thuyết, cuối kỳ đầy đủ; với `test_ck` thêm báo nhầm trên ảnh không biển | `tables/e10_end_to_end.csv`, `tables/e10_no_plate.csv`, `predictions/end_to_end.csv`, `figures/e10_examples.png` |
 
 Thí nghiệm sau tự đọc lựa chọn tốt nhất của thí nghiệm trước: E3 dùng bộ lọc E2 chọn; E0, E4, E7, E8 dùng bộ lọc và phương pháp định vị mà E2, E3 chọn; thiếu bảng thì tự chạy lại. E5, E6 đọc kết quả của E0. Bước phân tích lỗi ghi `tables/triage_*.csv`, `failures/<bước lỗi>/` và `figures/triage_stages.png`.
 

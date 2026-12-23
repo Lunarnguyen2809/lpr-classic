@@ -57,6 +57,15 @@ def test_knn_equals_sklearn(rng):
     assert np.allclose(m._knn_proba(X), m.knn_.predict_proba(X), atol=1e-6)
 
 
+def test_knn_batches_equal_one_call(rng, monkeypatch):
+    chars = rng.integers(0, 256, (60, 32, 16), np.uint8)
+    m = CharClassifier("knn").fit(chars, [str(i % 4) for i in range(60)])
+    X = char_features(rng.integers(0, 256, (11, 32, 16), np.uint8))
+    whole = m._knn_proba(X)
+    monkeypatch.setattr("lpr.ocr.KNN_BATCH", 4)
+    assert np.allclose(m._knn_proba(X), whole, atol=1e-6)
+
+
 def test_knn_refit_does_not_reuse_old_norms(rng):
     a, b = rng.integers(0, 256, (2, 60, 32, 16), np.uint8)
     labels = [str(i % 3) for i in range(60)]
