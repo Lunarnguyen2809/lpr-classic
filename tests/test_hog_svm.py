@@ -10,7 +10,10 @@ from lpr.io_utils import write_image
 from lpr.localize import hog_svm
 from lpr.localize.hog_svm import (
     build_patch_dataset,
+    build_patch_dataset_grouped,
+    cross_validate_by_image,
     extract_hog,
+    image_folds,
     load_model,
     localize_edge_svm,
     save_model,
@@ -163,3 +166,63 @@ def test_random_boxes_respects_aspect_and_is_deterministic():
         assert w / (h + 1) < hi
     again = hog_svm._random_boxes(BOX, (400, 720), 20, np.random.default_rng(7), aspect=(lo, hi))
     assert boxes == again
+
+
+# ---------- Kiểm chứng chéo theo ảnh (#67) ----------
+
+def test_grouped_dataset_keeps_image_id_and_matches_old(cfg, tmp_path):
+    recs = _records(tmp_path, n=3)
+    X, y, groups = build_patch_dataset_grouped(recs, cfg)
+    X0, y0 = build_patch_dataset(recs, cfg)
+    np.testing.assert_array_equal(X, X0)
+    np.testing.assert_array_equal(y, y0)
+    per_image = 1 + cfg["hog_svm"]["neg_per_pos"]
+    assert list(groups) == [r.image_id for r in recs for _ in range(per_image)]
+
+
+def _patches(n_images: int, per_image: int = 4) -> tuple[np.ndarray, np.ndarray]:
+    """y và groups như build_patch_dataset: mỗi ảnh 1 dương rồi các âm."""
+    return np.tile([1] + [0] * (per_image - 1), n_images), np.repeat([f"im{i:03d}" for i in range(n_images)], per_image)
+
+
+def test_image_folds_never_split_an_image():
+    """Không ảnh nào nằm ở cả hai phía; cách chia theo patch thì có."""
+    from sklearn.model_selection import StratifiedKFold
+
+    y, groups = _patches(23)
+    folds = image_folds(y, groups, seed=42)
+    assert len(folds) == 5
+    for tr, te in folds:
+        assert not set(groups[tr]) & set(groups[te])
+        assert sorted([*tr, *te]) == list(range(len(y)))
+        assert y[te].sum() == len(set(groups[te]))                   # mỗi ảnh validation có đủ mẫu dương của nó
+    assert sorted(i for _, te in folds for i in te) == list(range(len(y)))   # mỗi patch được chấm đúng một lần
+    old = StratifiedKFold(5, shuffle=True, random_state=42).split(groups, y)
+    assert any(set(groups[tr]) & set(groups[te]) for tr, te in old)
+
+
+def test_image_folds_deterministic_and_seed_changes_split():
+    y, groups = _patches(23)
+    sides = [[sorted(set(groups[te])) for _, te in image_folds(y, groups, seed)] for seed in (1, 1, 2)]
+    assert sides[0] == sides[1] != sides[2]
+
+
+def test_image_folds_rejects_bad_groups():
+    y, groups = _patches(4)
+    with pytest.raises(ValueError):
+        image_folds(y, groups, seed=0)          # 4 ảnh, 5 fold
+    with pytest.raises(ValueError):
+        image_folds(y, groups[:-1], seed=0)
+
+
+def test_cross_validate_by_image_has_no_leak(cfg):
+    """Đặc trưng chỉ mã hóa "ảnh nào" và nhãn ngẫu nhiên theo ảnh: chia theo patch học thuộc được, theo ảnh thì không."""
+    n, per = 40, 5
+    label = np.random.default_rng(0).permutation([0, 1] * (n // 2))
+    groups = np.repeat([f"im{i:03d}" for i in range(n)], per)
+    X, y = np.repeat(np.eye(n, dtype=np.float32), per, axis=0), np.repeat(label, per)
+    leaky = train_svm(X, y, cfg)[1]
+    clean = cross_validate_by_image(X, y, groups, cfg)
+    assert leaky["accuracy"] == 1.0 and clean["accuracy"] < 0.7
+    assert clean["n_images"] == n and clean["n_splits"] == len(clean["folds"]) == 5
+    assert set(clean) - {"n_images"} == set(leaky)

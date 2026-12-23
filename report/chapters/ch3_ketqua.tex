@@ -178,7 +178,9 @@ Trên test, Recall@1 tăng từ 0.545 lên 0.682 và \code{cand\_recall} từ 0.
 \section{Định vị: so sánh \code{edge} và \code{edge\_svm} (E3)}
 \label{sec:e3}
 
-\textbf{Huấn luyện SVM.} Trên 792 patch của tune (198 dương, 594 âm), kiểm chứng chéo 5 fold cho accuracy $0.960\pm 0.006$, precision $0.922\pm 0.035$, recall $0.919\pm 0.041$, F1 $0.919\pm 0.013$ (trung bình $\pm$ độ lệch chuẩn giữa các fold). Con số này lạc quan vì chia theo patch (các patch của cùng một ảnh có thể rơi vào cả train lẫn validation) và vì mẫu âm ngẫu nhiên khá dễ; độ chính xác định vị thực tế thấp hơn nhiều (bên dưới).
+\textbf{Huấn luyện SVM: F1 theo patch.} Trên 792 patch của tune (198 dương, 594 âm), kiểm chứng chéo 5 fold chia theo ảnh cho accuracy $0.963\pm 0.020$, precision $0.912\pm 0.035$, recall $0.944\pm 0.050$, F1 $0.927\pm 0.041$ (trung bình $\pm$ độ lệch chuẩn giữa các fold). Báo cáo giữa kỳ chia fold theo patch và ghi F1 $0.919\pm 0.013$; với cách chia đó, mọi ảnh ở phần kiểm chứng đều có patch khác nằm trong phần huấn luyện. Lặp lại mỗi cách với 20 lần chia ngẫu nhiên, F1 trung bình là 0.925 khi chia theo ảnh và 0.926 khi chia theo patch, nên trên bộ mẫu này chưa thấy rò rỉ làm tăng F1. Chia theo ảnh vẫn là cách đúng và được dùng từ đây.
+
+\textbf{Không so F1 theo patch với F1 định vị.} F1 theo patch trả lời câu hỏi một vùng cắt có phải biển số không, với mẫu dương là crop từ bbox thật và một phần mẫu âm là vùng ngẫu nhiên dễ phân biệt. F1 định vị trong Bảng~\ref{tab:e3} tính trên ảnh: ứng viên đứng đầu phải đạt IoU $\ge 0.5$, và ảnh không sinh được ứng viên đúng vẫn bị tính là sai. Hai số vì thế không so trực tiếp được; F1 định vị của \code{edge\_svm} trên test là 0.776.
 
 {\sloppy \textbf{Kết quả.} E3 dùng bộ lọc bilateral (chọn ở E2). Phương pháp được chọn theo F1 ALL trên tune: \code{edge\_svm} (F1 0.817, so với 0.761 của \code{edge}). Bảng~\ref{tab:e3} và Hình~\ref{fig:e3} cho kết quả trên test.\par}
 
