@@ -220,7 +220,7 @@ lpr-classic/
 Tham số đọc từ `config/default.yaml`. Mọi tham số và lựa chọn phương pháp đều chọn trên tập tune; tập test chỉ dùng để báo cáo.
 
 ```bash
-# 1. Kiểm tra cài đặt (341 test, không cần dữ liệu)
+# 1. Kiểm tra cài đặt (353 test, không cần dữ liệu)
 pytest -q
 python experiments/run_all.py --list
 
@@ -279,7 +279,7 @@ python experiments/batch_read.py --dir <thư mục ảnh> --out results/batch/de
 python experiments/batch_read.py --split tune --out results/batch/tune
 ```
 
-**Notebook kết quả cuối kỳ:** `notebooks/03_ket_qua_cuoi_ky.ipynb` đọc các bảng CSV, chạy pipeline trên 4 ảnh tune và tự so các số chính trong báo cáo với CSV. Notebook không chạy lại test. Bảng giữa kỳ đọc từ `results/tables/`, bảng cuối kỳ từ `results/tune/`, `results/test_gk/`, `results/test_ck/`; bảng chưa có thì ghi "chưa có". Muốn ghi kết quả vào một trong ba thư mục này, chép `config/default.yaml` ra file khác, đổi `paths.results`, rồi thêm `--config <file đó>` khi chạy `run_all.py`. Chạy lại notebook:
+**Notebook kết quả cuối kỳ:** `notebooks/03_ket_qua_cuoi_ky.ipynb` đọc các bảng CSV, chạy pipeline trên 4 ảnh tune và tự so các số chính trong báo cáo với CSV. Notebook không chạy lại test. Bảng giữa kỳ đọc từ `results/tables/`, bảng cuối kỳ từ `results/tune/`, `results/test_gk/`, `results/test_ck/`; bảng chưa có thì ghi "chưa có". Kết quả test ghi vào đúng thư mục khi chạy `run_all.py` với `config/test_gk.yaml` hoặc `config/test_ck.yaml` (bước 4 ở trên). Riêng tune: tạo một file config gồm `base: <đường dẫn tới default.yaml>` và `paths: {results: results/tune}`, rồi chạy với `--split tune --config <file đó>`. Chạy lại notebook:
 
 ```bash
 python -m jupyter nbconvert --to notebook --execute --inplace notebooks/03_ket_qua_cuoi_ky.ipynb

@@ -156,7 +156,7 @@
   \vspace{3mm}
   \begin{itemize}
     \item Không trùng với 660 ảnh giữa kỳ. Thêm ba nhóm khó: biển quá xa hoặc quá gần, xoay, thời tiết xấu.
-    \item Hai tập test chỉ chạy \hl{một lần}, sau khi khóa mã nguồn và tham số.
+    \item Pipeline cuối kỳ chỉ chạy \hl{một lần} trên mỗi tập test, sau khi khóa mã nguồn và tham số. Test-gk đã dùng ở giữa kỳ, lỗi trên tập này là căn cứ chọn hướng sửa, nên \hl{test-ck mới là số chính}.
   \end{itemize}
 \end{frame}
 
@@ -282,7 +282,7 @@
     \column{0.47\textwidth}
     \setbeamerfont{itemize/enumerate body}{size=\small}
     \begin{itemize}
-      \item 36\,078 ký tự cắt tự động từ train-ck, 58 lớp, chia theo ảnh.
+      \item 18\,039 ký tự cắt tự động từ 2577 biển train-ck, thêm một bản rung góc thành 36\,078 mẫu; 58 lớp, chia theo ảnh.
       \item Ràng buộc vị trí: ô 0 là chữ Hán, ô 1 là chữ cái. Đọc đúng 0.551 $\to$ 0.586.
       \item Chọn kNN vì xác suất của nó phân biệt được đọc đúng với đọc sai, và nhanh hơn SVM khoảng 20 lần.
     \end{itemize}
@@ -397,7 +397,7 @@
   \begin{itemize}
     \item Mặt nạ màu và khuôn 7 ô dựa vào nền xanh, một dòng, 7 ký tự: chưa dùng được cho biển Việt Nam.
     \item Ảnh mờ, tối hoặc chói vẫn yếu; ảnh nhị phân hỏng thì các bước sau không cứu được.
-    \item Dữ liệu OCR lệch về tỉnh An Huy: trên val, 7 mẫu của sáu tỉnh hiếm đều bị đọc sai ký tự tỉnh.
+    \item Dữ liệu OCR lệch về tỉnh An Huy: trên val, ký tự tỉnh đọc đúng 380/402 biển An Huy nhưng chỉ 11/21 biển tỉnh khác.
     \item Chọn giả thuyết đẩy độ tin cậy lên cả ở ảnh đọc sai: đúng khi nhận giảm từ 0.911 xuống 0.879.
   \end{itemize}
 \end{frame}

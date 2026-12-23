@@ -16,6 +16,11 @@ Nhánh `final/b-submission`, tách từ `main`. Hạn nộp 12:00 ngày 27/12/20
 - [ ] Biên dịch trên Overleaf để biết số trang (Bích). Quá 50 trang thì chuyển thêm sang phụ lục
 - [x] Sau khi #76 merge: ở mục HOG + SVM và E3 ghi thêm "cuối kỳ chia fold theo ảnh"
 
+## Góp ý của Châu Anh ở #78
+- [x] Slide: test-gk đã dùng ở giữa kỳ, test-ck là số chính; 18 039 ký tự gốc; ký tự tỉnh ngoài An Huy đúng 11/21 (tính lại trên val, góp ý ghi 11/20); chương 2 sửa theo
+- [x] README: dùng `config/test_gk.yaml`, `config/test_ck.yaml`
+- [ ] Gộp `main` sau khi #79, #80 merge: sửa xung đột README và chương 4, ghi chú giữa kỳ cho phần triage và E8, thêm `e8_vn_groups.csv` vào notebook
+
 ## Trước khi chạy Mốc 3
 - [x] Máy chạy test phải có `models/ocr_svm.joblib`, thiếu thì E9 dừng ngay. Máy Bích thiếu file này, đã dựng 24/12 (`train_ocr.py` dựng cả ba model, khoảng 10 phút)
 - [x] Chạy thử E9, E10, E11 vào thư mục riêng `results/tune` bằng `--config`; E10 ra đúng số cũ
