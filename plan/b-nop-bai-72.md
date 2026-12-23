@@ -12,6 +12,10 @@ Nhánh `final/b-submission`, tách từ `main`. Hạn nộp 12:00 ngày 27/12/20
 - [x] Notebook `notebooks/03_ket_qua_cuoi_ky.ipynb`: đọc CSV, theo thứ tự bảng của báo cáo, đã chạy sẵn trên tune
 - [x] Test, `check_tex.py`, gộp thử với #76, đồng bộ README, gate (hai lượt, đã sửa hết góp ý; lượt sửa cuối chỉ đổi lời ghi chú)
 
+## Hình của Bích ở #69
+- [x] Hình 3.1 (`e1_hist.png`): chữ khoảng 8–9 pt ở khổ in, số không đổi
+- [x] Hình 3.4 (`e6_segment.png`): bản chốt, Otsu, thêm cột khuôn 7 ô; chọn ảnh theo quy tắc cố định
+
 ## Chờ người khác
 - [ ] Biên dịch trên Overleaf để biết số trang (Bích). Quá 50 trang thì chuyển thêm sang phụ lục
 - [x] Sau khi #76 merge: ở mục HOG + SVM và E3 ghi thêm "cuối kỳ chia fold theo ảnh"

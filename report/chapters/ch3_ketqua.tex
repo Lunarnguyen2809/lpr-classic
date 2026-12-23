@@ -222,7 +222,7 @@ ALL & 462 & \textbf{0.606} & 0.567 & \textbf{0.563} & 0.509 \\
 
 \section{Tách ký tự: CCA và projection (E6)}
 \label{sec:e6}
-\giuaky[Cuối kỳ đổi cột \code{pred} sang số toàn quy trình; phần tinh chỉnh và phần hộp gán tay chuyển chi tiết sang phụ lục.]
+\giuaky[Cuối kỳ đổi cột \code{pred} sang số toàn quy trình; thay hình ví dụ bằng bản chốt; phần tinh chỉnh và phần hộp gán tay chuyển chi tiết sang phụ lục.]
 
 Trên tune, với crop \code{gt}, tổ hợp tốt nhất là \textbf{Otsu + projection} (tỉ lệ đủ hộp và khớp khuôn 0.596, so với 0.540 của Otsu + CCA). Các lần sửa bộ tách và tác dụng của từng lần ở Phụ lục~\ref{app:tuning}, trang~\pageref{sec:segtune}. Config mặc định vẫn đặt \code{segment.method: cca} và triage ở mục~\ref{sec:triage} dùng CCA; pipeline cuối kỳ không dùng hai bộ tách này mà dùng khớp khuôn 7 ô (mục~\ref{sec:template}).
 
@@ -258,8 +258,8 @@ ALL, \code{pos1\textendash 6} & 462 & 0.815 & 0.864 & 0.482 & 0.446 \\
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.78\textwidth]{figures/e6_segment.jpg}
-\caption[Ví dụ CCA và projection]{Ví dụ trên tune: ảnh biển (trái), CCA (giữa), projection (phải), cùng ảnh nhị phân adaptive. CCA cắt đều khối ``06'' dính chấm nhiễu thành 3 hộp (\code{base\_0042}, 9/7); projection không bị vì chấm nhiễu không đủ 10\% chiều cao cột, nhưng hay sinh hộp thừa ở mép trái/phải (\code{base\_0002}, \code{base\_0077}). Hình chụp ở giai đoạn tune (code trước bản chốt tách ký tự), chỉ để minh họa.}
+\includegraphics[width=\textwidth]{figures/e6_segment.png}
+\caption[Ví dụ CCA, projection và khuôn 7 ô (tune)]{Ví dụ tách ký tự trên tune bằng bản chốt, nhị phân Otsu, crop \code{gt}. Hộp xanh: đủ 7 hộp và khớp khuôn; hộp đỏ: không. CCA và projection chấm bằng khuôn giữa kỳ như Bảng~\ref{tab:e6}; cột cuối là cách tách của cuối kỳ, chấm bằng khuôn cuối kỳ. Mỗi trường hợp lấy ảnh đầu tiên theo tên: cả hai đạt (một ảnh), chỉ projection đạt (một), chỉ CCA đạt (một), cả hai không đạt (hai). Hộp thừa ở \code{base\_0019} (CCA), \code{base\_0072} và \code{base\_0018} (projection) đều nằm ở mép phải. Ở \code{base\_0022}, ảnh nhị phân bị đoán ngược cực tính nên cả ba cách đều hỏng.}
 \label{fig:e6}
 \end{figure}
 

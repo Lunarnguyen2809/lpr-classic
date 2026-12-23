@@ -304,21 +304,23 @@ def exp_color(cfg: dict, args: argparse.Namespace) -> None:
     write_csv(table, tpath)
 
     mean_all = {t["channel"]: t["mean_separability"] for t in table if t["subset"] == "ALL"}
-    fig, axes = plt.subplots(2, 4, figsize=(16, 7))
+    # vẽ gần khổ in (rộng 16 cm trong báo cáo) để chữ còn khoảng 9 pt trên giấy; tiêu đề chung nằm ở chú thích hình
+    fig, axes = plt.subplots(2, 4, figsize=(9.6, 5.0))
     for ax, ch in zip(axes.flat, sorted(COLOR_CHANNELS, key=lambda c: -mean_all[c])):
         lo, hi = CHANNEL_RANGE.get(ch, DEFAULT_RANGE)
         x = np.linspace(lo, hi, COLOR_BINS, endpoint=False) + (hi - lo) / COLOR_BINS / 2
-        ax.plot(x, sums[ch][0] / len(recs), label="trong biển", color="tab:blue")
-        ax.plot(x, sums[ch][1] / len(recs), label="ngoài biển", color="tab:gray")
-        ax.set_title(f"{ch}  (D = {mean_all[ch]:.3f})")
+        ax.plot(x, sums[ch][0] / len(recs), label="trong biển", color="tab:blue", lw=1.8)
+        ax.plot(x, sums[ch][1] / len(recs), label="ngoài biển", color="tab:gray", lw=1.5)
+        ax.set_title(f"{'xám' if ch == 'gray' else ch}  (D = {mean_all[ch]:.3f})", fontsize=14)
         ax.set_xlim(lo, hi)
+        ax.locator_params(nbins=4)
+        ax.tick_params(labelsize=12)
     axes.flat[-1].axis("off")
-    axes.flat[0].legend()
-    fig.suptitle(f"E1: histogram trung bình trong / ngoài biển, tune n={len(recs)}, xếp theo độ tách giảm dần")
+    axes.flat[-1].legend(*axes.flat[0].get_legend_handles_labels(), loc="center", fontsize=14, frameon=False)
     fig.tight_layout()
     fpath = os.path.join(cfg["paths"]["results"], "figures", "e1_hist.png")
     os.makedirs(os.path.dirname(fpath), exist_ok=True)
-    fig.savefig(fpath, dpi=110)
+    fig.savefig(fpath, dpi=200)
     plt.close(fig)
 
     print(f"E1 split=tune n={len(recs)}, bins={COLOR_BINS}")
