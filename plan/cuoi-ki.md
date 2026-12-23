@@ -152,8 +152,8 @@ Quy tắc: thêm hàm mới (`localize_color`, `quad_color`, `segment_template`,
 
 | Ngày | Người | Việc | Xong khi |
 |---|---|---|---|
-| N10 T5 31/12 | chung | ◆ **Mốc 3: khoá code + config**, chạy test **một lần**: E3–E10 + triage mới | CSV trong `results/tables`, tag `v-final-run` |
-| N10 | B | **C6a** sensitivity: R@1, `ok`, plate acc theo độ rộng biển px, mã nghiêng, mã sáng, mã mờ (tứ phân vị) + CI | 4 hình |
+| N10 T5 31/12 | chung | ◆ **Mốc 3: khoá code + config**, chạy test **một lần**: E3–E11 + triage mới | CSV trong `results/tables`, tag `v-final-run` |
+| N10 | B | ✅ **C6a** `run_all.py --exp sensitivity` (E11, làm sớm 23/12): R@1, `ok`, plate acc theo độ rộng biển px, độ nghiêng (tính từ quad vì mã CCPD không xếp thứ tự được), mã sáng, mã mờ (tứ phân vị) + CI. Mốc 3: chạy lại sau E10 trên test | ✅ 4 hình trên tune; nhóm mờ nhất 0.38 so với ~0.77 (lẫn với nhóm ảnh khó) |
 | N10 | CA | **C6b** triage trước/sau (giữa kỳ → cuối kỳ), lưới ảnh lỗi mỗi bước | bảng + 5 lưới |
 | N11 T6 1/1 | B | ✅ **C5c** Gradio offline (`app/gradio_app.py`, làm sớm 22/12): upload → khung, quad, crop nắn, hộp ký tự, chuỗi, score, log JSON; chọn phương pháp từng khâu. Gọi `run_pipeline`; khâu nắn có "Tự động" | ✅ 7 ảnh mẫu tune: 6 đọc đúng, 1 bị từ chối |
 | N11 | CA | ✅ **C5d** `experiments/batch_read.py` (thư mục hoặc split → CSV + JSONL + tóm tắt); còn: video demo 60 s dự phòng | ✅ tune 198 ảnh; video chưa |

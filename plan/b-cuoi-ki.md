@@ -28,15 +28,18 @@ impact: tách ký tự là khâu mất nhiều nhất giữa kỳ (P4, 42.8%), O
 - [x] C5c: commit, push + PR xếp trên PR #53
 - [x] Sửa sau merge (nhánh `final/b-fix-app`): chọn một cách nắn thì chỉ chạy cách đó + "Tự động" trong app; ngưỡng từ chối 0.5; thêm ảnh mẫu bị từ chối; cache `eval_plate_ocr` kiểm config/model; `build_chars` dùng `load_records`
 - [x] Sửa sau merge: commit, push + PR vào `main`
+- [x] C6a. E11 `--exp sensitivity` trong `run_all.py` + `tests/test_sensitivity.py`, nhánh `final/b-sensitivity` (xếp trên PR #60), chạy trên tune
+- [x] C6a: commit, push + PR
 
 ## Chưa làm ở đây (phụ thuộc CA / Mốc 3)
 
-- C6a sensitivity: cần lần chạy test Mốc 3 (N10).
-- C4b HOG + SVM: việc của CA; `ocr.py` để sẵn chỗ cho phương pháp `svm`.
+- C6a: chạy lại `--exp sensitivity` trên test sau E10 ở Mốc 3 (N10).
+- C4b HOG + SVM: CA đã làm (`CharClassifier("svm")`), giữ kNN làm mặc định.
 
 ## Kết quả (tune, chi tiết ở `notes.md` mục Cuối kỳ C3–C4)
 
-- Template 7/7 crop gt 0.778 (mục tiêu 0.85 chưa đạt; thước đo position_hits lệch khuôn, cần nhóm quyết).
+- Template 7/7 crop gt 0.778 theo thước giữa kỳ; **0.874** theo thước E7 của CA (mục tiêu 0.85 đạt).
 - OCR kNN có ràng buộc: char acc val 0.885 (mục tiêu 0.95 là của C4b SVM).
-- Plate acc đầu-cuối tune: crop gt 0.763, crop pred **0.586** → Mốc 2 (≥ 0.65) chưa đạt; nút thắt quad pred (C2).
-- Ngưỡng từ chối 0.3: pred từ chối 27%, ảnh nhận đúng 0.80.
+- Plate acc đầu-cuối tune: crop gt 0.763, crop pred **0.586** → Mốc 2 (≥ 0.65) chưa đạt với một giả thuyết; CA thêm chọn giả thuyết → **0.672**, đạt.
+- Ngưỡng từ chối 0.5 (với chọn giả thuyết): nhận 75%, ảnh nhận đúng 0.88.
+- C6a (tune): nhóm mờ nhất đọc đúng 0.38, còn lại ~0.77 (lẫn với nhóm ảnh khó, xem `notes.md`).

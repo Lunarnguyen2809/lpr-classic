@@ -1,5 +1,5 @@
 # OWNER: B
-"""Chạy các thí nghiệm E0–E8 (SPEC mục 8.13 và 10) và E9–E10 (cuối kỳ, plan/cuoi-ki.md C5b).
+"""Chạy các thí nghiệm E0–E8 (SPEC mục 8.13 và 10) và E9–E11 (cuối kỳ, plan/cuoi-ki.md C5b, C6a).
 
 Ví dụ:
     python experiments/run_all.py --list
@@ -1237,6 +1237,159 @@ def exp_end_to_end(cfg: dict, args: argparse.Namespace) -> None:
     print(f"đã ghi {out}/tables/e10_no_plate.csv, {out}/predictions/no_plate.csv")
 
 
+# E11 (C6a): điều kiện ảnh → (nhãn trục x, tên file hình). Thứ tự nhóm luôn từ giá trị thấp lên cao.
+SENS_CONDITIONS: dict[str, tuple[str, str]] = {
+    "plate_w": ("Độ rộng biển (px): nhỏ → lớn", "width"),
+    "tilt_deg": ("Độ nghiêng của biển (độ): thẳng → nghiêng", "tilt"),
+    "brightness": ("Mã độ sáng CCPD: tối → sáng", "brightness"),
+    "blur": ("Mã độ mờ CCPD: mờ → nét", "blur"),
+}
+# độ đo → (cấu hình E10 lấy số, nhãn, màu). R@1 lấy theo ứng viên đầu của bộ xếp hạng (như E3), không theo
+# giả thuyết được chọn.
+SENS_METRICS: dict[str, tuple[str, str, str]] = {
+    "r_at_1": ("cuoi_ky_1gt", "Tìm đúng biển (R@1)", "#257de0"),
+    "ok": ("cuoi_ky", "Tìm đúng và tách đúng 7/7", "#f47230"),
+    "plate_acc": ("cuoi_ky", "Đọc đúng trọn biển", "#00b894"),
+}
+SENS_BINS = 4
+
+
+def plate_tilt(quad: np.ndarray) -> float:
+    """Độ nghiêng (độ) của biển: độ lệch lớn hơn giữa cặp cạnh ngang so với phương ngang và cặp cạnh dọc so với
+    phương dọc. Tính từ quad thật (TL, TR, BR, BL).
+
+    Không dùng mã tilt_h / tilt_v của CCPD: mã 0 và 90 cùng nghĩa là không nghiêng nên không xếp thứ tự được.
+    """
+    tl, tr, br, bl = np.asarray(quad, dtype=float)
+    horizontal = [np.degrees(np.arctan2(b[1] - a[1], b[0] - a[0])) for a, b in ((tl, tr), (bl, br))]
+    vertical = [np.degrees(np.arctan2(a[0] - b[0], b[1] - a[1])) for a, b in ((tl, bl), (tr, br))]
+    return float(max(abs(np.mean(horizontal)), abs(np.mean(vertical))))
+
+
+def sensitivity_data(df: pd.DataFrame, recs: list[PlateRecord]) -> pd.DataFrame:
+    """Một dòng mỗi ảnh: 4 điều kiện + 3 độ đo (bool), từ predictions/end_to_end.csv của E10 trên đúng `recs`."""
+    main = df[df["config"] == E10_MAIN].set_index("image_id")
+    top1 = df[df["config"] == SENS_METRICS["r_at_1"][0]].set_index("image_id").loc[main.index]
+    out = main[["plate_w", "brightness", "blur"]].copy()
+    out["tilt_deg"] = pd.Series({r.image_id: plate_tilt(r.quad) for r in recs})
+    out["r_at_1"] = top1["loc_ok"].astype(bool)
+    out["ok"] = main["loc_ok"].astype(bool) & main["seg_ok"].astype(bool)
+    out["plate_acc"] = main["plate_ok"].astype(bool)
+    return out
+
+
+def sensitivity_tables(data: pd.DataFrame, n_bins: int = SENS_BINS) -> tuple[list[dict], list[dict]]:
+    """(bảng theo nhóm, bảng chênh lệch) của mọi điều kiện × độ đo.
+
+    Nhóm = tứ phân vị của điều kiện trên chính split này (ảnh cùng giá trị luôn cùng nhóm). Bảng chênh lệch:
+    nhóm cao nhất − nhóm thấp nhất, CI 95% bootstrap hai mẫu độc lập; CI không chứa 0 thì coi là có khác biệt.
+    """
+    rows, diffs = [], []
+    for cond in SENS_CONDITIONS:
+        if data[cond].nunique() < 2:            # qcut trả toàn NaN khi mọi ảnh cùng giá trị
+            groups = [data]
+        else:
+            groups = [g for _, g in data.groupby(pd.qcut(data[cond], n_bins, labels=False, duplicates="drop"))]
+        for k, g in enumerate(groups, 1):
+            for metric in SENS_METRICS:
+                m, lo, hi = bootstrap_ci(g[metric].astype(float))
+                rows.append({"condition": cond, "bin": k, "lo": round(float(g[cond].min()), 1),
+                             "hi": round(float(g[cond].max()), 1), "n": len(g), "metric": metric,
+                             "value": round(m, 4), "ci_lo": round(lo, 4), "ci_hi": round(hi, 4)})
+        if len(groups) < 2:
+            continue
+        rng = np.random.default_rng(42)
+        for metric in SENS_METRICS:
+            a, b = (g[metric].to_numpy(float) for g in (groups[0], groups[-1]))
+            boot = [v[rng.integers(0, len(v), (2000, len(v)))].mean(1) for v in (a, b)]
+            lo, hi = np.quantile(boot[1] - boot[0], [0.025, 0.975])
+            diffs.append({"condition": cond, "metric": metric, "low_bin": round(a.mean(), 4),
+                          "high_bin": round(b.mean(), 4), "diff": round(b.mean() - a.mean(), 4),
+                          "ci_lo": round(float(lo), 4), "ci_hi": round(float(hi), 4),
+                          "differs": bool(lo > 0 or hi < 0)})
+    return rows, diffs
+
+
+def _spread(values: list[float], gap: float) -> list[float]:
+    """Đẩy các tung độ cách nhau ít nhất `gap` (giữ thứ tự) để nhãn không đè nhau."""
+    order = np.argsort(values)
+    out = np.array(values, dtype=float)
+    for a, b in zip(order[:-1], order[1:]):
+        out[b] = max(out[b], out[a] + gap)
+    return list(out - max(0.0, out.max() - 1.02))
+
+
+def save_sensitivity_figure(rows: list[dict], cond: str, path: str, title: str) -> None:
+    """Một hình cho một điều kiện: 3 độ đo theo nhóm tứ phân vị, vạch dọc là CI 95%."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    df = pd.DataFrame([r for r in rows if r["condition"] == cond])
+    ink, muted = "#191919", "#666666"
+    fig, ax = plt.subplots(figsize=(8.4, 4.8))
+    bins = df.drop_duplicates("bin").sort_values("bin")
+    ends = []
+    for j, (metric, (_, label, colour)) in enumerate(SENS_METRICS.items()):
+        g = df[df["metric"] == metric].sort_values("bin")
+        x = g["bin"].to_numpy(float) + (j - 1) * 0.06          # lệch nhẹ để vạch CI không chồng nhau
+        ax.vlines(x, g["ci_lo"], g["ci_hi"], color=colour, lw=1.5, alpha=0.55)
+        ax.plot(x, g["value"], color=colour, lw=2, marker="o", ms=8, mec="white", mew=1.5, label=label)
+        ends.append((label, float(g["value"].iloc[-1])))
+    for (label, v), y in zip(ends, _spread([v for _, v in ends], 0.075)):
+        ax.text(len(bins) + 0.17, y, f"{label}: {v:.2f}", color=ink, fontsize=9.5, va="center")
+    fmt = (lambda v: f"{v:.1f}") if cond == "tilt_deg" else (lambda v: f"{v:.0f}")
+    ax.set_xticks(bins["bin"], [f"{fmt(b.lo)}–{fmt(b.hi)}\n(n = {b.n})" for b in bins.itertuples()])
+    ax.set_xlim(0.7, len(bins) + 0.12)
+    ax.set_ylim(0, 1.05)
+    ax.set_yticks(np.linspace(0, 1, 6))
+    ax.set_xlabel(SENS_CONDITIONS[cond][0], color=ink)
+    ax.set_ylabel("Tỉ lệ ảnh", color=ink)
+    ax.set_title(title, loc="left", color=ink, fontsize=12)
+    ax.grid(axis="y", color="#e6e6e6", lw=0.8)
+    ax.set_axisbelow(True)
+    ax.tick_params(colors=muted, length=0)
+    for side in ("top", "right", "left"):
+        ax.spines[side].set_visible(False)
+    ax.spines["bottom"].set_color("#cccccc")
+    ax.legend(loc="upper left", bbox_to_anchor=(-0.02, -0.2), ncol=3, frameon=False, fontsize=9, labelcolor=ink)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    fig.savefig(path, dpi=130, bbox_inches="tight")
+    plt.close(fig)
+
+
+def exp_sensitivity(cfg: dict, args: argparse.Namespace) -> None:
+    """E11: độ nhạy theo cỡ biển, độ nghiêng, độ sáng, độ mờ (C6a), ghi tables/e11_sensitivity.csv và 4 hình.
+
+    Chỉ đọc predictions/end_to_end.csv của E10, không chạy lại pipeline (test chỉ chạy một lần). Mỗi điều kiện
+    chia tứ phân vị; đo R@1, `ok` (tìm đúng và tách đúng 7/7), plate acc kèm CI 95%. Các điều kiện có thể đi
+    cùng nhau trong dữ liệu nên đây là tương quan, không tách riêng nguyên nhân.
+    """
+    out = cfg["paths"]["results"]
+    src = os.path.join(out, "predictions", "end_to_end.csv")
+    limit = f" --limit {args.limit}" if args.limit else ""
+    hint = f"Chạy trước: python experiments/run_all.py --exp end_to_end --split {args.split}{limit}"
+    if not os.path.isfile(src):
+        raise SystemExit(f"Thiếu {src}. {hint}")
+    recs = _records(cfg, args.split, args.limit, "E11")
+    df = pd.read_csv(src, dtype={"image_id": str})
+    if set(df["image_id"]) != {r.image_id for r in recs}:
+        raise SystemExit(f"{src} không phải của split / limit này. {hint}")
+    data = sensitivity_data(df, recs)
+    rows, diffs = sensitivity_tables(data)
+    write_csv([{"split": args.split, **r} for r in rows], os.path.join(out, "tables", "e11_sensitivity.csv"))
+    write_csv([{"split": args.split, **r} for r in diffs], os.path.join(out, "tables", "e11_sensitivity_diff.csv"))
+    print(f"E11 split={args.split} n={len(data)}")
+    _print_table(rows, ["condition", "bin", "lo", "hi", "n", "metric", "value", "ci_lo", "ci_hi"])
+    print("nhóm cao nhất − nhóm thấp nhất:")
+    _print_table(diffs, ["condition", "metric", "low_bin", "high_bin", "diff", "ci_lo", "ci_hi", "differs"])
+    for cond, (label, name) in SENS_CONDITIONS.items():
+        save_sensitivity_figure(rows, cond, os.path.join(out, "figures", f"e11_sens_{name}.png"),
+                                f"Độ chính xác theo {label.split(' (')[0].split(':')[0].lower().replace('ccpd', 'CCPD')}"
+                                f" ({args.split}, n = {len(data)})")
+    print(f"đã ghi {out}/tables/e11_sensitivity.csv, e11_sensitivity_diff.csv, {out}/figures/e11_sens_*.png")
+
+
 EXPERIMENTS: dict[str, Callable[[dict, argparse.Namespace], None]] = {
     "predict": exp_predict,
     "color": exp_color,
@@ -1249,6 +1402,7 @@ EXPERIMENTS: dict[str, Callable[[dict, argparse.Namespace], None]] = {
     "vn_qualitative": exp_vn_qualitative,
     "ocr": exp_ocr,
     "end_to_end": exp_end_to_end,
+    "sensitivity": exp_sensitivity,
 }
 
 
