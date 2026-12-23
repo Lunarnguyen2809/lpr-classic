@@ -149,7 +149,7 @@ Dữ liệu: **chỉ split tune** (n=198 ảnh), 198 dương (crop bbox thật) 
 |---|---|---|---|
 | 0.960 ± 0.006 | 0.922 ± 0.035 | 0.919 ± 0.041 | 0.919 ± 0.013 |
 
-Lưu ý: CV chia theo patch, nên các mẫu từ cùng một ảnh có thể nằm ở cả train lẫn validation (rò rỉ nhẹ, số CV hơi lạc quan). Mẫu âm ngẫu nhiên khá dễ, nên CV cao hơn nhiều so với độ chính xác định vị thực tế bên dưới.
+Lưu ý: CV này chia theo patch, nên các mẫu từ cùng một ảnh nằm ở cả train lẫn validation. Đã thay bằng CV chia theo ảnh, xem mục #67 ở cuối file. Mẫu âm ngẫu nhiên khá dễ, nên CV cao hơn nhiều so với độ chính xác định vị thực tế bên dưới.
 
 Top-1 định vị (IoU ≥ 0.5, top-1 theo điểm; model train trên tune, **không chỉnh gì trên test**):
 
@@ -1108,3 +1108,17 @@ Chỉ chạy tune (n = 198), đây là lần đo thử; số chính thức đo t
 - **Chế độ nguồn quan trọng:** một lượt trước đó ở Best power efficiency bị trôi, giữa kỳ từ 29 ms (33 ảnh đầu) lên 81 ms (33 ảnh cuối), nên đã bỏ. Ở Best performance không còn trôi như vậy. Trước khi đo ở Mốc 3 phải kiểm lại chế độ này.
 - Không so các số này với 139.8 ms đã báo cáo ở giữa kỳ: khác tập ảnh (test), khác code (trước đợt tối ưu tốc độ) và khác cách đo.
 - E8 nếu phải chạy lại E2/E3 để biết phương pháp đã chọn thì giờ chỉ chạy trên tune (trước đây có thể chạy cả test). Khi đó `e2_filters.csv`, `e3_localization.csv` bị ghi lại chỉ còn dòng tune, mà bảng báo cáo cần dòng test: ở Mốc 3 chạy E2, E3 đủ ảnh trước E8, và sao lưu hai bảng này.
+
+### SVM giữa kỳ: kiểm chứng chéo theo ảnh (#67), 2026-12-24, Châu Anh
+
+`PYTHONPATH=src python experiments/train_hog_svm.py --cv-only` (chỉ tune, 198 ảnh, 792 patch, không ghi đè model). Số là F1 phân loại **patch**, không phải F1 định vị.
+
+| cách chia 5 fold | accuracy | precision | recall | F1 | F1 trung bình qua 20 lần chia (min–max) |
+|---|---|---|---|---|---|
+| theo patch (cũ) | 0.960 ± 0.006 | 0.922 ± 0.035 | 0.919 ± 0.041 | 0.919 ± 0.013 | 0.926 (0.911–0.935) |
+| **theo ảnh** | 0.963 ± 0.020 | 0.912 ± 0.035 | 0.944 ± 0.050 | **0.927 ± 0.041** | 0.925 (0.910–0.936) |
+
+- Cách cũ có rò rỉ về cấu trúc: ở cả 5 fold, 100% ảnh validation có patch khác nằm trong train. Cách mới: 0 ảnh.
+- **Nhưng rò rỉ không làm F1 tăng thấy được:** qua 20 lần chia, hai cách chỉ lệch 0.001. F1 0.927 cao hơn 0.919 là do may rủi khi chia, không phải mô hình tốt hơn. Đoán là vì các patch cùng ảnh (biển và nền) trông khác nhau, nên học patch này không giúp đoán patch kia.
+- F1 patch cao hơn F1 định vị trên test (0.776) vì hai số đo hai việc khác nhau: mẫu âm ngẫu nhiên dễ, và F1 định vị còn tính cả ảnh không có ứng viên đúng.
+- Tập mẫu và model không đổi: X, y, hệ số SVM trùng hẳn bản trước, nên các số E3/E4/E6 không bị ảnh hưởng.
