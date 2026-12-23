@@ -61,6 +61,9 @@ def test_end_to_end_table(cfg):
     t = [r for r in run_all.end_to_end_table(pd.DataFrame(rows)) if r["subset"] == "ALL"][0]
     assert t["plate_acc"] == 0.5                # đọc đúng nhưng bị từ chối vẫn tính là đọc đúng
     assert t["accept_rate"] == 0.5 and t["acc_on_accepted"] == 0.5 and t["loc_ok"] == 0.75
+    far = [{**rows[0], "loc_ok": False}, rows[0]]                # đọc đúng nhưng IoU dưới ngưỡng
+    t = run_all.end_to_end_table(pd.DataFrame(far))[-1]
+    assert t["plate_acc"] == 1.0 and t["plate_loc_acc"] == 0.5
 
 
 def test_no_plate_false_accept():

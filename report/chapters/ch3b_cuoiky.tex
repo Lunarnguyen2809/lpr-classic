@@ -26,6 +26,8 @@ Cuối kỳ đầy đủ & 0.672 [0.606, 0.737] & 0.753 & 0.879 & \choso & \chos
 
 Số trên tune lạc quan vì khuôn 7 ô, ngưỡng từ chối và cấu hình chọn giả thuyết đều được chọn trên tập này; kết luận chính dựa vào hai cột test. Chọn giả thuyết làm tăng số biển đọc đúng nhưng giảm nhẹ tỉ lệ đúng trên các ảnh được nhận (0.911 xuống 0.879), vì lấy độ tin cậy lớn nhất trong nhiều lần đọc đẩy độ tin cậy lên cả ở những ảnh đọc sai.
 
+Tỉ lệ đọc đúng không đòi IoU. Trên tune, nếu đòi thêm IoU $\ge 0.5$ thì ba cấu hình còn 0.268, 0.576 và 0.652. Phần chênh là 2 đến 4 ảnh mà ứng viên có bbox ngang khớp kém với bbox thật, nhưng bốn góc tìm được chỉ lệch 7 đến 11 px nên vẫn đọc đúng cả 7 ký tự.
+
 \textbf{Báo nhầm.} Test-ck có thêm 150 ảnh không có biển. Tỉ lệ ảnh mà pipeline vẫn trả một chuỗi được nhận là \choso.
 
 \section{Độ nhạy theo điều kiện ảnh (E11)}

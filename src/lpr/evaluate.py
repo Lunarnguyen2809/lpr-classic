@@ -5,6 +5,7 @@ from __future__ import annotations
 import cv2
 import numpy as np
 
+from lpr.rectify import order_quad
 from lpr.types import BBox, CharBox, Quad
 
 PLATE_WIDTH_MM = 440  # chiều rộng biển xanh Trung Quốc (mm), khớp char_template_mm
@@ -150,3 +151,34 @@ def bootstrap_ci(values, n_boot: int = 1000, alpha: float = 0.05, seed: int = 42
     means = v[rng.integers(0, v.size, size=(n_boot, v.size))].mean(axis=1)
     lo, hi = np.quantile(means, [alpha / 2, 1 - alpha / 2])
     return float(v.mean()), float(lo), float(hi)
+
+
+def boxes_to_image(boxes: list[CharBox], quad: Quad, size: tuple[int, int]) -> list[Quad]:
+    """Đưa hộp ký tự trên biển đã nắn về tứ giác trên ảnh gốc (nghịch đảo của warp_plate cùng quad, size).
+
+    Hai crop khác nhau có hai hệ tọa độ khác nhau, nên muốn so hộp trên crop dự đoán với hộp gán tay
+    (gán trên crop thật) thì phải đưa cả hai về ảnh gốc trước khi tính IoU.
+    """
+    if not boxes:
+        return []
+    w, h = int(size[0]), int(size[1])
+    dst = np.array([[0, 0], [w - 1, 0], [w - 1, h - 1], [0, h - 1]], np.float32)
+    m = cv2.getPerspectiveTransform(dst, order_quad(quad))
+    pts = np.array([[[b.x1, b.y1], [b.x2, b.y1], [b.x2, b.y2], [b.x1, b.y2]] for b in boxes], np.float32)
+    return list(cv2.perspectiveTransform(pts.reshape(-1, 1, 2), m).reshape(-1, 4, 2))
+
+
+def match_quads(preds: list[Quad], gts: list[Quad], thr: float) -> tuple[int, int, int]:
+    """Như match_detections (ghép một-một, tham lam) nhưng theo IoU đa giác. Output: (TP, FP, FN)."""
+    pairs = sorted(((poly_iou(p, g), i, j) for i, p in enumerate(preds) for j, g in enumerate(gts)),
+                   key=lambda t: -t[0])
+    used_p: set[int] = set()
+    used_g: set[int] = set()
+    for v, i, j in pairs:
+        if v < thr or v <= 0:
+            break
+        if i not in used_p and j not in used_g:
+            used_p.add(i)
+            used_g.add(j)
+    tp = len(used_p)
+    return tp, len(preds) - tp, len(gts) - tp

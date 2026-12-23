@@ -703,7 +703,9 @@ Bảng E2/E3 có thêm cột `split` (tune/test) và `chosen` (True ở giá tr�
 
 ### 10.2 Schema `results/predictions/segmentation.csv`
 
-`image_id, subset, crop_source, crop_method, binarize, segmenter, n_boxes, n_expected, count_match, pos0_hit, pos1_6_hits, all_correct, ms`
+`image_id, subset, crop_source, crop_method, binarize, segmenter, n_boxes, n_expected, count_match, pos0_hit, pos1_6_hits, all_correct, ms, loc_ok`
+
+(`loc_ok` thêm ở cuối kỳ theo góp ý của thầy: IoU top-1 ≥ ngưỡng, crop gt luôn True. Các cột đúng/sai chỉ chấm trên crop; bảng tổng hợp E4–E6 có thêm `e2e_count`, `e2e_pos0`, `e2e_pos1_6`, `e2e_all`, là cùng độ đo nhưng định vị sai tính là hỏng, mẫu số là mọi ảnh. E4 có thêm `corner_rel_median` = sai số góc / đường chéo biển thật.)
 
 Hai file này phải xuất **trước trưa ngày 8** để A làm triage lỗi.
 

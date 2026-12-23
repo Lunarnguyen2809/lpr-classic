@@ -902,7 +902,7 @@ Bilateral hơn rõ trên cả hai tập (F1 test 0.705 vs 0.592-0.630). Sau #22 
 
 Tune ALL: edge F1 0.761 (R@5 0.828), edge_svm F1 0.817 (R@5 0.828). SVM không thêm ứng viên, chỉ xếp lại: R@5 hai bên bằng nhau (0.792 test), cải thiện hoàn toàn nằm ở R@1 (0.682 -> 0.751 test, +32 ảnh: base +29, challenge +1, db +2, tilt +2, blur -2). Trần là R@5 ≈ 0.79: khoảng 21% ảnh test không có ứng viên đúng trong top-5 (db 57%, challenge 50%, tilt 43% thiếu), nên muốn tăng tiếp phải sửa sinh ứng viên chứ không phải xếp hạng. Các nhóm ngoài base chỉ 28 ảnh, chênh ±1-2 ảnh (0.036/ảnh) nên đừng đọc chênh lệch nhỏ ở blur/db/tilt. ms edge_svm = localize_edge + chấm SVM (~+14 ms). Top-1 không lọc theo `score_threshold` (giữ Recall@k).
 
-**E4 nắn** (`tables/e4_rectify.csv`, test, binarize Otsu + CCA, định vị = edge_svm + bilateral). `crop_source`: `gt` crop từ bbox/quad thật, `pred` top-1 trên mọi ảnh (định vị sai tính là hỏng), `pred_tp` chỉ 347 ảnh top-1 đúng IoU ≥ 0.5. corner_error (px ảnh gốc) chỉ tính trên 347 ảnh đó; với crop bbox, quad ngầm là 4 góc bbox pred.
+**E4 nắn** (`tables/e4_rectify.csv`, test, binarize Otsu + CCA, định vị = edge_svm + bilateral). `crop_source`: `gt` crop từ bbox/quad thật, `pred` top-1 trên mọi ảnh (các cột chấm trên crop; định vị sai chưa bị loại, xem mục "Góp ý giữa kỳ của thầy"), `pred_tp` chỉ 347 ảnh top-1 đúng IoU ≥ 0.5. corner_error (px ảnh gốc) chỉ tính trên 347 ảnh đó; với crop bbox, quad ngầm là 4 góc bbox pred.
 
 | crop_source | crop | n | corner mean / median | count_match | pos0_acc | pos1_6_acc | all_correct |
 |---|---|---|---|---|---|---|---|
@@ -944,7 +944,7 @@ E6, all_correct ALL (binarize otsu, crop quad):
 | cca | 0.563 | 0.139 | **0.195** |
 | projection | **0.625** | 0.151 | **0.219** |
 
-Crop pred tăng khoảng 40% tương đối nhờ định vị tốt hơn (top-1 R trên test 0.545 → 0.751). Số cca pred 0.195 khớp với E4 (`pred`, quad). Khoảng cách gt → pred vẫn lớn (0.625 → 0.219): ngoài 25% ảnh định vị sai, quad pred lệch trung bình 16 px (E4) cũng làm hỏng crop. Ngay cả trên ảnh định vị đúng, all_correct chỉ 0.259 (E4 `pred_tp`), so với 0.563 khi crop bằng quad thật.
+Crop pred tăng khoảng 40% tương đối nhờ định vị tốt hơn (top-1 R trên test 0.545 → 0.751). Số cca pred 0.195 khớp với E4 (`pred`, quad). Khoảng cách gt → pred vẫn lớn (0.625 → 0.219 chấm trên crop, 0.216 khi đòi định vị đúng, xem mục "Góp ý giữa kỳ của thầy"): ngoài 25% ảnh định vị sai, quad pred lệch trung bình 16 px (E4) cũng làm hỏng crop. Ngay cả trên ảnh định vị đúng, all_correct chỉ 0.259 (E4 `pred_tp`), so với 0.563 khi crop bằng quad thật.
 
 ## Triage lỗi
 
@@ -1029,3 +1029,28 @@ E7 ms/ảnh (test n = 462, dòng ALL, pipeline edge_svm + bilateral + quad + ots
 | total | 462 | 139.8 | 262.2 |
 
 Theo subset (total): base 143.1, blur 128.9, challenge 88.5, db 92.6, tilt 208.4 ms. Tỉ lệ các bước đã dịch so với lần đo tải nặng: preprocess 44% -> 50% của total (bilateral d = 11), Sobel + morph đa tỉ lệ 51% -> 45%, SVM 3.3% -> 3.4%. Mọi bước sau định vị cộng < 2 ms. Vì tỉ lệ cũng đổi theo tải máy nên không dùng tỉ lệ làm kết luận chắc chắn; tổng thời gian ~140 ms/ảnh (~3x nhanh hơn lần đo tải).
+
+### Góp ý giữa kỳ của thầy: chấm toàn quy trình, thước khuôn, E1, E5, 2026-12-23, Bích
+
+Kế hoạch và danh sách từng góp ý: `plan/gop-y-thay.md`. Không chạy phương pháp cuối kỳ nào trên test.
+
+**Chấm toàn quy trình** (`experiments/regrade_midterm.py`, từ `results/predictions_gk/`, dự đoán từng ảnh của lần chạy test 4/12; không chạy lại). Đủ 7 hộp trên crop pred khi định vị sai vẫn được tính, đúng như thầy chỉ ra:
+
+| crop, bộ tách (Otsu) | count_match crop → toàn quy trình | all_correct crop → toàn quy trình |
+|---|---|---|
+| bbox, CCA | 121 → 120 | 43 → 43 |
+| bbox, projection | 122 → 120 | 45 → 45 |
+| quad, CCA | 185 → 178 | 90 → 90 |
+| quad, projection | 195 → 192 | 101 → **100** (0.219 → 0.216; `base_0471`, IoU 0.496) |
+
+Toàn quy trình, projection đúng riêng 28, CCA đúng riêng 18 (sign test p = 0.18): chưa kết luận được, khác với crop gt (47 / 18, p < 0.001). Sai số góc / đường chéo biển, trung vị: bbox 7.6%, quad 5.1% (347 ảnh).
+
+**Thước khuôn và hộp 2D** (`experiments/check_ruler.py`, 30 biển gán tay, cấu hình giữa kỳ; 120/120 dòng trùng lần chạy giữa kỳ). Số biển đạt, khuôn giữa kỳ / hộp 2D: gt CCA 17 / 16, gt projection 19 / 19, pred CCA 6 / 11, pred projection 7 / 14. Crop pred lệch thì hộp đúng ký tự vẫn trượt khuôn, nên thước khuôn chấm thấp khoảng một nửa ở crop pred. Thước E7 cho kết quả tương tự (pred 5 và 6).
+
+**Nhãn gán tay thiên về CCA:** 147/210 hộp trùng tuyệt đối với hộp Otsu + CCA mà `label_chars.py` gợi ý sẵn (14/30 biển trùng cả 7); projection trùng 50/210. F1 của CCA trên bộ này lạc quan.
+
+**E1 theo loại nền** (`experiments/color_regions.py`, tune, tứ giác biển thật). b − H theo cặp ảnh: toàn bộ nền +0.003 [−0.009, 0.015], vành sát biển **+0.045 [0.032, 0.061]**, ứng viên sai của `localize_edge` +0.013 [−0.006, 0.034] (117 ảnh). b chỉ hơn H rõ ở mép biển, đúng chỗ quad `lines` dùng. Pixel S < 40: 11% trong biển, 36% ở vành, 43% ở toàn bộ nền.
+
+**E5.** Tune, thước E7, Otsu so với adaptive (đúng riêng): CCA 26 / 38 (p = 0.17), projection 30 / 32 (p = 0.90), template 7 / 11 (p = 0.48) (`check_channels.py`, không có `clean_binary`; `c3c_channels.csv` đã sinh lại bằng thước E7). Test giữa kỳ với projection: 90 / 43 (p < 0.001), với CCA 90 / 65 (p = 0.054).
+
+**Đoán cực tính** (`experiments/check_polarity.py`, tune): đảo sai 12/198 (gt), 13/198 (pred). Nguyên nhân chính: Otsu tách biển khỏi phần tối ở mép crop. Không bao giờ đảo: gt 151 → 155, pred 116 → 115. Thử tính ngưỡng Otsu trên phần giữa biển (bỏ 8 px ngang, 10 px dọc): gt 157, pred 119 (thêm 6, mất 3); bỏ 12 và 14 px: gt 150, pred 115. Lợi nhỏ và nhạy với lề nên không dùng.

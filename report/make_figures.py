@@ -23,7 +23,7 @@ CAPS = {
                caption=r"""E3: định vị theo nhóm, tập test, bộ lọc bilateral. Nguồn: \code{e3\_localization.csv}."""),
     "t_e4": dict(label="tab:e4", wide=True,
                short=r"""E4: cắt bbox so với warp quad (test, ALL)""",
-               caption=r"""E4: cắt bbox so với warp quad, tập test, dòng ALL. Sai số góc tính theo pixel ảnh gốc trên 347 ảnh top-1 đúng. Nguồn: \code{e4\_rectify.csv}."""),
+               caption=r"""E4: cắt bbox so với warp quad, tập test, dòng ALL, bộ tách CCA. \code{gt}: crop từ nhãn thật; \code{pred}: crop từ top-1 của mọi ảnh; \code{pred\_tp}: chỉ ảnh top-1 đúng. Bốn cột cuối chấm trên crop, chưa xét định vị đúng hay sai (xem Bảng~\ref{tab:e2egk}). Sai số góc tính theo pixel ảnh gốc trên 347 ảnh top-1 đúng. Nguồn: \code{e4\_rectify.csv}."""),
     "t_e4_subset": dict(label="tab:e4sub", wide=True,
                short=r"""E4 theo nhóm, ảnh top-1 đúng (test)""",
                caption=r"""E4 theo nhóm, chỉ ảnh top-1 đúng (\code{pred\_tp}), tập test. \code{corner}: sai số góc trung bình (px); \code{count}: \code{count\_match}; \code{all}: \code{all\_correct}. Nguồn: \code{e4\_rectify.csv}."""),

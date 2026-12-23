@@ -178,3 +178,10 @@ def test_quad_from_candidate_lines_falls_back():
     box = np.array([[50, 50], [150, 50], [150, 80], [50, 80]], np.float32)
     c = _Cand(bbox=(50, 50, 150, 80), quad=box, score=0.1, method="edge")
     assert np.allclose(_qfc(img, c, "lines"), box)
+
+
+def test_plate_diag_scales_with_size():
+    from lpr.rectify import plate_diag
+    q = np.array([[0, 0], [40, 0], [40, 30], [0, 30]], np.float32)
+    assert plate_diag(q) == pytest.approx(50.0)
+    assert plate_diag(q * 3) == pytest.approx(150.0)

@@ -491,3 +491,64 @@ def test_load_records_test_ck(cfg):
     assert all("tags" in r.meta for r in recs)
     assert len(load_records(cfg, "train_ck")) == 3000
     assert {r.image_id for r in recs}.isdisjoint({r.image_id for r in load_records(cfg, "test")})
+
+
+# ---------- định vị sai không được tính là thành công toàn quy trình (góp ý của thầy) ----------
+
+@pytest.mark.parametrize("segmenter", ["cca", "projection"])
+def test_wrong_region_never_counts_end_to_end(cfg, segmenter):
+    """Ảnh đen 520×100, hai vùng tách rời đều có 7 vạch trắng đúng khuôn; GT bên trái, top-1 bên phải."""
+    img = np.zeros((100, 520, 3), np.uint8)
+    left, right = (10, 15, 230, 85), (280, 15, 500, 85)
+    scale = cfg["rectify"]["plate_size"][0] / 440
+    for x0 in (left[0], right[0]):
+        for lo, hi in cfg["segment"]["char_template_mm"]:
+            cx = int(x0 + (lo + hi) / 2 * scale)
+            cv2.rectangle(img, (cx - 7, 27), (cx + 7, 72), (255, 255, 255), -1)
+    x1, y1, x2, y2 = left
+    rec = PlateRecord(image_id="t", path="", source="ccpd", subset="base", split="test", bbox=left,
+                      quad=np.array([[x1, y1], [x2, y1], [x2, y2], [x1, y2]], np.float32), text="皖A12345")
+    assert run_all.iou(left, right) == 0
+
+    def summary(top1):
+        df = pd.DataFrame(run_all.segmentation_rows(rec, img, top1, cfg))
+        df = df[(df.crop_source == "pred") & (df.crop_method == "bbox") & (df.binarize == "otsu")
+                & (df.segmenter == segmenter)]
+        return run_all.summarize_segmentation(df, ["segmenter"])[-1]
+
+    wrong, right_place = summary(_cand(right)), summary(_cand(left))
+    assert wrong["all_correct"] == 1.0            # riêng crop thì tách được đủ 7 ký tự...
+    for k in ("e2e_count", "e2e_pos0", "e2e_pos1_6", "e2e_all"):
+        assert wrong[k] == 0.0                    # ...nhưng toàn quy trình là hỏng
+        assert right_place[k] == 1.0
+
+
+def test_attach_loc_ok_joins_by_image_id():
+    seg = _seg_df()
+    loc = pd.DataFrame([
+        {"image_id": "db_0001", "method": "edge_svm", "denoise": "bilateral", "rank": 0, "is_tp": False},
+        {"image_id": "base_0001", "method": "edge_svm", "denoise": "bilateral", "rank": 1, "is_tp": True},
+        {"image_id": "base_0001", "method": "edge_svm", "denoise": "bilateral", "rank": 2, "is_tp": False},
+        {"image_id": "base_0001", "method": "edge", "denoise": "bilateral", "rank": 1, "is_tp": False}])
+    out = run_all.attach_loc_ok(seg, loc, "edge_svm", "bilateral")
+    pred = out[out.crop_source == "pred"].groupby("image_id").loc_ok.agg(["min", "max"])
+    assert pred.loc["base_0001"].all() and not pred.loc["db_0001"].any()
+    assert out[out.crop_source == "gt"].loc_ok.all() and len(out) == len(seg)
+
+
+def test_attach_loc_ok_rejects_missing_or_duplicate_top1():
+    one = {"image_id": "base_0001", "method": "edge", "denoise": "none", "rank": 1, "is_tp": True}
+    with pytest.raises(ValueError, match="1 ảnh thiếu"):
+        run_all.attach_loc_ok(_seg_df(), pd.DataFrame([one]), "edge", "none")
+    with pytest.raises(ValueError, match="1 ảnh trùng"):
+        run_all.attach_loc_ok(_seg_df(), pd.DataFrame([one, one, {**one, "image_id": "db_0001"}]), "edge", "none")
+
+
+def test_rectify_rows_gate_pred_and_normalize_corner():
+    seg = [_seg_row("gt", "quad"), _seg_row("pred", "quad")]
+    bad = run_all.rectify_table(pd.DataFrame(run_all.rectify_image_rows(seg, {}, False, 100.0)))
+    e2e = {r["crop_source"]: r["e2e_all"] for r in bad if r["subset"] == "ALL"}
+    assert e2e == {"gt": 1.0, "pred": 0.0}
+    good = run_all.rectify_table(pd.DataFrame(run_all.rectify_image_rows(seg, {"quad": 5.0}, True, 100.0)))
+    r = next(r for r in good if r["crop_source"] == "pred" and r["subset"] == "ALL")
+    assert r["e2e_all"] == 1.0 and r["corner_rel_median"] == 0.05

@@ -30,7 +30,7 @@ from lpr.localize.ranker import localize_ranked
 from lpr.ocr import crop_char, normalize_plate
 from lpr.pipeline import STATUSES, STEP_NAMES, load_model as load_pipeline_model, load_models, run_pipeline
 from lpr.preprocess import preprocess, to_gray
-from lpr.rectify import corner_error, quad_from_candidate, rectify, warp_plate
+from lpr.rectify import corner_error, plate_diag, quad_from_candidate, rectify, warp_plate
 from lpr.segment import segment
 from lpr.types import Candidate, CharBox, PlateRecord
 from lpr.visualize import draw_candidates, draw_char_boxes
@@ -43,7 +43,8 @@ for _s in (sys.stdout, sys.stderr):  # console Windows mặc định cp1252, kh�
 LOC_COLS = ["image_id", "subset", "method", "denoise", "rank", "x1", "y1", "x2", "y2",
             "score", "iou", "is_tp", "ms", "iou_poly"]   # iou_poly: cuối kỳ C2b (IoU quad ứng viên vs quad thật)
 SEG_COLS = ["image_id", "subset", "crop_source", "crop_method", "binarize", "segmenter",
-            "n_boxes", "n_expected", "count_match", "pos0_hit", "pos1_6_hits", "all_correct", "ms"]
+            "n_boxes", "n_expected", "count_match", "pos0_hit", "pos1_6_hits", "all_correct", "ms",
+            "loc_ok"]   # loc_ok: IoU top-1 ≥ ngưỡng (crop gt luôn True), để tính các cột e2e_*
 
 DENOISES = ["none", "gaussian", "median", "bilateral"]
 LOC_METHODS = ["edge", "edge_svm"]   # thứ tự cố định cho E3 (hòa F1 thì chọn method đứng trước)
@@ -95,18 +96,22 @@ def segmentation_rows(rec: PlateRecord, img: np.ndarray, top1: Candidate | None,
 
     ms = thời gian binarize + segment (không gồm crop) để so riêng hai bước này ở E7.
     Crop pred khi không có ứng viên: n_boxes = 0, mọi cột đúng/sai = False.
+    Các cột đúng/sai chỉ chấm trên crop, kể cả khi crop nằm sai chỗ; loc_ok ghi riêng việc định vị
+    đúng hay không, để summarize_segmentation tính được tỉ lệ toàn quy trình (e2e_*).
     """
     n_exp = len(rec.text or "")
+    pred_ok = top1 is not None and iou(top1.bbox, rec.bbox) >= get(cfg, "evaluate.iou_threshold", 0.5)
     rows = []
     for (src, cm), gray in _plate_crops(img, rec, top1, cfg).items():
         for bm in BINARIZE_METHODS:
             for sm in SEGMENTERS:
                 base = {"image_id": rec.image_id, "subset": rec.subset, "crop_source": src,
                         "crop_method": cm, "binarize": bm, "segmenter": sm}
+                loc_ok = src == "gt" or pred_ok
                 if gray is None:
                     rows.append({**base, "n_boxes": 0, "n_expected": n_exp, "count_match": False,
                                  "pos0_hit": False, "pos1_6_hits": 0, "all_correct": False,
-                                 "ms": 0.0})
+                                 "ms": 0.0, "loc_ok": loc_ok})
                     continue
                 with timer() as t:
                     b = clean_binary(ensure_text_white(binarize_plate(gray, bm, cfg["binarize"].get(bm, {}))))
@@ -115,7 +120,7 @@ def segmentation_rows(rec: PlateRecord, img: np.ndarray, top1: Candidate | None,
                 cm_ok = count_match(boxes, rec.text or "")
                 rows.append({**base, "n_boxes": len(boxes), "n_expected": n_exp,
                              "count_match": cm_ok, "pos0_hit": hits[0], "pos1_6_hits": sum(hits[1:]),
-                             "all_correct": cm_ok and all(hits), "ms": round(t.ms, 2)})
+                             "all_correct": cm_ok and all(hits), "ms": round(t.ms, 2), "loc_ok": loc_ok})
     return rows
 
 
@@ -239,6 +244,22 @@ SUBSET_ORDER = ["base", "blur", "challenge", "db", "tilt", "fn", "rotate", "weat
 E5_CROP = "quad"   # SPEC 10: E5 cố định crop gt; dùng quad vì E4 / tune cho thấy quad hơn bbox rõ
 
 
+def attach_loc_ok(seg: pd.DataFrame, loc: pd.DataFrame, method: str, denoise: str) -> pd.DataFrame:
+    """Thêm cột loc_ok cho segmentation.csv ghi trước khi có cột này, ghép với localization.csv theo image_id.
+
+    method, denoise: cấu hình định vị đã tạo crop pred. Mỗi ảnh phải có đúng một dòng top-1 (rank 1, hoặc
+    rank 0 khi không có ứng viên); thiếu hoặc trùng thì ValueError, không đoán.
+    """
+    t = loc[(loc["method"] == method) & (loc["denoise"] == denoise) & (loc["rank"] <= 1)]
+    dup = t.loc[t["image_id"].duplicated(), "image_id"].tolist()
+    missing = sorted(set(seg["image_id"]) - set(t["image_id"]))
+    if dup or missing:
+        raise ValueError(f"localization.csv ({method} + {denoise}): {len(dup)} ảnh trùng top-1, "
+                         f"{len(missing)} ảnh thiếu top-1, ví dụ {(dup + missing)[:3]}")
+    ok = seg["image_id"].map(t.set_index("image_id")["is_tp"].astype(bool))
+    return seg.assign(loc_ok=(seg["crop_source"] == "gt") | ok.astype(bool))
+
+
 def _segmentation_df(cfg: dict, args: argparse.Namespace) -> pd.DataFrame:
     """Đọc results/predictions/segmentation.csv; thiếu file hoặc khác tập ảnh của split thì chạy E0 trước.
 
@@ -249,6 +270,10 @@ def _segmentation_df(cfg: dict, args: argparse.Namespace) -> pd.DataFrame:
     if os.path.isfile(path):
         df = pd.read_csv(path, dtype={"image_id": str})
         if set(df["image_id"]) == want:
+            if "loc_ok" not in df:      # file cũ: ghép từ localization.csv cùng lần chạy, không chạy lại test
+                loc = pd.read_csv(os.path.join(os.path.dirname(path), "localization.csv"), dtype={"image_id": str})
+                df = attach_loc_ok(df, loc, _chosen(cfg, "e3_localization.csv", "method", exp_localization, args),
+                                   _chosen(cfg, "e2_filters.csv", "denoise", exp_filters, args))
             return df
         print(f"{path} không khớp split={args.split} (limit={args.limit}), chạy lại E0")
     else:
@@ -261,6 +286,9 @@ def summarize_segmentation(df: pd.DataFrame, by: list[str]) -> list[dict]:
     """Gom metric SPEC 9.3 theo `by` × subset, thêm dòng subset = ALL cho mỗi nhóm.
 
     Output: list dict cột by..., subset, n, count_match, pos0_acc, pos1_6_acc, all_correct, ms_mean.
+    Có cột loc_ok thì thêm e2e_count, e2e_pos0, e2e_pos1_6, e2e_all: cùng độ đo nhưng ảnh định vị sai
+    (IoU < ngưỡng) tính là hỏng, mẫu số vẫn là mọi ảnh. Bốn cột đầu chỉ chẩn đoán trên crop: một crop
+    nằm sai chỗ vẫn có thể có đủ 7 hộp.
     """
     rows = []
     for key, g in df.groupby(by, sort=True):
@@ -278,6 +306,12 @@ def summarize_segmentation(df: pd.DataFrame, by: list[str]) -> list[dict]:
                          "all_correct": round(gs["all_correct"].astype(bool).mean(), 4),
                          "all_correct_lo": round(lo, 4), "all_correct_hi": round(hi, 4),
                          "ms_mean": round(gs["ms"].mean(), 3)})
+            if "loc_ok" in gs:
+                ok = gs["loc_ok"].astype(bool)
+                rows[-1].update({"e2e_count": round((ok & gs["count_match"].astype(bool)).mean(), 4),
+                                 "e2e_pos0": round((ok & gs["pos0_hit"].astype(bool)).mean(), 4),
+                                 "e2e_pos1_6": round(gs.loc[ok, "pos1_6_hits"].sum() / (6 * n), 4),
+                                 "e2e_all": round((ok & gs["all_correct"].astype(bool)).mean(), 4)})
     return rows
 
 
@@ -491,12 +525,14 @@ def exp_localization(cfg: dict, args: argparse.Namespace) -> None:
     print(f"đã ghi {path}")
 
 
-def rectify_image_rows(seg_rows: list[dict], corner: dict[str, float | None], loc_ok: bool) -> list[dict]:
+def rectify_image_rows(seg_rows: list[dict], corner: dict[str, float | None], loc_ok: bool,
+                       diag: float | None = None) -> list[dict]:
     """Dòng E4 của một ảnh từ `segmentation_rows`: giữ binarize = otsu, segmenter = cca (SPEC 10 cố định).
 
     corner = {crop_method: corner_error hoặc None}, chỉ gắn cho crop_source = pred (crop gt dùng quad
     thật nên không có sai số góc). loc_ok = top-1 định vị đúng (IoU ≥ ngưỡng): khi True, mỗi dòng pred
     được nhân thêm một dòng crop_source = pred_tp, để so bbox/quad trên đúng các ảnh đã định vị được.
+    diag: đường chéo biển thật (px), để tính corner_rel = corner_error / diag (so được giữa biển to và nhỏ).
     """
     out = []
     for r in seg_rows:
@@ -504,7 +540,10 @@ def rectify_image_rows(seg_rows: list[dict], corner: dict[str, float | None], lo
             continue
         row = {k: r[k] for k in ("image_id", "subset", "crop_source", "crop_method", "n_boxes",
                                  "count_match", "pos0_hit", "pos1_6_hits", "all_correct", "ms")}
-        row["corner_error"] = corner.get(r["crop_method"]) if r["crop_source"] == "pred" else None
+        ce = corner.get(r["crop_method"]) if r["crop_source"] == "pred" else None
+        row["corner_error"] = ce
+        row["corner_rel"] = ce / diag if ce is not None and diag else None
+        row["loc_ok"] = r["crop_source"] == "gt" or bool(loc_ok)
         out.append(row)
         if r["crop_source"] == "pred" and loc_ok:
             out.append({**row, "crop_source": "pred_tp"})
@@ -525,6 +564,8 @@ def rectify_table(df: pd.DataFrame) -> list[dict]:
         r["corner_n"] = len(ce)
         r["corner_mean"] = round(float(ce.mean()), 2) if len(ce) else None
         r["corner_median"] = round(float(ce.median()), 2) if len(ce) else None
+        rel = g["corner_rel"].dropna()
+        r["corner_rel_median"] = round(float(rel.median()), 4) if len(rel) else None
     return rows
 
 
@@ -532,8 +573,8 @@ def exp_rectify(cfg: dict, args: argparse.Namespace) -> None:
     """E4: crop bbox vs warp quad (corner_error, count_match, pos acc), ghi tables/e4_rectify.csv.
 
     Binarize Otsu + CCA cố định. Ứng viên top-1 = method E3 chọn trên tune (denoise của E2). crop_source:
-    gt (crop từ bbox/quad thật), pred (top-1, mọi ảnh, định vị sai tính là hỏng), pred_tp (chỉ ảnh top-1
-    đúng IoU ≥ 0.5). corner_error (pixel ảnh gốc, SPEC 9.2): quad pred = quad_from_candidate; với crop
+    gt (crop từ bbox/quad thật), pred (top-1, mọi ảnh; cột e2e_* mới tính định vị sai là hỏng), pred_tp
+    (chỉ ảnh top-1 đúng IoU ≥ 0.5). corner_error (pixel ảnh gốc, SPEC 9.2): quad pred = quad_from_candidate; với crop
     bbox, quad ngầm là 4 góc bbox pred. Chỉ tính trên ảnh định vị đúng.
     """
     _records(cfg, args.split, args.limit, "E4")   # từ chối split qual / rỗng trước khi chạy E2/E3
@@ -557,14 +598,14 @@ def exp_rectify(cfg: dict, args: argparse.Namespace) -> None:
             x1, y1, x2, y2 = top1.bbox
             corner["bbox"] = corner_error(np.array([[x1, y1], [x2, y1], [x2, y2], [x1, y2]], np.float32), r.quad)
             corner["quad"] = corner_error(quad_from_candidate(img, top1, dcfg["rectify"]["quad_method"]), r.quad)
-        rows += rectify_image_rows(segmentation_rows(r, img, top1, dcfg), corner, loc_ok)
+        rows += rectify_image_rows(segmentation_rows(r, img, top1, dcfg), corner, loc_ok, plate_diag(r.quad))
         if i % 50 == 0 or i == len(recs):
             print(f"  {i}/{len(recs)}")
     table = rectify_table(pd.DataFrame(rows))
     path = os.path.join(cfg["paths"]["results"], "tables", "e4_rectify.csv")
     write_csv(table, path)
     _print_table(table, ["crop_source", "crop_method", "subset", "n", "corner_n", "corner_mean",
-                         "corner_median", "count_match", "pos0_acc", "pos1_6_acc", "all_correct"])
+                         "corner_median", "corner_rel_median", "count_match", "all_correct", "e2e_count", "e2e_all"])
     print(f"đã ghi {path}")
 
 
@@ -634,7 +675,7 @@ def exp_segmentation(cfg: dict, args: argparse.Namespace) -> None:
     write_csv(rows, path)
     print(f"E6 split={args.split}: binarize {bin_m}, crop quad")
     _print_table(rows, ["segmenter", "crop_source", "subset", "n", "count_match", "pos0_acc",
-                        "pos1_6_acc", "all_correct"])
+                        "pos1_6_acc", "all_correct"] + (["e2e_count", "e2e_all"] if "loc_ok" in df else []))
     if chars:
         print("SPEC 9.4 (crop gt):")
         for (sm, sub), m in sorted(chars.items()):
@@ -1116,7 +1157,11 @@ def end_to_end_row(rec: PlateRecord, res: dict, name: str, cfg: dict) -> dict:
 
 
 def end_to_end_table(df: pd.DataFrame) -> list[dict]:
-    """Bảng E10 theo config × nhóm. plate_acc tính trên MỌI ảnh (không theo ngưỡng từ chối)."""
+    """Bảng E10 theo config × nhóm. plate_acc tính trên MỌI ảnh (không theo ngưỡng từ chối).
+
+    plate_loc_acc: đọc đúng VÀ định vị đúng (IoU bbox ≥ ngưỡng). Nhỏ hơn plate_acc một ít vì biển nghiêng có thể
+    đọc đúng dù bbox ngang của quad dự đoán khớp kém.
+    """
     rows = []
     for name, g in df.groupby("config", sort=False):
         for sub, gs in _tag_parts(g):
@@ -1126,6 +1171,7 @@ def end_to_end_table(df: pd.DataFrame) -> list[dict]:
                          "seg_ok": round((gs["loc_ok"] & gs["seg_ok"]).mean(), 4),
                          "char_acc": round(gs["char_acc"].mean(), 4), "plate_acc": round(acc, 4),
                          "plate_acc_lo": round(lo, 4), "plate_acc_hi": round(hi, 4),
+                         "plate_loc_acc": round((gs["loc_ok"] & gs["plate_ok"]).mean(), 4),
                          "accept_rate": round(n_acc / len(gs), 4),
                          "acc_on_accepted": round(int(gs["accepted_ok"].sum()) / n_acc, 4) if n_acc else None,
                          "ms_mean": round(gs["ms"].mean(), 1), "ms_p95": round(float(np.percentile(gs["ms"], 95)), 1)})
