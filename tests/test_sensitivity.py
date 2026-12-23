@@ -67,7 +67,7 @@ def test_exp_sensitivity_reads_e10_and_checks_split(monkeypatch, tmp_path):
     cfg["paths"]["results"] = str(tmp_path)
     recs = [dataclasses.replace(_record(), image_id=f"im{k}") for k in range(24)]
     monkeypatch.setattr(run_all, "load_records", lambda c, split=None: recs)
-    args = argparse.Namespace(split="tune", limit=None)
+    args = argparse.Namespace(split="tune", limit=None, config="config/default.yaml")
     with pytest.raises(SystemExit, match="--exp end_to_end --split tune"):
         run_all.exp_sensitivity(cfg, args)                                    # chưa chạy E10
     _e10_csv(tmp_path, [r.image_id for r in recs[:-1]])

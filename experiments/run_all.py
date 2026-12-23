@@ -3,8 +3,10 @@
 
 Ví dụ:
     python experiments/run_all.py --list
-    python experiments/run_all.py --exp predict --split test --limit 20
-    python experiments/run_all.py --exp all
+    python experiments/run_all.py --exp all --split tune
+    python experiments/run_all.py --exp all --config config/test_gk.yaml                    # Mốc 3, test giữa kỳ
+    python experiments/run_all.py --exp all --config config/test_ck.yaml --split test_ck    # Mốc 3, test cuối kỳ
+Hai tập test ghi cùng tên file nên mỗi tập có thư mục kết quả riêng; ghép sai config với --split thì script dừng.
 """
 from __future__ import annotations
 
@@ -352,7 +354,8 @@ def check_segmentation_schema(df: pd.DataFrame, path: str) -> None:
     """
     if "all_correct_gk" not in df:
         raise SystemExit(f"{path} được ghi bằng bản code cũ (thiếu cột all_correct_gk). Sao lưu nếu cần giữ, "
-                         "rồi chạy lại: python experiments/run_all.py --exp predict --split <split>")
+                         "rồi chạy lại: python experiments/run_all.py --exp predict --split <split> "
+                         "--config <config>")
 
 
 def _segmentation_df(cfg: dict, args: argparse.Namespace, name: str = "segmentation.csv") -> pd.DataFrame:
@@ -1614,7 +1617,7 @@ def exp_sensitivity(cfg: dict, args: argparse.Namespace) -> None:
     out = cfg["paths"]["results"]
     src = os.path.join(out, "predictions", "end_to_end.csv")
     limit = f" --limit {args.limit}" if args.limit else ""
-    hint = f"Chạy trước: python experiments/run_all.py --exp end_to_end --split {args.split}{limit}"
+    hint = f"Chạy trước: python experiments/run_all.py --exp end_to_end --split {args.split}{limit} --config {args.config}"
     if not os.path.isfile(src):
         raise SystemExit(f"Thiếu {src}. {hint}")
     recs = _records(cfg, args.split, args.limit, "E11")
@@ -1652,6 +1655,23 @@ EXPERIMENTS: dict[str, Callable[[dict, argparse.Namespace], None]] = {
 }
 
 
+TEST_CONFIGS = {"test": "config/test_gk.yaml", "test_ck": "config/test_ck.yaml"}
+
+
+def check_split_config(cfg: dict, split: str) -> None:
+    """Dừng nếu config không dành cho split này (khóa report_split), trước khi chạy hay ghi bất cứ gì.
+
+    test và test_ck phải dùng config riêng (TEST_CONFIGS) để không ghi đè nhau hay ghi đè kết quả tune; config của một
+    tập test cũng không dùng cho split khác. Config không có report_split (default.yaml) dùng cho tune và qual.
+    """
+    want = cfg.get("report_split")
+    if want is None and split in TEST_CONFIGS:
+        raise SystemExit(f"--split {split} phải chạy với --config {TEST_CONFIGS[split]} để kết quả nằm ở thư mục riêng "
+                         "(chưa chạy gì). Muốn thử thì dùng --split tune.")
+    if want is not None and want != split:
+        raise SystemExit(f"config này chỉ dùng cho --split {want}, đang chạy --split {split} (chưa chạy gì)")
+
+
 def main() -> None:
     """CLI: --exp <tên>|all [--split test] [--limit N] [--config ...] [--list]."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -1675,6 +1695,8 @@ def main() -> None:
         ap.error(f"không có thí nghiệm {unknown}; xem --list")
 
     cfg = load_config(args.config)
+    check_split_config(cfg, args.split)
+    print(f"config={args.config} split={args.split} kết quả: {cfg['paths']['results']}")
     for name in names:
         print(f"== {name} ==")
         EXPERIMENTS[name](cfg, args)
