@@ -3,7 +3,8 @@
 
 Đọc dự đoán từng ảnh của lần chạy test giữa kỳ (results/predictions_gk/, bản sao ngày 4/12) và ghép theo
 image_id: một ảnh chỉ đúng toàn quy trình khi IoU top-1 ≥ 0.5 và (đủ 7 hộp / đủ 7 vị trí). Cấu hình: định vị
-edge_svm + bilateral, quad approxpoly, thước char_template_mm_gk.
+edge_svm + bilateral, quad approxpoly, thước char_template_mm_gk. Sai số góc lấy từ predictions_gk/triage_per_image.csv,
+bản sao của triage giữa kỳ: file cùng tên trong results/tables/ bị ghi đè mỗi lần chạy triage nên không dùng.
 
 Ví dụ:
     python experiments/regrade_midterm.py
@@ -36,6 +37,9 @@ METHOD, DENOISE = "edge_svm", "bilateral"      # cấu hình crop pred của l�
 def main() -> None:
     cfg = load_config("config/default.yaml")
     src = os.path.join(cfg["paths"]["results"], "predictions_gk")
+    miss = [f for f in ("localization.csv", "segmentation.csv", "triage_per_image.csv") if not os.path.isfile(os.path.join(src, f))]
+    if miss:
+        raise SystemExit(f"{src} thiếu {', '.join(miss)} (bản sao của lần chạy test giữa kỳ)")
     loc = pd.read_csv(os.path.join(src, "localization.csv"), dtype={"image_id": str})
     seg = attach_loc_ok(pd.read_csv(os.path.join(src, "segmentation.csv"), dtype={"image_id": str}), loc, METHOD, DENOISE)
     recs = {r.image_id: r for r in load_records(cfg, split="test")}
@@ -49,10 +53,9 @@ def main() -> None:
     print(t[keys[1:] + ["n", "count_match", "e2e_count", "pos0_acc", "e2e_pos0", "pos1_6_acc", "e2e_pos1_6",
                         "all_correct", "e2e_all"]].to_string(index=False))
 
-    # sai số góc chia đường chéo biển thật; quad lấy từ triage_per_image.csv (cùng cấu hình, test-gk)
+    # sai số góc chia đường chéo biển thật; quad lấy từ triage giữa kỳ (cùng cấu hình, test-gk)
     top = loc[(loc["method"] == METHOD) & (loc["denoise"] == DENOISE) & (loc["rank"] <= 1)].set_index("image_id")
-    tri = pd.read_csv(os.path.join(cfg["paths"]["results"], "tables", "triage_per_image.csv"),
-                      dtype={"image_id": str}).set_index("image_id")
+    tri = pd.read_csv(os.path.join(src, "triage_per_image.csv"), dtype={"image_id": str}).set_index("image_id")
     rows = []
     for i, a in top[top["is_tp"]].iterrows():
         q, d = recs[i].quad, plate_diag(recs[i].quad)

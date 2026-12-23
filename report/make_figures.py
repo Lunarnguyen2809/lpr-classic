@@ -26,7 +26,7 @@ CAPS = {
                caption=r"""E4: cắt bbox so với warp quad, tập test, dòng ALL, bộ tách CCA. \code{gt}: crop từ nhãn thật; \code{pred}: crop từ top-1 của mọi ảnh; \code{pred\_tp}: chỉ ảnh top-1 đúng. Bốn cột cuối chấm trên crop, chưa xét định vị đúng hay sai (xem Bảng~\ref{tab:e2egk}). Sai số góc tính theo pixel ảnh gốc trên 347 ảnh top-1 đúng. Nguồn: \code{e4\_rectify.csv}."""),
     "t_e4_subset": dict(label="tab:e4sub", wide=True,
                short=r"""E4 theo nhóm, ảnh top-1 đúng (test)""",
-               caption=r"""E4 theo nhóm, chỉ ảnh top-1 đúng (\code{pred\_tp}), tập test. \code{corner}: sai số góc trung bình (px); \code{count}: \code{count\_match}; \code{all}: \code{all\_correct}. Nguồn: \code{e4\_rectify.csv}."""),
+               caption=r"""E4 theo nhóm, chỉ ảnh top-1 đúng (\code{pred\_tp}), tập test. \code{corner}: sai số góc trung bình (px); \code{count}: \code{count\_match}; \code{all}: tỉ lệ đủ hộp và khớp khuôn. Nguồn: \code{e4\_rectify.csv}."""),
     "t_e7": dict(label="tab:e7", wide=False,
                short=r"""E7: thời gian từng bước (test, ALL)""",
                caption=r"""E7: thời gian từng bước, tập test, dòng ALL (ms/ảnh). Nguồn: \code{e7\_runtime.csv}. Bước ``Sobel, morph, lọc, NMS'' được ước lượng bằng hiệu thời gian \code{localize\_edge} trừ thời gian tiền xử lý đo riêng. 30 ảnh không có ứng viên nên các bước sau định vị chỉ có $n=432$."""),
@@ -178,7 +178,7 @@ def main():
         if cs != "pred_tp":
             rows.append("MID")
     tab("llrrrrrr", ["Nguồn crop", "Crop", "$n$", "corner (tb / trung vị)", "count\\_match", "pos0", "pos1--6",
-                     "all\\_correct"], rows, tdir / "t_e4.tex")
+                     "Đủ hộp, khớp khuôn"], rows, tdir / "t_e4.tex")
 
     # E4: pred_tp theo subset
     rows = []

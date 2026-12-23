@@ -11,7 +11,8 @@ Crop gt và pred đều được đưa về tọa độ ảnh gốc trước khi
 
 Ví dụ:
     python experiments/check_ruler.py        # ghi results/tables/ruler_vs_boxes.csv, ruler_per_plate.csv
-    python experiments/check_ruler.py --final        # CHỈ chạy ở Mốc 3 (31/12)
+    python experiments/check_ruler.py --final        # CHỈ chạy ở Mốc 3 (tối 25/12)
+Cần results/predictions_gk/segmentation.csv (dự đoán test giữa kỳ, để đối chiếu); thiếu thì dừng ngay từ đầu.
 Hình: report/figures/ck_ruler.png (ba biển mà hai thước không thống nhất).
 """
 from __future__ import annotations
@@ -82,11 +83,27 @@ def save_figure(panels: dict, ruler_cfg: dict, path: str) -> None:
     plt.close(fig)
 
 
+def load_midterm(cfg: dict) -> pd.DataFrame:
+    """Dự đoán tách ký tự của lần chạy test giữa kỳ (crop quad, Otsu). Thiếu file hoặc thiếu cột thì dừng."""
+    path = os.path.join(cfg["paths"]["results"], "predictions_gk", "segmentation.csv")
+    if not os.path.isfile(path):
+        raise SystemExit(f"thiếu {path}: chép dự đoán test giữa kỳ vào đó rồi chạy lại (chưa chạy gì trên ảnh)")
+    old = pd.read_csv(path, dtype={"image_id": str})
+    miss = {"image_id", "crop_source", "crop_method", "binarize", "segmenter", "n_boxes", "all_correct"} - set(old)
+    if miss:
+        raise SystemExit(f"{path} thiếu cột {sorted(miss)} (chưa chạy gì trên ảnh)")
+    old = old[(old["crop_method"] == "quad") & (old["binarize"] == "otsu")]
+    if old.empty:
+        raise SystemExit(f"{path} thiếu dòng crop quad + Otsu (chưa chạy gì trên ảnh)")
+    return old
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="So thước khuôn với hộp gán tay 2D trên 30 biển test-gk")
     ap.add_argument("--final", action="store_true", help="chấm thêm pipeline cuối kỳ, chỉ dùng ở Mốc 3")
     args = ap.parse_args()
     cfg = load_config("config/default.yaml")
+    old = load_midterm(cfg)     # đọc trước khi chạy: --final chỉ được chạy một lần, không để hỏng ở bước cuối
     models = load_models(cfg) if args.final else None
     rulers = {"gk": {**cfg, "segment": {**cfg["segment"], "char_template_mm": cfg["segment"]["char_template_mm_gk"]}},
               "ck": cfg}
@@ -120,9 +137,9 @@ def main() -> None:
             rows.append({"crop_source": "pred", "segmenter": "cuoi_ky",
                          **score_row(r, res["quad"], res["boxes"], gt, ok, rulers, size, thr)})
     df = pd.DataFrame(rows)
+    out = os.path.join(cfg["paths"]["results"], "tables")
+    write_csv(rows, os.path.join(out, "ruler_per_plate.csv"))   # ghi trước khi đối chiếu để không mất kết quả
 
-    old = pd.read_csv(os.path.join(cfg["paths"]["results"], "predictions_gk", "segmentation.csv"), dtype={"image_id": str})
-    old = old[(old["crop_method"] == "quad") & (old["binarize"] == "otsu")]
     mid = df[df["segmenter"] != "cuoi_ky"]
     m = mid.merge(old, on=["image_id", "crop_source", "segmenter"], suffixes=("", "_old"), validate="one_to_one")
     same = (m["n_boxes"] == m["n_boxes_old"]) & (m["ruler_gk"] == m["all_correct"])
@@ -141,9 +158,7 @@ def main() -> None:
             for name, bad in (("khuôn đúng, hộp sai", ok & ~g["box_ok"]), ("khuôn sai, hộp đúng", ~ok & g["box_ok"])):
                 if bad.any():
                     print(f"{src} {sm} thước {k}: {name}:", ", ".join(g.loc[bad, "image_id"]))
-    out = os.path.join(cfg["paths"]["results"], "tables")
     write_csv(table, os.path.join(out, "ruler_vs_boxes.csv"))
-    write_csv(rows, os.path.join(out, "ruler_per_plate.csv"))
     save_figure(panels, rulers["gk"], os.path.join("report", "figures", "ck_ruler.png"))
     print(pd.DataFrame(table).to_string(index=False))
 
