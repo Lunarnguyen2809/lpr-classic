@@ -233,23 +233,24 @@ python experiments/train_ranker.py --models rbf:1
 #    (cuối kỳ) Đo lệch góc có hệ thống của quad lines trên train-ck (kết quả đã ghi sẵn ở rectify.LINES_OFFSET)
 python experiments/calibrate_quad.py
 
-# 3. Chạy thử nhanh trên 20 ảnh (không bắt buộc)
-python experiments/run_all.py --exp predict --limit 20
+# 3. Chạy thử nhanh trên 20 ảnh tune (không bắt buộc)
+python experiments/run_all.py --exp predict --split tune --limit 20
 
-# 4. Chạy toàn bộ E0–E11 trên tập test (mặc định --split test; trước Mốc 3 của cuối kỳ phải thêm --split tune)
-python experiments/run_all.py --exp all
+# 4. Chạy toàn bộ E0–E11 trên từng tập test, mỗi tập một config để kết quả nằm riêng
+python experiments/run_all.py --exp all --config config/test_gk.yaml                    # results/test_gk/
+python experiments/run_all.py --exp all --config config/test_ck.yaml --split test_ck    # results/test_ck/
 
-# 5. Phân tích lỗi theo bước pipeline (cần kết quả E0)
-python experiments/triage_failures.py
+# 5. Phân tích lỗi theo bước pipeline (cần kết quả E0 trong cùng thư mục)
+python experiments/triage_failures.py --config config/test_gk.yaml
 ```
 
-Chạy riêng một thí nghiệm: `python experiments/run_all.py --exp <tên>`, thêm `--split tune` hoặc `--limit N` nếu cần. `--split test_ck` chạy trên tập test cuối kỳ (2012 ảnh, bỏ 150 ảnh không biển); theo plan chỉ chạy **một lần** ở Mốc 3. Bảng định vị có thêm CI 95% của R@1 và R@1 theo IoU đa giác; bảng tách ký tự có CI của all_correct.
+Chạy riêng một thí nghiệm: `python experiments/run_all.py --exp <tên> --split tune`, thêm `--limit N` nếu chỉ muốn thử vài ảnh. `--split` mặc định là `test`; hai tập test chỉ chạy được với config riêng (`config/test_gk.yaml`, `config/test_ck.yaml`: kế thừa `default.yaml`, chỉ đổi thư mục kết quả), ghép sai thì script dừng trước khi chạy. Đường dẫn `tables/`, `predictions/`, `figures/` trong bảng dưới tính từ thư mục kết quả của config. `--split test_ck` chạy trên tập test cuối kỳ (2012 ảnh, bỏ 150 ảnh không biển); theo plan chỉ chạy **một lần** ở Mốc 3. Bảng định vị có thêm CI 95% của R@1 và R@1 theo IoU đa giác; bảng tách ký tự có CI của all_correct.
 
 Bảng E4, E5, E6 có hai loại số: `count_match`, `pos*`, `all_correct` chỉ chấm trên crop (để chẩn đoán từng khâu); `e2e_*` tính cả quy trình, ảnh định vị sai (IoU < 0.5) là hỏng. E10 có `plate_acc` (đọc đúng cả biển) và `plate_loc_acc` (đọc đúng và định vị đúng). Dự đoán từng ảnh của lần chạy test giữa kỳ, đã rút gọn: `report/data/gk_test_per_image.csv`.
 
 Bảng E4, E6 có cột `config`: `giua_ky` là cấu hình đã báo cáo giữa kỳ (`edge_svm`, nắn `approxpoly`, luôn cố định dù config mặc định đổi), `cuoi_ky` dùng định vị `ranked`. Cột có đuôi `_gk` chấm bằng khuôn giữa kỳ, cột không đuôi chấm bằng khuôn đo lại cuối kỳ; hai khuôn cho số rất khác nhau trên crop dự đoán, nên khi so trước/sau phải dùng cùng một khuôn và báo cả hai. `template` luôn trả 7 hộp nên `count_match` của nó luôn đúng.
 
-| Mã | `--exp` | Nội dung | Kết quả (trong `results/`) |
+| Mã | `--exp` | Nội dung | Kết quả (trong thư mục kết quả) |
 |---|---|---|---|
 | E0 | `predict` | Chạy toàn pipeline, ghi dự đoán từng ảnh | `predictions/localization.csv`, `predictions/segmentation.csv` (giữa kỳ), `predictions/segmentation_final.csv` (cuối kỳ) |
 | E1 | `color` | Độ tách biển/nền của 7 kênh màu (xám, H, S, V, L, a, b), trên tune | `tables/e1_color.csv`, `figures/e1_hist.png` |
@@ -300,7 +301,7 @@ python -m jupyter nbconvert --to notebook --execute --inplace notebooks/02_pipel
 - `report/figures/grid_loc_no_candidate.jpg`, `grid_loc_rank.jpg`, `grid_rectify.jpg`, `grid_segment_count.jpg`, `grid_segment_position.jpg`: các bước xử lý của 5 ảnh test, mỗi ảnh lỗi ở một bước.
 - `report/figures/vn_two_line.jpg`, `vn_loc_fail.jpg`: lỗi trên biển VN hai dòng và các ca định vị sai.
 
-Sau khi chạy, ảnh mới nằm trong `results/figures/` và `results/failures/<bước lỗi>/`.
+Sau khi chạy, ảnh mới nằm trong `figures/` và `failures/<bước lỗi>/` của thư mục kết quả (`results/`, `results/test_gk/` hoặc `results/test_ck/`, tùy config).
 
 ## 7. Giấy phép và quyền riêng tư
 

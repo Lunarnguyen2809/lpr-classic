@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import os
 from typing import Any
 
 import yaml
@@ -24,9 +25,14 @@ def load_config(path: str = "config/default.yaml", overrides: dict | None = None
 
     Input: đường dẫn file YAML, dict `overrides` (có thể lồng nhau) để ghi đè.
     Output: dict cấu hình đã merge sâu.
+    File có khóa `base: <file>` (đường dẫn tính từ thư mục của file đó) thì lấy file base làm nền rồi ghi đè bằng
+    các khóa của mình, vd. config/test_gk.yaml chỉ đổi paths.results. Khóa `base` không có trong dict trả về.
     """
     with open(path, encoding="utf-8") as f:
         cfg = yaml.safe_load(f) or {}
+    base = cfg.pop("base", None)
+    if base:
+        cfg = _deep_merge(load_config(os.path.join(os.path.dirname(path), base)), cfg)
     if overrides:
         cfg = _deep_merge(cfg, overrides)
     return cfg

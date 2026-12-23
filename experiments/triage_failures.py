@@ -1,7 +1,7 @@
 # OWNER: A
 """Triage lỗi theo bước trên tập test (SPEC 2.3): mỗi ảnh gán đúng MỘT bước lỗi chính.
 
-Đọc results/predictions/localization.csv và segmentation.csv (do `run_all.py --exp predict` xuất, E0),
+Đọc predictions/localization.csv và segmentation.csv trong thư mục kết quả của config (do `run_all.py --exp predict` xuất, E0),
 chạy lại định vị trên ảnh test chỉ để lấy quad top-1 (sai số góc) và vẽ lưới debug.
 
 Bước lỗi (loại trừ nhau, theo thứ tự pipeline):
@@ -17,8 +17,9 @@ Ngưỡng sai số góc: phân vị 95 của corner_error trên các ảnh tune 
 (phạm vi nắn "tốt"); vượt ngưỡng đó mà vẫn lỗi tách thì quy cho bước nắn.
 
 Ví dụ:
-    PYTHONPATH=src python experiments/triage_failures.py
-    PYTHONPATH=src python experiments/triage_failures.py --segmenter projection   # chỉ bảng, hậu tố _projection
+    PYTHONPATH=src python experiments/triage_failures.py --split tune
+    PYTHONPATH=src python experiments/triage_failures.py --config config/test_gk.yaml   # Mốc 3, test giữa kỳ
+    PYTHONPATH=src python experiments/triage_failures.py --split tune --segmenter projection   # chỉ bảng, hậu tố _projection
 """
 from __future__ import annotations
 
@@ -150,7 +151,8 @@ def build_table(cfg: dict, args: argparse.Namespace, method: str, dn: str, model
     seg = seg[(seg["crop_method"] == crop_m) & (seg["binarize"] == bin_m) & (seg["segmenter"] == seg_m)]
     recs = {r.image_id: r for r in load_records(cfg, split=args.split)[: args.limit]}
     if set(loc["image_id"]) != set(recs) or set(seg["image_id"]) != set(recs):
-        raise SystemExit("predictions không khớp split/limit hiện tại; chạy lại: run_all.py --exp predict")
+        raise SystemExit("predictions không khớp split/limit hiện tại; chạy lại: "
+                         f"run_all.py --exp predict --split {args.split} --config {args.config}")
     summ = _image_summary(loc).set_index("image_id")
     pred = seg[seg["crop_source"] == "pred"].set_index("image_id")
     gt = seg[seg["crop_source"] == "gt"].set_index("image_id")
@@ -356,6 +358,7 @@ def main() -> None:
     ap.add_argument("--no-images", action="store_true", help="bỏ qua lưới debug và biểu đồ")
     args = ap.parse_args()
     cfg = load_config(args.config)
+    run_all.check_split_config(cfg, args.split)
     bin_m = args.binarize or cfg["binarize"]["method"]
     seg_m = args.segmenter or cfg["segment"]["method"]
     default_cfg = (bin_m, seg_m) == (cfg["binarize"]["method"], cfg["segment"]["method"])

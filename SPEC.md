@@ -472,7 +472,7 @@ evaluate:
 
 Tham số `localize` đã chỉnh trên tập tune, chi tiết ở `notes.md`.
 
-`config.py` có `load_config(path: str = "config/default.yaml", overrides: dict | None = None) -> dict` (merge sâu `overrides` vào config) và `get(cfg: dict, dotted_key: str, default=None)`.
+`config.py` có `load_config(path: str = "config/default.yaml", overrides: dict | None = None) -> dict` (merge sâu `overrides` vào config; file có `base: <file>` thì kế thừa file đó, vd. `config/test_gk.yaml`, `config/test_ck.yaml`) và `get(cfg: dict, dotted_key: str, default=None)`.
 
 ---
 
@@ -648,7 +648,7 @@ def exp_vn_qualitative(cfg, args) -> None: ...   # E8
 def main() -> None: ...
 ```
 
-CLI: `python experiments/run_all.py --exp <tên>|all [--split test|test_ck] [--limit N] [--config config/default.yaml] [--list]`. Cờ `--limit` để chạy thử nhanh trên N ảnh.
+CLI: `python experiments/run_all.py --exp <tên>|all [--split test|test_ck] [--limit N] [--config config/default.yaml] [--list]`. Cờ `--limit` để chạy thử nhanh trên N ảnh. `--split test` chỉ chạy với `config/test_gk.yaml`, `--split test_ck` chỉ với `config/test_ck.yaml` (`check_split_config`), để kết quả hai tập không ghi đè nhau.
 
 ---
 
