@@ -219,7 +219,7 @@ lpr-classic/
 Tham số đọc từ `config/default.yaml`. Mọi tham số và lựa chọn phương pháp đều chọn trên tập tune; tập test chỉ dùng để báo cáo.
 
 ```bash
-# 1. Kiểm tra cài đặt (328 test, không cần dữ liệu)
+# 1. Kiểm tra cài đặt (333 test, không cần dữ liệu)
 pytest -q
 python experiments/run_all.py --list
 
@@ -256,7 +256,7 @@ Bảng E4, E6 có cột `config`: `giua_ky` là cấu hình đã báo cáo giữ
 | E4 | `rectify` | Cắt theo bbox và nắn theo 4 góc, trên định vị giữa kỳ và `ranked` | `tables/e4_rectify.csv` |
 | E5 | `binarize` | Nhị phân hóa: Otsu và adaptive | `tables/e5_binarize.csv` |
 | E6 | `segmentation` | Tách ký tự: CCA, projection và khớp khuôn (`template`) | `tables/e6_segmentation.csv` |
-| E7 | `runtime` | Thời gian từng bước | `tables/e7_runtime.csv` |
+| E7 | `runtime` | Thời gian từng bước của giữa kỳ và cuối kỳ, đo xen kẽ trên cùng ảnh (chạy khi máy rảnh, cắm sạc). Cuối kỳ có OCR, giữa kỳ không, nên so bằng dòng `total_no_ocr` | `tables/e7_runtime.csv`, `predictions/runtime.csv` |
 | E8 | `vn_qualitative` | Ảnh biển số VN, đánh giá định tính (cần `data/vn_custom/images/`); bảng tính trên mọi ảnh, ví dụ trong hình chỉ chọn từ nguồn ở `e8.figure_sources` (`config/default.yaml`, mặc định `kaggle_tanhphp`, Apache-2.0) | `figures/vn/*.png`, `tables/e8_vn.csv` |
 | E9 | `ocr` | (cuối kỳ) OCR: so mẫu NCC, kNN, SVM; có / không ràng buộc vị trí; crop gt và crop dự đoán | `tables/e9_ocr.csv`, `tables/e9_confusion.csv`, `predictions/ocr.csv` |
 | E10 | `end_to_end` | (cuối kỳ) Ảnh → chuỗi biển: giữa kỳ + OCR, cuối kỳ một giả thuyết, cuối kỳ đầy đủ; với `test_ck` thêm báo nhầm trên ảnh không biển | `tables/e10_end_to_end.csv`, `tables/e10_no_plate.csv`, `predictions/end_to_end.csv`, `figures/e10_examples.png` |

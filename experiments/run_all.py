@@ -10,14 +10,17 @@ from __future__ import annotations
 
 import argparse
 import os
+import platform
 import sys
 from collections import Counter
+from contextlib import contextmanager
 from typing import Callable
 
 import cv2
 import numpy as np
 import pandas as pd
 
+import lpr.localize.edge as edge_module
 from lpr.binarize import binarize_plate, clean_binary, ensure_text_white
 from lpr.config import get, load_config
 from lpr.data.dataset import load_char_labels, load_no_plate_images, load_records, load_vn_records
@@ -817,95 +820,161 @@ def exp_segmentation(cfg: dict, args: argparse.Namespace) -> None:
     print(f"đã ghi {path}")
 
 
-RUNTIME_STEPS = ["preprocess", "localize_other", "hog_svm", "quad", "rectify", "binarize", "segment",
-                 "total_edge", "total"]
+# total = đồng hồ riêng bao cả lượt chạy; unaccounted = total - tổng các bước; total_no_ocr để so với giữa kỳ (không có OCR)
+RUNTIME_STEPS = ["preprocess", "localize_other", "hog_svm", "localize", "quad", "rectify", "binarize", "segment", "ocr",
+                 "unaccounted", "total_edge", "total_no_ocr", "total"]
+RUNTIME_FINAL = ("cuoi_ky_1gt", "cuoi_ky")   # cấu hình cuối kỳ đo ở E7, tham số trong E10_CONFIGS
 
 
 def runtime_table(df: pd.DataFrame) -> list[dict]:
-    """Gom thời gian theo bước × subset (+ ALL). Input: cột image_id, subset, step, ms.
+    """Gom thời gian theo config × bước × subset (+ ALL). Input: cột image_id, subset, config, step, ms.
 
-    Output: step, subset, n (số ảnh có bước đó), ms_mean, ms_p95. Bước theo thứ tự RUNTIME_STEPS.
+    Output: config, step, subset, n (số ảnh có bước đó), ms_mean, ms_median, ms_p95. Bước theo thứ tự RUNTIME_STEPS.
     """
     rows = []
-    for step in RUNTIME_STEPS:
-        d = df[df["step"] == step]
-        for sub in SUBSET_ORDER:
-            g = d if sub == "ALL" else d[d["subset"] == sub]
-            if g.empty:
-                continue
-            rows.append({"step": step, "subset": sub, "n": len(g), "ms_mean": round(float(g["ms"].mean()), 2),
-                         "ms_p95": round(float(np.percentile(g["ms"], 95)), 2)})
+    for name, by_config in df.groupby("config", sort=False):
+        for step in RUNTIME_STEPS:
+            d = by_config[by_config["step"] == step]
+            for sub in SUBSET_ORDER:
+                g = d if sub == "ALL" else d[d["subset"] == sub]
+                if g.empty:
+                    continue
+                rows.append({"config": name, "step": step, "subset": sub, "n": len(g),
+                             "ms_mean": round(float(g["ms"].mean()), 2), "ms_median": round(float(g["ms"].median()), 2),
+                             "ms_p95": round(float(np.percentile(g["ms"], 95)), 2)})
     return rows
 
 
-def _runtime_one(img: np.ndarray, cfg: dict, model) -> dict[str, float]:
-    """Thời gian (ms) từng bước pipeline edge_svm trên một ảnh. Bước không chạy được thì vắng khỏi dict.
+@contextmanager
+def _time_preprocess(ms: dict[str, float]):
+    """Trong khối with, mỗi lần localize_edge gọi preprocess thì thời gian được cộng vào ms["preprocess"].
 
-    localize_other = t(localize_edge) - t(gọi preprocess riêng), chặn dưới 0. Chỉ là ước lượng: preprocess chạy
-    hai lần (một lần đo riêng, một lần nằm trong localize_edge) nên chênh lệch bị nhiễu thời gian và cache,
-    có thể lệch vài phần mười ms. Phần còn lại gồm Sobel, nhị phân cạnh, morph, lọc ứng viên, NMS.
-    Khởi động (nạp thư viện, cache) chỉ chạy một lượt trên ảnh đầu tiên của exp_runtime, không phải mỗi ảnh.
-    model = None (E3 chọn edge): bỏ bước hog_svm, total = total_edge.
-    total_edge = tổng không có hog_svm; total = tổng cả pipeline edge_svm.
+    Nhờ vậy đo được tiền xử lý ngay trong lượt chạy thật, không phải gọi thêm một lần để ước lượng.
+    """
+    real = edge_module.preprocess
+
+    def timed(img, cfg):
+        with timer() as t:
+            out = real(img, cfg)
+        ms["preprocess"] = ms.get("preprocess", 0.0) + t.ms
+        return out
+
+    edge_module.preprocess = timed
+    try:
+        yield
+    finally:
+        edge_module.preprocess = real
+
+
+def _runtime_one(img: np.ndarray, cfg: dict, model) -> dict[str, float]:
+    """Thời gian (ms) từng bước pipeline giữa kỳ (edge_svm, nắn theo cfg, CCA) trong MỘT lượt chạy trên một ảnh.
+
+    Bước không chạy được thì vắng khỏi dict. localize_other = localize_edge trừ phần preprocess đo ngay bên trong
+    chính lần gọi đó (Sobel, nhị phân cạnh, morph, lọc ứng viên, NMS). model = None (E3 chọn edge): bỏ bước hog_svm.
+    total đo trực tiếp cả lượt; unaccounted = total - tổng các bước (chi phí của đồng hồ, gọi hàm);
+    total_edge = total - hog_svm.
     """
     ms: dict[str, float] = {}
-    with timer() as t:
-        preprocess(img, cfg)
-    ms["preprocess"] = t.ms
-    with timer() as t:
-        cands = localize_edge(img, cfg)
-    ms["localize_other"] = max(0.0, t.ms - ms["preprocess"])
-    if model is not None:
-        with timer() as t:
-            cands = score_candidates(img, cands, model, cfg)
-        ms["hog_svm"] = t.ms
-    if cands:
-        top1 = cands[0]
-        with timer() as t:
-            quad = quad_from_candidate(img, top1, cfg["rectify"]["quad_method"])
-        ms["quad"] = t.ms
-        with timer() as t:
-            gray = to_gray(rectify(img, top1.bbox, quad, "quad", cfg))
-        ms["rectify"] = t.ms
-        bm = cfg["binarize"]["method"]
-        with timer() as t:
-            b = clean_binary(ensure_text_white(binarize_plate(gray, bm, cfg["binarize"].get(bm, {}))))
-        ms["binarize"] = t.ms
-        with timer() as t:
-            segment(b, cfg["segment"]["method"], cfg)
-        ms["segment"] = t.ms
-    ms["total_edge"] = sum(v for k, v in ms.items() if k != "hog_svm")
-    ms["total"] = ms["total_edge"] + ms.get("hog_svm", 0.0)
+    with timer() as t_all:
+        with _time_preprocess(ms), timer() as t:
+            cands = localize_edge(img, cfg)
+        ms["localize_other"] = t.ms - ms["preprocess"]
+        if model is not None:
+            with timer() as t:
+                cands = score_candidates(img, cands, model, cfg)
+            ms["hog_svm"] = t.ms
+        if cands:
+            top1 = cands[0]
+            with timer() as t:
+                quad = quad_from_candidate(img, top1, cfg["rectify"]["quad_method"])
+            ms["quad"] = t.ms
+            with timer() as t:
+                gray = to_gray(rectify(img, top1.bbox, quad, "quad", cfg))
+            ms["rectify"] = t.ms
+            bm = cfg["binarize"]["method"]
+            with timer() as t:
+                b = clean_binary(ensure_text_white(binarize_plate(gray, bm, cfg["binarize"].get(bm, {}))))
+            ms["binarize"] = t.ms
+            with timer() as t:
+                segment(b, "cca", cfg)
+            ms["segment"] = t.ms
+    ms["unaccounted"] = t_all.ms - sum(ms.values())
+    ms["total_edge"] = t_all.ms - ms.get("hog_svm", 0.0)
+    ms["total_no_ocr"] = ms["total"] = t_all.ms
     return ms
 
 
-def exp_runtime(cfg: dict, args: argparse.Namespace) -> None:
-    """E7: thời gian từng bước (ms/ảnh trung bình, p95), ghi tables/e7_runtime.csv.
+def _runtime_final(img: np.ndarray, cfg: dict, models: dict, kw: dict) -> dict[str, float]:
+    """Thời gian (ms) từng bước của run_pipeline (STEP_NAMES; rectify gồm tìm 4 góc và warp, segment gồm nhị phân).
 
-    Pipeline theo lựa chọn của E2/E3 trên tune (đọc qua _chosen như E4): denoise = E2 chọn, method = E3 chọn
-    (edge_svm thì có bước hog_svm, edge thì không). binarize, segment lấy từ cfg (E5/E6 không chọn lại). Crop quad
-    từ top-1. Ảnh đầu chạy một lượt khởi động không tính. Chạy tuần tự một tiến trình; số tuyệt đối phụ thuộc máy.
-    Bước localize_other là ước lượng, xem _runtime_one.
+    Nhiều giả thuyết thì các bước cộng dồn qua mọi giả thuyết đã thử.
+    """
+    with timer() as t:
+        res = run_pipeline(img, cfg, models, **kw)
+    ms = dict(res["ms"])
+    ms["unaccounted"] = t.ms - sum(ms.values())
+    ms["total_no_ocr"] = t.ms - ms.get("ocr", 0.0)
+    ms["total"] = t.ms
+    return ms
+
+
+def machine_name() -> str:
+    """Loại CPU, số luồng và hệ điều hành của máy đo. Không ghi tên máy tính hay tên người dùng."""
+    cpu = platform.processor() or platform.machine()
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\CentralProcessor\0") as k:
+            cpu = winreg.QueryValueEx(k, "ProcessorNameString")[0].strip()
+    except (ImportError, OSError):
+        pass
+    return f"{cpu}, {os.cpu_count()} luồng, {platform.system()} {platform.release()}"
+
+
+def exp_runtime(cfg: dict, args: argparse.Namespace) -> None:
+    """E7: thời gian từng bước, giữa kỳ và cuối kỳ (ms/ảnh trung bình, trung vị, p95), ghi tables/e7_runtime.csv.
+
+    config "giua_ky": denoise E2 chọn, method E3 chọn (đọc qua _chosen), nắn approxpoly, CCA, không OCR.
+    "cuoi_ky_1gt", "cuoi_ky": run_pipeline như E10, có OCR; so với giữa kỳ thì dùng total_no_ocr.
+    Mỗi ảnh chạy mọi cấu hình liền nhau, xoay thứ tự theo ảnh để tải máy và xung nhịp ảnh hưởng đều. Ảnh đầu chạy
+    thêm một lượt khởi động không tính. Một tiến trình; bilateral và nguồn cạnh / màu của cuối kỳ dùng nhiều luồng.
+    Cả hai đều chạy code hiện tại, nên số giữa kỳ khác số đã báo cáo (đo trước đợt tối ưu tốc độ). Số tuyệt đối phụ
+    thuộc máy (cột machine). Từng ảnh: predictions/runtime.csv.
     """
     recs = _records(cfg, args.split, args.limit, "E7")
     method = _chosen(cfg, "e3_localization.csv", "method", exp_localization, args)
     dn = _chosen(cfg, "e2_filters.csv", "denoise", exp_filters, args)
-    dcfg = load_config(args.config, {"preprocess": {"denoise": dn}})
-    model = _load_svm(dcfg) if method == "edge_svm" else None
-    print(f"E7 split={args.split} n={len(recs)} localize={method} denoise={dn}")
+    dcfg = midterm_cfg(load_config(args.config, {"preprocess": {"denoise": dn}}))
+    svm = _load_svm(dcfg) if method == "edge_svm" else None
+    runs: dict[str, Callable] = {"giua_ky": lambda im: _runtime_one(im, dcfg, svm)}
+    info = {"giua_ky": {"localizer": method, "quad_method": MIDTERM_QUAD, "segmenter": "cca", "ocr": ""}}
+    for name in RUNTIME_FINAL:
+        kw = E10_CONFIGS[name]
+        models = load_models(cfg, kw["localizer"])
+        runs[name] = lambda im, m=models, k=kw: _runtime_final(im, cfg, m, k)
+        info[name] = {"localizer": kw["localizer"], "quad_method": kw["quad_method"] or "chọn giả thuyết",
+                      "segmenter": kw["segmenter"], "ocr": cfg["ocr"]["method"]}
+    machine = machine_name()
+    print(f"E7 split={args.split} n={len(recs)} giữa kỳ: {method} + {dn}; máy: {machine}")
     rows: list[dict] = []
-    for i, r in enumerate(recs, 1):
+    names = list(runs)
+    for i, r in enumerate(recs):
         img = read_image(r.path)
-        if i == 1:
-            _runtime_one(img, dcfg, model)   # khởi động (nạp thư viện, cache), bỏ
-        for step, v in _runtime_one(img, dcfg, model).items():
-            rows.append({"image_id": r.image_id, "subset": r.subset, "step": step, "ms": v})
-        if i % 100 == 0 or i == len(recs):
-            print(f"  {i}/{len(recs)}")
-    table = runtime_table(pd.DataFrame(rows))
-    path = os.path.join(cfg["paths"]["results"], "tables", "e7_runtime.csv")
+        if i == 0:
+            for run in runs.values():
+                run(img)              # khởi động (nạp thư viện, cache), bỏ
+        for name in names[i % len(names):] + names[:i % len(names)]:
+            rows += [{"image_id": r.image_id, "subset": r.subset, "config": name, "step": step, "ms": round(v, 4)}
+                     for step, v in runs[name](img).items()]
+        if (i + 1) % 100 == 0 or i + 1 == len(recs):
+            print(f"  {i + 1}/{len(recs)}")
+    df = pd.DataFrame(rows)
+    df = df.sort_values("config", key=lambda col: col.map(names.index), kind="stable")   # giữa kỳ đứng trước
+    out = cfg["paths"]["results"]
+    write_csv(rows, os.path.join(out, "predictions", "runtime.csv"))
+    table = [{"split": args.split, **t, **info[t["config"]], "machine": machine} for t in runtime_table(df)]
+    path = os.path.join(out, "tables", "e7_runtime.csv")
     write_csv(table, path)
-    _print_table([t for t in table if t["subset"] == "ALL"], ["step", "n", "ms_mean", "ms_p95"])
+    _print_table([t for t in table if t["subset"] == "ALL"], ["config", "step", "n", "ms_mean", "ms_median", "ms_p95"])
     print(f"đã ghi {path}")
 
 
@@ -1113,7 +1182,7 @@ def exp_vn_qualitative(cfg: dict, args: argparse.Namespace) -> None:
     recs = load_vn_records(cfg)[: args.limit]
     if not recs:
         raise SystemExit("E8: không có ảnh VN (kiểm tra paths.vn và data/vn_custom/images/)")
-    targs = argparse.Namespace(**{**vars(args), "split": "test", "limit": None})   # chạy lại E2/E3 giữ cả dòng tune+test; chọn vẫn chỉ trên tune
+    targs = argparse.Namespace(**{**vars(args), "split": "tune", "limit": None})   # nếu phải chạy lại E2/E3 thì chỉ trên tune, không đụng test
     method = _chosen(cfg, "e3_localization.csv", "method", exp_localization, targs)
     dn = _chosen(cfg, "e2_filters.csv", "denoise", exp_filters, targs)
     dcfg = load_config(args.config, {"preprocess": {"denoise": dn}})
