@@ -27,7 +27,7 @@
 \end{tabularx}
 \end{table}
 
-Ngưỡng sai số góc là $22.30$ px, bằng phân vị 95 của sai số góc trên tune trong số ảnh top-1 đúng, đủ hộp và khớp khuôn ($n=50$ trong 159 ảnh top-1 đúng; trung vị 10.84 px, trong khi nhóm top-1 đúng nhưng tách sai có trung vị 19.84 px). Nói cách khác, đó là mức sai số mà ảnh tách tốt còn chịu được. Ngưỡng tính bằng pixel của ảnh gốc nên phụ thuộc kích thước biển trong ảnh. Ngưỡng chọn trên tune, không dùng số test. Ảnh nắn lệch nhưng vẫn tách đúng thì là \code{ok}; ảnh top-1 sai không bao giờ là \code{ok}.
+Ngưỡng sai số góc là $22.30$ px, bằng phân vị 95 của sai số góc trên tune trong số ảnh top-1 đúng, đủ hộp và khớp khuôn ($n=50$ trong 159 ảnh top-1 đúng; trung vị 10.84 px, trong khi nhóm top-1 đúng nhưng tách sai có trung vị 19.84 px). Nói cách khác, đó là mức sai số mà phần lớn ảnh tách tốt còn chịu được. Đây chỉ là quy ước chẩn đoán để chia nhóm, không chứng minh rằng sai số góc là nguyên nhân của từng ảnh trong \code{rectify}. Ngưỡng tính bằng pixel của ảnh gốc nên phụ thuộc kích thước biển trong ảnh. Ngưỡng chọn trên tune, không dùng số test. Ảnh nắn lệch nhưng vẫn tách đúng thì là \code{ok}; ảnh top-1 sai không bao giờ là \code{ok}.
 
 \input{tables/t_triage}
 
@@ -46,7 +46,45 @@ Kiểm tra chéo với E3 và E6: \code{ok} $=90=0.1948\times 462$, khớp tỉ 
 
 \input{tables/t_triage_cross}
 
-Trong 257 ảnh top-1 đúng nhưng vẫn lỗi (\code{rectify} $+$ \code{segment}), 152 ảnh đạt khi dùng crop \code{gt} và 105 ảnh không đạt ngay cả với crop \code{gt}. Nhóm 152 ảnh nhạy với crop, nhưng không thể quy hết cho sai số góc: một phần là do thước khuôn trượt khi crop lệch dù hộp vẫn đúng ký tự (mục~\ref{sec:charbox}). Trong 152 ảnh này, sai số góc chia cho đường chéo biển có trung vị 10.8\% ở 32 ảnh \code{rectify}, nhưng chỉ 5.4\% ở 56 ảnh \code{segment\_position} và 4.6\% ở 64 ảnh \code{segment\_count}, không xa với mức 3.7\% của các ảnh đạt cả hai crop. Còn 42 ảnh tách đúng ở crop \code{gt} nhưng hỏng ở định vị (34 \code{loc\_no\_candidate}, 8 \code{loc\_rank}) là lỗi thuần của định vị. Có 24 ảnh (trong 202 ảnh crop \code{gt} lỗi, khoảng 12\%) crop \code{gt} tách sai nhưng crop \code{pred} lại \code{ok}: viền cắt khác nên ký tự không dính, tức crop dự đoán tình cờ tốt hơn crop thật; tỉ lệ này không nhỏ.
+Trong 257 ảnh top-1 đúng nhưng vẫn lỗi (\code{rectify} $+$ \code{segment}), 152 ảnh đạt khi dùng crop \code{gt} và 105 ảnh không đạt ngay cả với crop \code{gt}. Nhóm 152 ảnh nhạy với crop, nhưng không thể quy hết cho sai số góc: đổi crop cũng đổi ảnh nhị phân và các nét chạm biên, và một phần là do thước khuôn trượt khi crop lệch dù hộp vẫn đúng ký tự (mục~\ref{sec:charbox}). Trong 152 ảnh này, sai số góc chia cho đường chéo biển có trung vị 10.8\% ở 32 ảnh \code{rectify}, nhưng chỉ 5.4\% ở 56 ảnh \code{segment\_position} và 4.6\% ở 64 ảnh \code{segment\_count}, không xa với mức 3.7\% của các ảnh đạt cả hai crop. Còn 42 ảnh tách đúng ở crop \code{gt} nhưng hỏng ở định vị (34 \code{loc\_no\_candidate}, 8 \code{loc\_rank}) là lỗi thuần của định vị. Có 24 ảnh (trong 202 ảnh crop \code{gt} lỗi, khoảng 12\%) crop \code{gt} tách sai nhưng crop \code{pred} lại \code{ok}: viền cắt khác nên ký tự không dính, tức crop dự đoán tình cờ tốt hơn crop thật; tỉ lệ này không nhỏ.
+
+\subsection{So sánh bước lỗi trước và sau cuối kỳ}
+\label{sec:triagecmp}
+
+Cùng quy tắc phân loại và cùng ngưỡng sai số góc được áp dụng cho ba cấu hình: giữa kỳ với CCA, giữa kỳ với \code{projection}, và pipeline cuối kỳ (\code{ranked}, chọn giả thuyết, \code{template}). Ở cuối kỳ, ứng viên được xét là ứng viên của giả thuyết được chọn, không nhất thiết là hạng 1. Bảng~\ref{tab:triagecmp} chấm bằng cả hai khuôn; chỉ so các cột cùng khuôn.
+
+\begin{table}[htbp]
+\centering
+\caption[Bước lỗi trước và sau cuối kỳ (tune)]{Số ảnh theo bước lỗi trên tune ($n=198$). ``Đọc đúng'': số ảnh cuối kỳ của bước đó (khuôn cuối kỳ) vẫn đọc đúng cả biển. Nguồn: \code{triage\_compare.csv}, \code{triage\_reading.csv}.}
+\label{tab:triagecmp}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\rowcolors{3}{white}{tablerowalt}
+\arrayrulecolor{tableheader}
+\begin{tabularx}{\textwidth}{lCCCCCCC}
+\hline
+\rowcolor{tableheader} & \multicolumn{3}{c}{\tblhd{Khuôn giữa kỳ}} & \multicolumn{4}{c}{\tblhd{Khuôn cuối kỳ}} \\
+\rowcolor{tableheader} \tblhd{Bước} & \tblhd{CCA} & \tblhd{Chiếu dọc} & \tblhd{Cuối kỳ} & \tblhd{CCA} & \tblhd{Chiếu dọc} & \tblhd{Cuối kỳ} & \tblhd{Đọc đúng} \\
+\hline
+loc\_no\_candidate & 34 & 34 & 9 & 34 & 34 & 9 & 2 \\
+loc\_rank & 5 & 5 & 12 & 5 & 5 & 12 & 2 \\
+rectify & 43 & 43 & 11 & 43 & 44 & 13 & 1 \\
+segment\_count & 46 & 41 & 0 & 46 & 41 & 0 & 0 \\
+segment\_position & 20 & 23 & 50 & 50 & 53 & 50 & 26 \\
+ok & 50 & 52 & 116 & 20 & 21 & 114 & 102 \\
+\hline
+\end{tabularx}
+\end{table}
+
+Số ảnh \code{ok} tăng từ 50 lên 116 theo khuôn giữa kỳ, từ 20 lên 114 theo khuôn cuối kỳ. Lỗi định vị giảm từ 39 xuống 21 ảnh và \code{rectify} giảm hơn ba lần. Đổi CCA sang chiếu dọc trên cùng định vị giữa kỳ gần như không đổi phân bố lỗi. Ba điểm cần đọc cẩn thận:
+
+\begin{itemize}
+  \item \code{segment\_count} bằng 0 vì \code{template} luôn trả đủ 7 hộp; lỗi tách khi đó hiện ở \code{segment\_position}. Bước này cũng không đồng nghĩa với hỏng: 26/50 ảnh vẫn đọc đúng cả biển. Trong 65 ảnh cuối kỳ đọc sai, 17 ảnh sai từ định vị, 12 ảnh ở \code{rectify}, 24 ảnh ở \code{segment\_position} và 12 ảnh khớp khuôn nhưng OCR sai.
+  \item \code{loc\_rank} tăng từ 5 lên 12 ảnh. Ở 10 trong 12 ảnh, biển đúng đứng hạng 1 nhưng bước chọn giả thuyết lại lấy hạng 2. Tính chung, chọn giả thuyết vẫn nâng tỉ lệ đọc đúng từ 0.586 lên 0.672.
+  \item Ngưỡng 22.30 px chỉ là quy ước. Thay bằng 15 hoặc 30 px, \code{rectify} (khuôn giữa kỳ) thành 66 hoặc 25 ảnh với CCA, và 22 hoặc 8 ảnh với pipeline cuối kỳ: chiều so sánh giữ nguyên, số ảnh thì không.
+\end{itemize}
+
+Trên tập test giữa kỳ, chấm bằng khuôn cuối kỳ, số ảnh \code{ok} là \choso{} với cấu hình giữa kỳ (CCA) và \choso{} với pipeline cuối kỳ; trên tập test cuối kỳ là \choso{} và \choso{}.
 
 \section{Quan sát định tính}
 \label{sec:qual}

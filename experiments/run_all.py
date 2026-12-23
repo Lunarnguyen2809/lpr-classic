@@ -1349,6 +1349,8 @@ def end_to_end_row(rec: PlateRecord, res: dict, name: str, cfg: dict) -> dict:
             "loc_ok": v >= get(cfg, "evaluate.iou_threshold", 0.5),
             "corner_error": round(corner_error(res["quad"], rec.quad), 2) if res["quad"] is not None else None,
             "seg_ok": count_match(res["boxes"], rec.text) and all(hits),
+            "seg_ok_gk": count_match(res["boxes"], rec.text) and all(position_hits(res["boxes"], _midterm_ruler(cfg))),
+            "n_boxes": len(res["boxes"]),
             "char_acc": round(char_accuracy(res["text"], rec.text), 4), "plate_ok": ok,
             "accepted": res["status"] == "ok", "accepted_ok": ok and res["status"] == "ok",
             "hyp_candidate": hyp.get("candidate_rank"), "hyp_quad": hyp.get("quad_method"),

@@ -948,9 +948,9 @@ Crop pred tăng khoảng 40% tương đối nhờ định vị tốt hơn (top-1
 
 ## Triage lỗi
 
-Phần của A (SPEC 2.3), file `experiments/triage_failures.py`, test `tests/test_triage.py`. Phụ thuộc: `triage_failures.py` import các hàm của `run_all.py` (phần của B) là `_chosen`, `_load_svm`, `segmentation_rows`; đổi tên hoặc đổi chữ ký các hàm này sẽ làm hỏng triage (test_triage bắt lỗi import). SPEC không định nghĩa hàm hay định dạng cho bước này, nên thiết kế tối thiểu: đọc `results/predictions/{localization,segmentation}.csv` (E0), mỗi ảnh test gán đúng MỘT bước lỗi chính theo thứ tự pipeline. Chạy: `run_all.py --exp predict --split test` rồi `triage_failures.py`.
+Phần của A (SPEC 2.3), file `experiments/triage_failures.py`, test `tests/test_triage.py`. Phụ thuộc: `triage_failures.py` import các hàm của `run_all.py` (phần của B) như `_chosen`, `_load_svm`, `segmentation_rows`, `midterm_cfg`, `check_split_config`, `E10_CONFIGS`; đổi tên hoặc đổi chữ ký các hàm này sẽ làm hỏng triage (test_triage bắt lỗi import). SPEC không định nghĩa hàm hay định dạng cho bước này, nên thiết kế tối thiểu: đọc `predictions/{localization,segmentation,segmentation_final}.csv` (E0) và `end_to_end.csv` (E10), mỗi ảnh test gán đúng MỘT bước lỗi chính theo thứ tự pipeline. Chạy (từ #66): `run_all.py --exp predict`, `--exp end_to_end`, rồi `triage_failures.py`, cả ba với `--config config/test_gk.yaml`.
 
-Cấu hình: định vị `edge_svm` + `bilateral` (E3/E2 chọn trên tune), crop `quad`, binarize `otsu`, tách `cca` (mặc định config; `--segmenter projection` ghi thêm bảng hậu tố `_otsu_projection`).
+Cấu hình: định vị `edge_svm` + `bilateral` (E3/E2 chọn trên tune), crop `quad`, binarize `otsu`, tách `cca` (cấu hình giữa kỳ; từ #66 script chạy cả projection và pipeline cuối kỳ, xem mục Triage trước và sau cuối kỳ).
 
 Định nghĩa bước lỗi (ưu tiên từ trên xuống):
 
@@ -1087,7 +1087,7 @@ Chỉ chạy tune (n = 198). Số tune lạc quan: ranker, khuôn template và c
 - Đối chiếu: E6 `template` pred khớp E10 `cuoi_ky_1gt` ở cả 198 ảnh (`loc_ok` và `seg_ok`); gt giữa kỳ theo khuôn cũ ra đúng 0.540 / 0.596 đã báo cáo.
 - `template` luôn trả 7 hộp nên `count_match` luôn bằng 1, không dùng để so.
 - File `predictions/segmentation.csv` tạo trước thay đổi này không dùng lẫn được (có thể nắn bằng `lines`, thiếu `all_correct_gk`): E5, E6, triage gặp file cũ sẽ dừng và báo chạy lại `--exp predict`, không tự ghi đè.
-- Triage đọc `all_correct` theo khuôn cuối kỳ: trên tune, cấu hình giữa kỳ chỉ còn 20 ảnh `ok` (khuôn cũ: 50) và ngưỡng sai số góc thành 27.33 px (đã báo cáo: 22.30). Muốn đối chiếu với triage giữa kỳ thì #66 phải cho chọn khuôn.
+- Triage đọc `all_correct` theo khuôn cuối kỳ: trên tune, cấu hình giữa kỳ chỉ còn 20 ảnh `ok` (khuôn cũ: 50) và ngưỡng sai số góc thành 27.33 px (đã báo cáo: 22.30). Đã xử lý ở #66: chấm bằng cả hai khuôn, bảng giữa kỳ dùng khuôn cũ.
 
 ### E7 đo trong một lượt chạy, thêm pipeline cuối kỳ (#65), 2026-12-23, Châu Anh
 
@@ -1122,3 +1122,28 @@ Chỉ chạy tune (n = 198), đây là lần đo thử; số chính thức đo t
 - **Nhưng rò rỉ không làm F1 tăng thấy được:** qua 20 lần chia, hai cách chỉ lệch 0.001. F1 0.927 cao hơn 0.919 là do may rủi khi chia, không phải mô hình tốt hơn. Đoán là vì các patch cùng ảnh (biển và nền) trông khác nhau, nên học patch này không giúp đoán patch kia.
 - F1 patch cao hơn F1 định vị trên test (0.776) vì hai số đo hai việc khác nhau: mẫu âm ngẫu nhiên dễ, và F1 định vị còn tính cả ảnh không có ứng viên đúng.
 - Tập mẫu và model không đổi: X, y, hệ số SVM trùng hẳn bản trước, nên các số E3/E4/E6 không bị ảnh hưởng.
+
+### Triage trước và sau cuối kỳ (#66), 2026-12-24, Châu Anh
+
+Chạy trên tune (198 ảnh): `run_all.py --exp predict`, `--exp end_to_end`, rồi `triage_failures.py`, đều `--split tune`. Quy tắc phân loại không đổi. Một ngưỡng sai số góc 22.30 px cho mọi cấu hình. Số ảnh:
+
+| bước lỗi | CCA (gk) | projection (gk) | cuối kỳ (gk) | CCA (ck) | projection (ck) | cuối kỳ (ck) | cuối kỳ (ck): vẫn đọc đúng biển |
+|---|---|---|---|---|---|---|---|
+| `loc_no_candidate` | 34 | 34 | 9 | 34 | 34 | 9 | 2 |
+| `loc_rank` | 5 | 5 | 12 | 5 | 5 | 12 | 2 |
+| `rectify` | 43 | 43 | 11 | 43 | 44 | 13 | 1 |
+| `segment_count` | 46 | 41 | 0 | 46 | 41 | 0 | 0 |
+| `segment_position` | 20 | 23 | 50 | 50 | 53 | 50 | 26 |
+| `ok` | 50 | 52 | 116 | 20 | 21 | 114 | 102 |
+
+(gk), (ck) là khuôn chấm. Chỉ so các cột cùng khuôn.
+
+- Kiểm tra: năm bảng giữa kỳ (CCA, khuôn gk) trùng hẳn code triage cũ; `ok` của cuối kỳ (khuôn ck) khớp cột `seg_ok` của bảng E10, tức định vị đúng và khớp khuôn (114/198 = 0.576).
+- `segment_count` = 0 ở cuối kỳ là do `template` luôn ra 7 hộp, không phải vì tách luôn đúng: lỗi chuyển sang `segment_position`.
+- `segment_position` không đồng nghĩa với hỏng: 26/50 ảnh vẫn đọc đúng cả biển.
+- 65 ảnh đọc sai của cuối kỳ (khuôn ck): 17 sai định vị, 12 `rectify`, 24 `segment_position`, 12 `ok` nhưng OCR sai. Chữ Hán sai ở 16/65 ảnh, và 5 ảnh chỉ sai mỗi chữ này.
+- **`loc_rank` tăng 5 → 12:** 10/12 ảnh có biển đúng ở hạng 1, nhưng bước chọn giả thuyết lấy hạng 2 (`loc_rank` của cuối kỳ xét ứng viên của giả thuyết được chọn). Tính chung thì chọn giả thuyết vẫn có lợi (đọc đúng 0.586 → 0.672), nhưng đây là chỗ còn sửa được.
+- `ok` → không `ok` (CCA → cuối kỳ): 10 ảnh theo khuôn gk, 2 ảnh theo khuôn ck, đều thành `segment_position`.
+- **Ngưỡng chỉ là quy ước:** đổi 22.30 thành 15 / 30 px thì `rectify` (khuôn gk) là 66 / 25 ở CCA và 22 / 8 ở cuối kỳ. Chiều so sánh giữ nguyên, số tuyệt đối thì không.
+- Trong 63 ảnh cuối kỳ định vị đúng nhưng chưa `ok` (khuôn ck), 49 ảnh `ok` trên crop gt: 8 `rectify`, 41 `segment_position`. Không quy cho sai số góc: đổi crop còn đổi ảnh nhị phân và nét chạm biên.
+- Xem lưới (tối đa 12 ảnh mỗi bước): `rectify` có quad cắt mất ký tự hoặc ôm thêm nền, hay gặp ở biển nghiêng và ảnh tối; `loc_no_candidate` gồm cả ảnh thấy biển nhưng hộp ôm rộng hơn nhãn (IoU < 0.5 dù đọc đúng, `base_0317`, `base_0381`); trong 12 ảnh `ok` nhưng đọc sai có 4 ảnh sai chữ Hán đầu biển (2 ảnh chỉ sai mỗi chữ này: `base_0465`, `challenge_0039`), còn lại là ký tự dễ lẫn (Q/0, B/R) và biển mờ, tối hoặc cháy sáng. `tilt_0006` là `ok` dù sai số góc 57 px, tức khớp khuôn tình cờ.

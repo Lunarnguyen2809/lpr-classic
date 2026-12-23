@@ -10,6 +10,8 @@ import pytest
 
 from lpr.config import load_config
 from lpr.data import dataset
+from lpr.evaluate import template_intervals
+from lpr.types import CharBox
 from test_run_all import BOX, _image, _record, run_all
 
 
@@ -64,6 +66,19 @@ def test_end_to_end_table(cfg):
     far = [{**rows[0], "loc_ok": False}, rows[0]]                # đọc đúng nhưng IoU dưới ngưỡng
     t = run_all.end_to_end_table(pd.DataFrame(far))[-1]
     assert t["plate_acc"] == 1.0 and t["plate_loc_acc"] == 0.5
+
+
+def test_end_to_end_row_scores_both_rulers(cfg):
+    """seg_ok chấm khuôn cuối kỳ, seg_ok_gk chấm khuôn giữa kỳ; n_boxes là số hộp thật."""
+    def boxes(c):
+        return [CharBox(int(a), 10, int(b), 60) for a, b in template_intervals(c)]
+    far = {**cfg, "segment": {**cfg["segment"], "char_template_mm_gk": [[0, 1]] * 7}}
+    row = run_all.end_to_end_row(_record(), {**_result(), "boxes": boxes(cfg)}, "cuoi_ky", far)
+    assert row["seg_ok"] and not row["seg_ok_gk"] and row["n_boxes"] == 7
+    row = run_all.end_to_end_row(_record(), {**_result(), "boxes": boxes(cfg)[:6]}, "cuoi_ky", cfg)
+    assert not row["seg_ok"] and not row["seg_ok_gk"] and row["n_boxes"] == 6
+    row = run_all.end_to_end_row(_record(), {**_result(), "boxes": boxes(run_all._midterm_ruler(cfg))}, "cuoi_ky", cfg)
+    assert row["seg_ok_gk"]
 
 
 def test_no_plate_false_accept():

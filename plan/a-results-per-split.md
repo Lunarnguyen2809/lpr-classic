@@ -17,4 +17,4 @@ Nhánh `final/a-results-per-split`, từ `main`. Góp ý 4 của Bích ở #74.
 - Chỉ khi chạy lẻ từng thí nghiệm mà bỏ `filters` thì mới cần chép `e2_filters.csv` (dòng tune n = 198) vào `tables/` của tập đó;
   nếu thiếu, E3 tự chạy lại E2 trên cả tập test.
 - `check_ruler.py --final` luôn dùng `default.yaml` và ghi vào `results/tables/`; nó chỉ chạy một lần nên không bị hai tập ghi đè.
-- Triage chưa nhận `--split test_ck`: thêm ở #66.
+- Triage nhận `--split test_ck` từ #66; cần E0 và E10 của cùng thư mục.
