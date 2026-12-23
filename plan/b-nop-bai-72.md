@@ -14,7 +14,7 @@ Nhánh `final/b-submission`, tách từ `main`. Hạn nộp 12:00 ngày 27/12/20
 
 ## Chờ người khác
 - [ ] Biên dịch trên Overleaf để biết số trang (Bích). Quá 50 trang thì chuyển thêm sang phụ lục
-- [ ] Sau khi #76 merge: ở mục HOG + SVM và E3 ghi thêm "cuối kỳ chia fold theo ảnh"
+- [x] Sau khi #76 merge: ở mục HOG + SVM và E3 ghi thêm "cuối kỳ chia fold theo ảnh"
 
 ## Trước khi chạy Mốc 3
 - [x] Máy chạy test phải có `models/ocr_svm.joblib`, thiếu thì E9 dừng ngay. Máy Bích thiếu file này, đã dựng 24/12 (`train_ocr.py` dựng cả ba model, khoảng 10 phút)

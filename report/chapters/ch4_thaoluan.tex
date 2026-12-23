@@ -104,7 +104,7 @@ Mọi bước được xây và chọn tham số trên CCPD nền xanh, một d�
 
 \section{Hạn chế}
 \label{sec:limits}
-\giuaky[Cuối kỳ bổ sung hai hạn chế về thước chấm và nhãn hộp ký tự.]
+\giuaky[Cuối kỳ bổ sung hai hạn chế về thước chấm và nhãn hộp ký tự, sửa mục về số của SVM.]
 
 \begin{itemize}
   \item \textbf{Cận diện tích của bộ lọc.} Trên test, 16/462 bbox thật nhỏ hơn cận dưới \code{area\_ratio} 0.008 (và 1 bbox lớn hơn 0.16). Đây không phải trần cứng: bộ lọc xét diện tích \code{minAreaRect} của ứng viên và IoU $\ge 0.5$ cho phép ứng viên lớn hơn bbox thật. Triage cho thấy chỉ 12/16 bbox nhỏ bị mất ở định vị (4 ảnh còn lại không mất ở đó), còn bbox lớn duy nhất (0.182) là lỗi xếp hạng \code{loc\_rank}.

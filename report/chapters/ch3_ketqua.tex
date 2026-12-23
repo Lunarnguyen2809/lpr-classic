@@ -115,7 +115,7 @@ Cấu hình định vị ban đầu chỉ đạt Recall@1 0.348 trên tune. Nớ
 
 \section{Định vị: so sánh \code{edge} và \code{edge\_svm} (E3)}
 \label{sec:e3}
-\giuaky{}
+\giuaky[Cuối kỳ đổi kiểm chứng chéo sang chia fold theo ảnh và tách F1 theo patch khỏi F1 định vị.]
 
 \textbf{Huấn luyện SVM: F1 theo patch.} Trên 792 patch của tune (198 dương, 594 âm), kiểm chứng chéo 5 fold chia theo ảnh cho accuracy $0.963\pm 0.020$, precision $0.912\pm 0.035$, recall $0.944\pm 0.050$, F1 $0.927\pm 0.041$ (trung bình $\pm$ độ lệch chuẩn giữa các fold). Báo cáo giữa kỳ chia fold theo patch và ghi F1 $0.919\pm 0.013$; với cách chia đó, mọi ảnh ở phần kiểm chứng đều có patch khác nằm trong phần huấn luyện. Lặp lại mỗi cách với 20 lần chia ngẫu nhiên, F1 trung bình là 0.925 khi chia theo ảnh và 0.926 khi chia theo patch, nên trên bộ mẫu này chưa thấy rò rỉ làm tăng F1. Chia theo ảnh vẫn là cách đúng và được dùng từ đây.
 
