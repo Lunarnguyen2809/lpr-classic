@@ -47,14 +47,14 @@
 \hline
 \rowcolor{tableheader} \tblhd{Bước} & \tblhd{Thay đổi} & \tblhd{Trước $\to$ sau} & \tblhd{Kết luận} \\
 \hline
-Sinh ứng viên & thêm ứng viên từ mặt nạ màu (H, có điều kiện S, V) bên cạnh ứng viên theo cạnh & Recall@5: 0.736 $\to$ 0.818 (500 ảnh train-ck) & dùng \\
+Sinh ứng viên & thêm ứng viên từ mặt nạ màu (H, có điều kiện S, V) bên cạnh ứng viên theo cạnh & bản đầu, giữ 5 ứng viên: Recall@5 0.736 $\to$ 0.818 (500 ảnh train-ck). Bản hiện tại, giữ tối đa 12: Recall 0.926 (3000 ảnh train-ck) & dùng \\
 Tìm bốn góc & mặt nạ từ Otsu trên $255-b$ thay cho ngưỡng HSV cố định, cùng cách fit 4 cạnh & đọc đúng trọn biển, một giả thuyết: 0.354 $\to$ 0.586 (tune) & dùng \\
 Nhị phân hóa ký tự & Otsu trên S hoặc $255-b$ thay cho ảnh xám & tách đúng 7/7: 0.874 $\to$ 0.535 (S), 0.414 ($255-b$) (tune) & không dùng \\
 \hline
 \end{tabularx}
 \end{table}
 
-\textbf{Sinh ứng viên.} Nền xanh của biển nằm gọn trong một dải hẹp của H, nên một mặt nạ theo H (kèm điều kiện S và V đủ lớn, vì H không ổn định ở pixel gần xám) khoanh được vùng biển mà không cần cạnh rõ. Trên 500 ảnh lấy ngẫu nhiên từ train-ck, gộp hai nguồn nâng Recall@5 từ 0.736 lên 0.818. Mức tăng tập trung ở nhóm mà cạnh yếu: \code{fn} (biển quá xa hoặc quá gần) từ 0.302 lên 0.721, \code{blur} từ 0.447 lên 0.711. Ngược lại, \code{challenge} giảm từ 0.640 xuống 0.560 khi chỉ giữ 5 ứng viên theo điểm heuristic, vì hai nguồn chấm điểm không cùng thang; lỗi xếp hạng này do bộ xếp hạng mới xử lý.
+\textbf{Sinh ứng viên.} Nền xanh của biển nằm gọn trong một dải hẹp của H, nên một mặt nạ theo H (kèm điều kiện S và V đủ lớn, vì H không ổn định ở pixel gần xám) khoanh được vùng biển mà không cần cạnh rõ. Ở bản đầu, chỉ giữ 5 ứng viên, đo trên 500 ảnh lấy ngẫu nhiên từ train-ck, gộp hai nguồn nâng Recall@5 từ 0.736 lên 0.818. Mức tăng tập trung ở nhóm mà cạnh yếu: \code{fn} (biển quá xa hoặc quá gần) từ 0.302 lên 0.721, \code{blur} từ 0.447 lên 0.711. Ngược lại, \code{challenge} giảm từ 0.640 xuống 0.560 khi chỉ giữ 5 ứng viên theo điểm heuristic, vì hai nguồn chấm điểm không cùng thang; lỗi xếp hạng này do bộ xếp hạng mới xử lý. Bản hiện tại giữ tối đa 12 ứng viên, thêm bước cân bằng trắng, tìm màu ở hai tỉ lệ ảnh, tìm cạnh trên ảnh chỉnh gamma khi ảnh sáng, và nới cận dưới của H. Trên cả 3000 ảnh train-ck, tỉ lệ ảnh có ít nhất một ứng viên đúng tăng từ 0.886 (bản đầu, giữ mọi ứng viên) lên 0.926.
 
 \textbf{Tìm bốn góc.} Cách \code{lines} dựng mặt nạ biển rồi fit một đường thẳng cho mỗi cạnh; bốn góc là giao điểm của các đường kề nhau, sau đó được bù một độ lệch cố định vì mặt nạ xanh nằm bên trong viền trắng. Để đo tác dụng của mặt nạ, chúng tôi giữ nguyên mọi bước khác và chỉ đổi mặt nạ (Bảng~\ref{tab:quadmask}). Với mặt nạ Otsu trên $255-b$ (giao với một dải H rộng), tỉ lệ ảnh fit được bốn cạnh là 0.863 so với 0.590 của ngưỡng HSV cố định, và số biển đọc đúng là 116 so với 70 trong 198 ảnh. Độ bù viền được hiệu chỉnh cho mặt nạ $255-b$ nên có thể thiên vị nó; khi tắt độ bù ở cả hai, khoảng cách vẫn còn (105 so với 75). So với \code{approxpoly} của giữa kỳ, sai số góc trung vị giảm từ 12.9 xuống 8.4 px và số biển đọc đúng tăng từ 86 lên 116.
 
