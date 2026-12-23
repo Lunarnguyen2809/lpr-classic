@@ -3,7 +3,7 @@
 Lập 2026-12-21, sửa 2026-12-21 (bỏ học sâu, nâng mục tiêu số). Căn cứ: đề `CV_20_Project_2026_English.pdf` (Project 9 + General Requirements), số giữa kỳ (báo cáo ch3–ch4, `notes.md`).
 
 > **Ràng buộc:** chỉ xử lý ảnh + học máy cổ điển (HOG, SVM, kNN, template). **Không** YOLO/CNN/Tesseract (Tesseract ≥4 là LSTM) / EasyOCR.
-> **Khung thời gian:** 14 ngày liên tục, **22/12/2026 → 04/01/2027**. Mỗi việc ≤ nửa ngày, có điều kiện "xong khi" đo được.
+> **Khung thời gian:** lịch ban đầu 14 ngày, 22/12/2026 → 04/01/2027. **Hạn mới theo thông báo của thầy (23/12): nộp trước 12:00 ngày 27/12/2026, thi 08:00 ngày 28/12/2026** (issue #72). Mỗi việc ≤ nửa ngày, có điều kiện "xong khi" đo được.
 > **Mốc so sánh:** tag `v-midterm` = số giữa kỳ. Mọi số cuối kỳ báo cáo dạng *giữa kỳ → cuối kỳ*.
 
 ## 0. Dữ liệu cuối kỳ (phương án A, chốt 2026-12-21)
@@ -105,7 +105,9 @@ Quy tắc: thêm hàm mới (`localize_color`, `quad_color`, `segment_template`,
 
 ---
 
-## 4. Lịch 14 ngày (22/12 → 04/01)
+## 4. Lịch
+
+Lịch 14 ngày ban đầu, các ngày từ Mốc 3 trở đi đã dời theo hạn mới 27/12. Ngày của việc đã xong giữ nguyên để tra cứu.
 
 **CA** = Châu Anh, **B** = Bích. ◆ = mốc kiểm; chưa đạt thì xử lý ở cột "Nếu trượt" trước khi đi tiếp.
 
@@ -152,7 +154,7 @@ Quy tắc: thêm hàm mới (`localize_color`, `quad_color`, `segment_template`,
 
 | Ngày | Người | Việc | Xong khi |
 |---|---|---|---|
-| N10 T5 31/12 | chung | ◆ **Mốc 3: khoá code + config**, chạy test **một lần**: E3–E11 + triage mới + `check_ruler.py --final` (hộp 2D trên 30 biển) | CSV trong `results/tables`, tag `v-final-run` |
+| tối 25/12 | chung | ◆ **Mốc 3: khoá code + config**, chạy test **một lần**: E3–E11 + triage mới + `check_ruler.py --final` (hộp 2D trên 30 biển) | CSV trong `results/tables`, tag `v-final-run` |
 | N10 | B | ✅ **C6a** `run_all.py --exp sensitivity` (E11, làm sớm 23/12): R@1, `ok`, plate acc theo độ rộng biển px, độ nghiêng (tính từ quad vì mã CCPD không xếp thứ tự được), mã sáng, mã mờ (tứ phân vị) + CI. Mốc 3: chạy lại sau E10 trên test | ✅ 4 hình trên tune; nhóm mờ nhất 0.38 so với ~0.77 (lẫn với nhóm ảnh khó) |
 | N10 | CA | **C6b** triage trước/sau (giữa kỳ → cuối kỳ), lưới ảnh lỗi mỗi bước | bảng + 5 lưới |
 | N11 T6 1/1 | B | ✅ **C5c** Gradio offline (`app/gradio_app.py`, làm sớm 22/12): upload → khung, quad, crop nắn, hộp ký tự, chuỗi, score, log JSON; chọn phương pháp từng khâu. Gọi `run_pipeline`; khâu nắn có "Tự động" | ✅ 7 ảnh mẫu tune: 6 đọc đúng, 1 bị từ chối |
@@ -162,11 +164,11 @@ Quy tắc: thêm hàm mới (`localize_color`, `quad_color`, `segment_template`,
 
 | Ngày | Người | Việc | Xong khi |
 |---|---|---|---|
-| N12 T7 2/1 | chung | Báo cáo: phương pháp mới theo luồng mục 3; bảng `.tex` sinh từ CSV; quyền riêng tư giữ. 23/12 (B): nháp phần của B ở `ch2b_cuoiky.tex`, `ch3b_cuoiky.tex`, xem `plan/bao-cao-cuoi-ki-b.md` | ch2–ch3 xong |
+| 26/12 | chung | Báo cáo: phương pháp mới theo luồng mục 3; bảng `.tex` sinh từ CSV; quyền riêng tư giữ. 23/12 (B): nháp phần của B ở `ch2b_cuoiky.tex`, `ch3b_cuoiky.tex`, xem `plan/bao-cao-cuoi-ki-b.md` | ch2–ch3 xong |
 | N12 | chung | Báo cáo: triage trước/sau, sensitivity, nhầm lẫn OCR, hạn chế, hướng phát triển | ch4 + kết luận xong |
-| N13 CN 3/1 | chung | Slide ≤ 20 chính theo luồng + 1 slide demo; notebook + `ketqua.txt`; zip < 5 MB + `pytest` pass | đủ file nộp |
+| 26/12 | chung | Slide ≤ 20 chính theo luồng + 1 slide demo; notebook + `ketqua.txt`; zip < 5 MB + `pytest` pass | đủ file nộp |
 | N13 | chung | Review độc lập: CSV = báo cáo = slide = ketqua.txt; không code trong báo cáo/slide; tập lần 1 | danh sách lệch = 0 |
-| N14 T2 4/1 | chung | Sửa theo review; Overleaf bản cuối; tập lần 2 + hỏi chéo | nộp + link GitHub |
+| sáng 27/12 | chung | Sửa theo review; Overleaf bản cuối; tập lần 2 + hỏi chéo | nộp + link GitHub |
 
 ---
 
@@ -199,4 +201,4 @@ Phụ thuộc: N2 (dữ liệu) → C1/C4; C2 → C3d → C4c → C5b. Mốc 3 s
 
 ## 7. Câu hỏi mở
 
-1. Hạn chốt 04/01/2027 (user xác nhận 2026-12-21). Còn hỏi: ngày thuyết trình?
+Không còn. Hạn nộp 12:00 ngày 27/12/2026, thi 08:00 ngày 28/12/2026.

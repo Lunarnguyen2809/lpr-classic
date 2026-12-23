@@ -12,10 +12,10 @@ impact: có sẵn phần phương pháp của B trước Mốc 3, trả lời g�
 - [x] Gate lần 1: FAIL, 5 chỗ ở ch2b (gán mức giảm sai số góc, n của db, chữ tỉnh hiếm), đã sửa
 - [x] Gate lần 2: PASS
 - [ ] Biên dịch thử trên Overleaf (máy không có LaTeX)
-- [ ] Sau Mốc 3 (31/12): điền các ô `\choso` từ `e10_*.csv`, `e11_*.csv`, rồi xóa macro
+- [ ] Sau Mốc 3 (tối 25/12): điền các ô `\choso` từ `e10_*.csv`, `e11_*.csv`, rồi xóa macro
 - [x] Commit, push + PR
 
 ## Việc chung, chưa sửa ở đây (N12)
 
 - Phần của CA: chi tiết `localize_color`, bộ xếp hạng, quad `lines`, tốc độ; E3, E4, E6, E7 thêm dòng cuối kỳ; C6b.
-- Câu giữa kỳ sẽ sai khi nộp cuối kỳ: ch1 (mục Bài toán, Phạm vi, Chia tập, và "Pipeline dừng ở bước tách ký tự, chưa có OCR" ở mục quyền riêng tư), ch3 mục E1 ("Pipeline hiện định vị trên ảnh xám" và "hướng này chưa được thử"), ch4 (Thảo luận, Hạn chế, Hướng cải thiện), `ketluan.tex`. ch1 còn ghi "mô hình học sâu" để lại cho cuối kỳ: phải bỏ, nhóm chỉ dùng phương pháp cổ điển.
+- Câu giữa kỳ sẽ sai khi nộp cuối kỳ: ch1 (mục Bài toán, Phạm vi, Chia tập, và "Pipeline dừng ở bước tách ký tự, chưa có OCR" ở mục quyền riêng tư), ch4 mục Hạn chế. Đã sửa: ch3 mục E1, ch4 (Thảo luận, Hướng cải thiện), `ketluan.tex`, Tóm tắt. ch1 còn ghi "mô hình học sâu" để lại cho cuối kỳ: phải bỏ, nhóm chỉ dùng phương pháp cổ điển.

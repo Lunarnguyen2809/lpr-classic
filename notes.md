@@ -1034,7 +1034,7 @@ Theo subset (total): base 143.1, blur 128.9, challenge 88.5, db 92.6, tilt 208.4
 
 Kế hoạch và danh sách từng góp ý: `plan/gop-y-thay.md`. Không chạy phương pháp cuối kỳ nào trên test.
 
-**Chấm toàn quy trình** (`experiments/regrade_midterm.py`, từ `results/predictions_gk/`, dự đoán từng ảnh của lần chạy test 4/12; không chạy lại). Đủ 7 hộp trên crop pred khi định vị sai vẫn được tính, đúng như thầy chỉ ra:
+**Chấm toàn quy trình** (`experiments/regrade_midterm.py`, từ `results/predictions_gk/`, dự đoán từng ảnh của lần chạy test 4/12; không chạy lại; thư mục này phải có `localization.csv`, `segmentation.csv` và `triage_per_image.csv` bản giữa kỳ). Đủ 7 hộp trên crop pred khi định vị sai vẫn được tính, đúng như thầy chỉ ra:
 
 | crop, bộ tách (Otsu) | count_match crop → toàn quy trình | all_correct crop → toàn quy trình |
 |---|---|---|

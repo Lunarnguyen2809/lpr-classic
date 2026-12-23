@@ -19,19 +19,19 @@
 \hline
 \code{loc\_no\_candidate} & không ứng viên nào trong top-5 có IoU $\ge 0.5$ với bbox thật \\
 \code{loc\_rank} & có ứng viên đúng trong top-5 nhưng không phải top-1 \\
-\code{rectify} & top-1 đúng, không \code{all\_correct}, và sai số góc quad lớn hơn ngưỡng \\
+\code{rectify} & top-1 đúng, thiếu hoặc thừa hộp hay lệch khuôn, và sai số góc quad lớn hơn ngưỡng \\
 \code{segment\_count} & top-1 đúng, nắn ổn, nhưng số hộp ký tự khác 7 \\
 \code{segment\_position} & đủ 7 hộp nhưng có vị trí không trúng khuôn \\
-\code{ok} & top-1 đúng và \code{all\_correct} \\
+\code{ok} & top-1 đúng, đủ hộp và khớp khuôn \\
 \hline
 \end{tabularx}
 \end{table}
 
-Ngưỡng sai số góc là $22.30$ px, bằng phân vị 95 của sai số góc trên tune trong số ảnh top-1 đúng và tách đúng hết ($n=50$ trong 159 ảnh top-1 đúng; trung vị 10.84 px, trong khi nhóm top-1 đúng nhưng tách sai có trung vị 19.84 px). Nói cách khác, đó là mức sai số mà ảnh tách tốt còn chịu được. Ngưỡng tính bằng pixel của ảnh gốc nên phụ thuộc kích thước biển trong ảnh. Ngưỡng chọn trên tune, không dùng số test. Ảnh nắn lệch nhưng vẫn tách đúng thì là \code{ok}; ảnh top-1 sai không bao giờ là \code{ok}.
+Ngưỡng sai số góc là $22.30$ px, bằng phân vị 95 của sai số góc trên tune trong số ảnh top-1 đúng, đủ hộp và khớp khuôn ($n=50$ trong 159 ảnh top-1 đúng; trung vị 10.84 px, trong khi nhóm top-1 đúng nhưng tách sai có trung vị 19.84 px). Nói cách khác, đó là mức sai số mà ảnh tách tốt còn chịu được. Ngưỡng tính bằng pixel của ảnh gốc nên phụ thuộc kích thước biển trong ảnh. Ngưỡng chọn trên tune, không dùng số test. Ảnh nắn lệch nhưng vẫn tách đúng thì là \code{ok}; ảnh top-1 sai không bao giờ là \code{ok}.
 
 \input{tables/t_triage}
 
-Kiểm tra chéo với E3 và E6: \code{ok} $=90=0.1948\times 462$, khớp \code{all\_correct} của crop \code{pred} quad ở E4 và của tách \code{cca} với crop \code{pred} ở E6 (cả hai đều 0.1948); \code{loc\_no\_candidate} $+$ \code{loc\_rank} $=115=462-347$, khớp số ảnh top-1 sai của \code{edge\_svm}.
+Kiểm tra chéo với E3 và E6: \code{ok} $=90=0.1948\times 462$, khớp tỉ lệ đủ hộp và khớp khuôn của crop \code{pred} quad ở E4 và của tách \code{cca} với crop \code{pred} ở E6 (cả hai đều 0.1948); \code{loc\_no\_candidate} $+$ \code{loc\_rank} $=115=462-347$, khớp số ảnh top-1 sai của \code{edge\_svm}.
 
 \begin{figure}[htbp]
 \centering
@@ -95,7 +95,7 @@ Hình~\ref{fig:grids} cho một ví dụ cho mỗi bước lỗi, trích từ c�
 \section{Thảo luận}
 \label{sec:discuss}
 
-Gộp các thí nghiệm lại, pipeline mất nhiều ảnh trước khi tới bước tách ký tự, nhưng bản thân bước tách cũng còn yếu: 105/257 ảnh định vị đúng mà lỗi vẫn không đạt khi dùng crop thật. Với projection, \code{all\_correct} giảm từ 0.626 (crop \code{gt}) xuống 0.216 (crop \code{pred}, đòi IoU $\ge 0.5$) (Bảng~\ref{tab:e6}); khoảng 1/4 ảnh test định vị sai. Triage dùng CCA nên không giải thích trực tiếp con số của projection; với CCA, 152/257 ảnh định vị đúng nhưng lỗi sẽ đạt nếu dùng crop thật (Bảng~\ref{tab:cross}). Một phần khoảng cách này do thước khuôn chấm thấp trên crop lệch (Bảng~\ref{tab:ruler}). Phân tích hệ màu (E1, mục~\ref{sec:e1}) cho thấy kênh b và H tách biển nền xanh khỏi nền tốt hơn hẳn ảnh xám mà bước định vị đang dùng, nên nguồn ứng viên theo màu là hướng bổ sung hợp lý cho khâu sinh ứng viên.
+Gộp các thí nghiệm lại, pipeline mất nhiều ảnh trước khi tới bước tách ký tự, nhưng bản thân bước tách cũng còn yếu: 105/257 ảnh định vị đúng mà lỗi vẫn không đạt khi dùng crop thật. Với projection, tỉ lệ đủ hộp và khớp khuôn giảm từ 0.626 (crop \code{gt}) xuống 0.216 (crop \code{pred}, đòi IoU $\ge 0.5$) (Bảng~\ref{tab:e6}); khoảng 1/4 ảnh test định vị sai. Triage dùng CCA nên không giải thích trực tiếp con số của projection; với CCA, 152/257 ảnh định vị đúng nhưng lỗi sẽ đạt nếu dùng crop thật (Bảng~\ref{tab:cross}). Một phần khoảng cách này do thước khuôn chấm thấp trên crop lệch (Bảng~\ref{tab:ruler}). Phân tích hệ màu (E1, mục~\ref{sec:e1}) cho thấy kênh b và H tách biển nền xanh khỏi nền tốt hơn hẳn ảnh xám mà bước định vị giữa kỳ dùng; pipeline cuối kỳ vì vậy thêm nguồn ứng viên theo màu (mục~\ref{sec:e1topipe}).
 
 Mọi bước được xây và chọn tham số trên CCPD nền xanh, một dòng, 7 ký tự. Khi chạy thử trên ảnh biển Việt Nam (E8, chỉ định tính, mục~\ref{sec:e8}), chỉ biển ô tô một dòng nền trắng còn định vị được khá; biển hai dòng và biển xe máy gần như thất bại, và với biển hai dòng bộ tách vẫn sai ngay cả khi có bbox thật. Nghĩa là các giả định hình học và màu của CCPD (một dòng, nền xanh, tỉ lệ cố định) ngấm vào cả khâu định vị lẫn khâu tách, chứ không chỉ riêng một bước. Ở khâu nhị phân hóa và tách ký tự, với CCA chưa đủ bằng chứng để phân biệt Otsu và adaptive (mục~\ref{sec:e5}), còn projection tốt hơn CCA trên crop \code{gt} ở cả tune và test, nhưng chưa rõ khi xét toàn quy trình (mục~\ref{sec:e6}).
 
@@ -117,4 +117,4 @@ Mọi bước được xây và chọn tham số trên CCPD nền xanh, một d�
 \section{Hướng cải thiện}
 \label{sec:future}
 
-Vì 21\% ảnh test không có ứng viên đúng trong top-5, ưu tiên là bổ sung khâu sinh ứng viên, ví dụ thêm nguồn ứng viên theo màu biển (gợi ý từ E1) hoặc bù nghiêng trước bước morph (chưa thử). Ở khâu xếp hạng, có thể thêm mẫu âm khó (chữ hãng xe, logo) vào SVM và chia fold theo ảnh khi kiểm chứng. Ở khâu nắn, cần quad chính xác hơn vì sai số khoảng 16 px nhiều khả năng góp phần vào lỗi (chưa đo riêng); và dùng IoU đa giác để đánh giá công bằng hơn với biển nghiêng. Ở khâu tách ký tự, nên chuyển cấu hình mặc định sang projection và xử lý riêng lỗi ký tự Hán dính chữ ``A''. Để dùng cho biển Việt Nam, cần định vị riêng cho biển xe máy và nắn theo tỉ lệ hai dòng trước khi đánh giá bước tách.
+Vì 21\% ảnh test không có ứng viên đúng trong top-5, ưu tiên sau giữa kỳ là bổ sung khâu sinh ứng viên. Cuối kỳ đã thêm nguồn ứng viên theo màu (mục~\ref{sec:e1topipe}) và huấn luyện bộ xếp hạng mới trên chính các ứng viên sai của pipeline; bù nghiêng trước bước morph thì chưa thử. Ở khâu nắn, cách fit bốn cạnh \code{lines} đã giảm sai số góc; việc còn lại là các biển tối hoặc chói, nơi cách này chưa tốt hơn cách cũ, và dùng IoU đa giác để đánh giá công bằng hơn với biển nghiêng. Ở khâu tách ký tự, khớp khuôn 7 ô (mục~\ref{sec:template}) không còn phụ thuộc vào số mảnh nên tránh được lỗi thiếu hộp do ký tự Hán dính chữ ``A'', nhưng chỉ dùng được cho biển đúng bố cục CCPD. Để dùng cho biển Việt Nam, cần định vị riêng cho biển xe máy và nắn theo tỉ lệ hai dòng trước khi đánh giá bước tách.

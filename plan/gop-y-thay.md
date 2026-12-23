@@ -19,7 +19,8 @@ Lập 2026-12-23, nhánh `final/b-feedback` (xếp trên PR #62). Số chi tiế
 - [x] `check_tex.py`, toàn bộ test
 - [x] Gate độc lập: lần 1 FAIL (chữ trong báo cáo: số cũ ở Tóm tắt, p-value lấy nhầm thước, kết luận quá mạnh), đã sửa; lần 2 PASS
 - [x] Commit, push + PR
-- [ ] Mốc 3 (31/12): `python experiments/check_ruler.py --final`, thêm dòng cuối kỳ vào bảng thước
+- [x] Góp ý của Châu Anh ở #63: hai script dừng sớm khi thiếu dự đoán giữa kỳ, triage giữa kỳ đọc từ `predictions_gk/`; báo cáo sửa E1, kết luận, tên "tỉ lệ đủ hộp và khớp khuôn"
+- [ ] Mốc 3 (tối 25/12): `python experiments/check_ruler.py --final`, thêm dòng cuối kỳ vào bảng thước
 
 ## Còn hở, cần quyết định
 
