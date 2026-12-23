@@ -3,6 +3,7 @@
 
 \section{Triage lỗi theo bước pipeline}
 \label{sec:triage}
+\giuaky[Cuối kỳ sửa cách giải thích Bảng~\ref{tab:cross}.]
 
 Để biết pipeline mất ảnh ở đâu, mỗi ảnh test được gán đúng một \emph{bước lỗi chính}, xét theo thứ tự pipeline. Cấu hình: định vị \code{edge\_svm} + bilateral, crop quad, nhị phân Otsu, tách ký tự CCA (như E4). Bảng~\ref{tab:stagedef} định nghĩa các bước; kết quả đếm ở Bảng~\ref{tab:triage} và Hình~\ref{fig:triage}.
 
@@ -46,10 +47,11 @@ Kiểm tra chéo với E3 và E6: \code{ok} $=90=0.1948\times 462$, khớp tỉ 
 
 \input{tables/t_triage_cross}
 
-Trong 257 ảnh top-1 đúng nhưng vẫn lỗi (\code{rectify} $+$ \code{segment}), 152 ảnh đạt khi dùng crop \code{gt} và 105 ảnh không đạt ngay cả với crop \code{gt}. Nhóm 152 ảnh nhạy với crop, nhưng không thể quy hết cho sai số góc: một phần là do thước khuôn trượt khi crop lệch dù hộp vẫn đúng ký tự (mục~\ref{sec:charbox}). Trong 152 ảnh này, sai số góc chia cho đường chéo biển có trung vị 10.8\% ở 32 ảnh \code{rectify}, nhưng chỉ 5.4\% ở 56 ảnh \code{segment\_position} và 4.6\% ở 64 ảnh \code{segment\_count}, không xa với mức 3.7\% của các ảnh đạt cả hai crop. Còn 42 ảnh tách đúng ở crop \code{gt} nhưng hỏng ở định vị (34 \code{loc\_no\_candidate}, 8 \code{loc\_rank}) là lỗi thuần của định vị. Có 24 ảnh (trong 202 ảnh crop \code{gt} lỗi, khoảng 12\%) crop \code{gt} tách sai nhưng crop \code{pred} lại \code{ok}: viền cắt khác nên ký tự không dính, tức crop dự đoán tình cờ tốt hơn crop thật; tỉ lệ này không nhỏ.
+Trong 257 ảnh top-1 đúng nhưng vẫn lỗi (\code{rectify} $+$ \code{segment}), 152 ảnh đạt khi dùng crop \code{gt} và 105 ảnh không đạt ngay cả với crop \code{gt}. Nhóm 152 ảnh nhạy với crop, nhưng không thể quy hết cho sai số góc: một phần là do thước khuôn trượt khi crop lệch dù hộp vẫn đúng ký tự (Phụ lục~\ref{sec:charbox}, trang~\pageref{sec:charbox}). Trong 152 ảnh này, sai số góc chia cho đường chéo biển có trung vị 10.8\% ở 32 ảnh \code{rectify}, nhưng chỉ 5.4\% ở 56 ảnh \code{segment\_position} và 4.6\% ở 64 ảnh \code{segment\_count}, không xa với mức 3.7\% của các ảnh đạt cả hai crop. Còn 42 ảnh tách đúng ở crop \code{gt} nhưng hỏng ở định vị (34 \code{loc\_no\_candidate}, 8 \code{loc\_rank}) là lỗi thuần của định vị. Có 24 ảnh (trong 202 ảnh crop \code{gt} lỗi, khoảng 12\%) crop \code{gt} tách sai nhưng crop \code{pred} lại \code{ok}: viền cắt khác nên ký tự không dính, tức crop dự đoán tình cờ tốt hơn crop thật; tỉ lệ này không nhỏ.
 
 \section{Quan sát định tính}
 \label{sec:qual}
+\giuaky{}
 
 Hình~\ref{fig:grids} cho một ví dụ cho mỗi bước lỗi, trích từ các lưới gỡ lỗi (ứng viên đỏ và bbox thật xanh, mặt nạ morph, crop dự đoán và crop \code{gt} cùng ảnh nhị phân và hộp ký tự). Mỗi bước chọn 12 ảnh theo seed 42 để đọc; dưới đây là các quan sát từ lưới đó và từ bảng đếm.
 
@@ -94,13 +96,15 @@ Hình~\ref{fig:grids} cho một ví dụ cho mỗi bước lỗi, trích từ c�
 
 \section{Thảo luận}
 \label{sec:discuss}
+\giuaky[Cuối kỳ sửa lại phần nhận định về nút thắt.]
 
-Gộp các thí nghiệm lại, pipeline mất nhiều ảnh trước khi tới bước tách ký tự, nhưng bản thân bước tách cũng còn yếu: 105/257 ảnh định vị đúng mà lỗi vẫn không đạt khi dùng crop thật. Với projection, tỉ lệ đủ hộp và khớp khuôn giảm từ 0.626 (crop \code{gt}) xuống 0.216 (crop \code{pred}, đòi IoU $\ge 0.5$) (Bảng~\ref{tab:e6}); khoảng 1/4 ảnh test định vị sai. Triage dùng CCA nên không giải thích trực tiếp con số của projection; với CCA, 152/257 ảnh định vị đúng nhưng lỗi sẽ đạt nếu dùng crop thật (Bảng~\ref{tab:cross}). Một phần khoảng cách này do thước khuôn chấm thấp trên crop lệch (Bảng~\ref{tab:ruler}). Phân tích hệ màu (E1, mục~\ref{sec:e1}) cho thấy kênh b và H tách biển nền xanh khỏi nền tốt hơn hẳn ảnh xám mà bước định vị giữa kỳ dùng; pipeline cuối kỳ vì vậy thêm nguồn ứng viên theo màu (mục~\ref{sec:e1topipe}).
+Gộp các thí nghiệm lại, pipeline mất nhiều ảnh trước khi tới bước tách ký tự, nhưng bản thân bước tách cũng còn yếu: 105/257 ảnh định vị đúng mà lỗi vẫn không đạt khi dùng crop thật. Với projection, tỉ lệ đủ hộp và khớp khuôn giảm từ 0.626 (crop \code{gt}) xuống 0.216 (crop \code{pred}, đòi IoU $\ge 0.5$) (Bảng~\ref{tab:e6}); khoảng 1/4 ảnh test định vị sai. Triage dùng CCA nên không giải thích trực tiếp con số của projection; với CCA, 152/257 ảnh định vị đúng nhưng lỗi sẽ đạt nếu dùng crop thật (Bảng~\ref{tab:cross}). Một phần khoảng cách này do thước khuôn chấm thấp trên crop lệch (Bảng~\ref{tab:ruler}, Phụ lục~\ref{app:charbox}, trang~\pageref{tab:ruler}). Phân tích hệ màu (E1, mục~\ref{sec:e1}) cho thấy kênh b và H tách biển nền xanh khỏi nền tốt hơn hẳn ảnh xám mà bước định vị giữa kỳ dùng; pipeline cuối kỳ vì vậy thêm nguồn ứng viên theo màu (mục~\ref{sec:e1topipe}).
 
 Mọi bước được xây và chọn tham số trên CCPD nền xanh, một dòng, 7 ký tự. Khi chạy thử trên ảnh biển Việt Nam (E8, chỉ định tính, mục~\ref{sec:e8}), chỉ biển ô tô một dòng nền trắng còn định vị được khá; biển hai dòng và biển xe máy gần như thất bại, và với biển hai dòng bộ tách vẫn sai ngay cả khi có bbox thật. Nghĩa là các giả định hình học và màu của CCPD (một dòng, nền xanh, tỉ lệ cố định) ngấm vào cả khâu định vị lẫn khâu tách, chứ không chỉ riêng một bước. Ở khâu nhị phân hóa và tách ký tự, với CCA chưa đủ bằng chứng để phân biệt Otsu và adaptive (mục~\ref{sec:e5}), còn projection tốt hơn CCA trên crop \code{gt} ở cả tune và test, nhưng chưa rõ khi xét toàn quy trình (mục~\ref{sec:e6}).
 
 \section{Hạn chế}
 \label{sec:limits}
+\giuaky[Cuối kỳ bổ sung hai hạn chế về thước chấm và nhãn hộp ký tự.]
 
 \begin{itemize}
   \item \textbf{Cận diện tích của bộ lọc.} Trên test, 16/462 bbox thật nhỏ hơn cận dưới \code{area\_ratio} 0.008 (và 1 bbox lớn hơn 0.16). Đây không phải trần cứng: bộ lọc xét diện tích \code{minAreaRect} của ứng viên và IoU $\ge 0.5$ cho phép ứng viên lớn hơn bbox thật. Triage cho thấy chỉ 12/16 bbox nhỏ bị mất ở định vị (4 ảnh còn lại không mất ở đó), còn bbox lớn duy nhất (0.182) là lỗi xếp hạng \code{loc\_rank}.
@@ -109,12 +113,13 @@ Mọi bước được xây và chọn tham số trên CCPD nền xanh, một d�
   \item \textbf{Rò rỉ nhẹ ở kiểm chứng chéo của SVM.} Chia fold theo patch chứ không theo ảnh, nên số CV (F1 0.919) lạc quan; số định vị trên test mới phản ánh chất lượng thực. Số tune của \code{edge\_svm} cũng lạc quan vì huấn luyện trên chính tune.
   \item \textbf{Các nhóm khó rất nhỏ.} Mỗi nhóm \code{blur}, \code{db}, \code{challenge}, \code{tilt} chỉ 28 ảnh test (12 ảnh tune); một ảnh là 0.036, nên các so sánh (kể cả ngoại lệ \code{blur} ở E4) có độ bất định lớn. Chúng tôi chưa tính khoảng tin cậy và chỉ có một lần chia tune/test. Đánh giá theo hộp ký tự gán tay chỉ có 30 biển, mỗi nhóm khó 2 biển, nên số theo nhóm khó chỉ để tham khảo.
   \item \textbf{Một số lựa chọn dựa trên tune nhỏ.} Việc chọn \code{approxpoly} dựa trên 128 ảnh tune và khác biệt không có ý nghĩa thống kê; ngưỡng triage 22.3 px dựa trên 50 ảnh; các hằng số hình học của bộ tách ký tự cũng được chọn trên tune.
-  \item \textbf{Thước theo khuôn.} Khuôn giữa kỳ lệch so với chữ thật khoảng 3 px, chỉ xét trục ngang và giả định crop vừa khít biển. Trên 30 biển gán tay, nó gần đúng ở crop \code{gt} nhưng chấm thấp khoảng một nửa ở crop dự đoán (Bảng~\ref{tab:ruler}).
+  \item \textbf{Thước theo khuôn.} Khuôn giữa kỳ lệch so với chữ thật khoảng 3 px, chỉ xét trục ngang và giả định crop vừa khít biển. Trên 30 biển gán tay, nó gần đúng ở crop \code{gt} nhưng chấm thấp khoảng một nửa ở crop dự đoán (Bảng~\ref{tab:ruler}, Phụ lục~\ref{app:charbox}, trang~\pageref{tab:ruler}).
   \item \textbf{Nhãn hộp ký tự thiên về CCA.} 147/210 hộp gán tay là hộp do Otsu + CCA đề xuất được giữ nguyên, nên số đo của CCA trên bộ nhãn này lạc quan.
   \item \textbf{E8 chỉ định tính và trên bộ ảnh nhỏ.} E8 chỉ chạy trên 139 ảnh Kaggle (48 ảnh lấy bằng Brave chưa có bbox), kiểm tra bằng mắt và đếm hộp thô, không có độ đo; bộ ảnh không cân bằng (95 biển hai dòng, 61 biển xe máy) nên không ước lượng được chất lượng cho biển Việt Nam nói chung.
 \end{itemize}
 
 \section{Hướng cải thiện}
 \label{sec:future}
+\giuaky[Cuối kỳ cập nhật những việc đã làm.]
 
 Vì 21\% ảnh test không có ứng viên đúng trong top-5, ưu tiên sau giữa kỳ là bổ sung khâu sinh ứng viên. Cuối kỳ đã thêm nguồn ứng viên theo màu (mục~\ref{sec:e1topipe}) và huấn luyện bộ xếp hạng mới trên chính các ứng viên sai của pipeline; bù nghiêng trước bước morph thì chưa thử. Ở khâu nắn, cách fit bốn cạnh \code{lines} đã giảm sai số góc; việc còn lại là các biển tối hoặc chói, nơi cách này chưa tốt hơn cách cũ, và dùng IoU đa giác để đánh giá công bằng hơn với biển nghiêng. Ở khâu tách ký tự, khớp khuôn 7 ô (mục~\ref{sec:template}) không còn phụ thuộc vào số mảnh nên tránh được lỗi thiếu hộp do ký tự Hán dính chữ ``A'', nhưng chỉ dùng được cho biển đúng bố cục CCPD. Để dùng cho biển Việt Nam, cần định vị riêng cho biển xe máy và nắn theo tỉ lệ hai dòng trước khi đánh giá bước tách.

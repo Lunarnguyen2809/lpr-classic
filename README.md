@@ -202,12 +202,13 @@ lpr-classic/
 │   ├── triage_failures.py       # phân tích lỗi theo bước
 │   └── measure_*.py, check_*.py # script phụ dùng khi tinh chỉnh trên tune
 ├── notebooks/
-│   └── 02_pipeline_demo.ipynb   # demo từng bước trên 4 ảnh test
+│   ├── 02_pipeline_demo.ipynb   # (giữa kỳ) demo từng bước trên 4 ảnh test
+│   └── 03_ket_qua_cuoi_ky.ipynb # (cuối kỳ) mọi bảng, hình kết quả theo thứ tự báo cáo, đọc từ CSV
 ├── app/
 │   └── gradio_app.py            # (cuối kỳ) giao diện Gradio offline, xem từng bước của một ảnh
 ├── tests/                       # 26 file test (pytest)
 ├── report/                      # mã LaTeX báo cáo, hình, bảng
-├── slides/                      # mã LaTeX slide
+├── slides/                      # mã LaTeX slide: slides.tex (giữa kỳ), slides_cuoiky.tex (cuối kỳ)
 ├── models/                      # (*) svm.joblib, (cuối kỳ) ranker.joblib, ocr_knn.joblib, ocr_template.joblib, ocr_svm.joblib
 └── results/                     # (*) predictions/ tables/ figures/ failures/
 ```
@@ -277,7 +278,13 @@ python experiments/batch_read.py --dir <thư mục ảnh> --out results/batch/de
 python experiments/batch_read.py --split tune --out results/batch/tune
 ```
 
-**Notebook demo:** `notebooks/02_pipeline_demo.ipynb` minh họa từng bước trên 4 ảnh test cố định và đã lưu sẵn output. Muốn chạy lại cần có `data/ccpd_subset/`, `models/svm.joblib` và Jupyter (`pip install jupyter`):
+**Notebook kết quả cuối kỳ:** `notebooks/03_ket_qua_cuoi_ky.ipynb` đọc các bảng CSV, chạy pipeline trên 4 ảnh tune và tự so các số chính trong báo cáo với CSV. Notebook không chạy lại test. Bảng giữa kỳ đọc từ `results/tables/`, bảng cuối kỳ từ `results/tune/`, `results/test_gk/`, `results/test_ck/`; bảng chưa có thì ghi "chưa có". Muốn ghi kết quả vào một trong ba thư mục này, chép `config/default.yaml` ra file khác, đổi `paths.results`, rồi thêm `--config <file đó>` khi chạy `run_all.py`. Chạy lại notebook:
+
+```bash
+python -m jupyter nbconvert --to notebook --execute --inplace notebooks/03_ket_qua_cuoi_ky.ipynb
+```
+
+**Notebook demo giữa kỳ:** `notebooks/02_pipeline_demo.ipynb` minh họa từng bước trên 4 ảnh test cố định và đã lưu sẵn output. Muốn chạy lại cần có `data/ccpd_subset/`, `models/svm.joblib` và Jupyter (`pip install jupyter`):
 
 ```bash
 python -m jupyter nbconvert --to notebook --execute --inplace notebooks/02_pipeline_demo.ipynb

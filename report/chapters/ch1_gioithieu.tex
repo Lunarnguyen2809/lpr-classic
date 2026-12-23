@@ -3,13 +3,15 @@
 
 \section{Bài toán}
 \label{sec:problem}
+\giuaky{}
 
 Bài toán được đặt trong ngữ cảnh một hệ thống kiểm soát xe ra vào bãi gửi xe. Camera cố định chụp xe; hệ thống cần định vị biển số, nắn biển về hình chữ nhật chuẩn, rồi tách từng ký tự để chuẩn bị cho bước nhận dạng ký tự (OCR) về sau. Với mỗi ảnh đầu vào, đầu ra giữa kỳ gồm hộp biển số, ảnh biển đã nắn và danh sách hộp ký tự.
 
 Dự án chỉ dùng xử lý ảnh cổ điển, không dùng học sâu. Pipeline gồm các bước: tiền xử lý, định vị biển, nắn phối cảnh, nhị phân hóa và tách ký tự. Ngoài ra, báo cáo có phân tích hệ màu của biển (thí nghiệm E1) để tìm ý tưởng cho khâu sinh ứng viên.
 
-\section{Phạm vi giữa kỳ}
+\section{Phạm vi}
 \label{sec:scope}
+\giuaky[Đoạn cuối về phạm vi cuối kỳ là phần mới.]
 
 Bảng~\ref{tab:scope} đối chiếu bốn nhóm kỹ thuật yêu cầu ở giữa kỳ với phần việc nhóm đã thực hiện và vị trí trình bày trong báo cáo.
 
@@ -40,10 +42,11 @@ Mục~\ref{sec:hogsvm}, \ref{sec:segment}; E3, E5, E6 \\
 \end{tabularx}
 \end{table}
 
-Ngoài phạm vi giữa kỳ, để lại cho cuối kỳ: nhận dạng ký tự (OCR), mô hình học sâu, giao diện web, đánh giá định lượng biển hai dòng và sinh ứng viên theo màu dựa trên kết quả E1.
+\textbf{Phạm vi cuối kỳ.} Cuối kỳ thêm sinh ứng viên theo màu dựa trên kết quả E1, bộ xếp hạng ứng viên mới, cách tìm bốn góc bằng fit cạnh, tách ký tự bằng khuôn 7 ô, nhận dạng ký tự (OCR), chọn giả thuyết kèm ngưỡng từ chối, và giao diện minh họa. Mọi bước vẫn dùng phương pháp cổ điển, không dùng học sâu. Biển hai dòng vẫn chỉ được đánh giá định tính.
 
 \section{Dữ liệu}
 \label{sec:data}
+\giuaky{}
 
 Dữ liệu là một tập con của CCPD2019 \cite{ccpd} gồm 660 ảnh có biển xanh Trung Quốc 7 ký tự: nhóm \code{base} 500 ảnh và bốn nhóm khó \code{tilt}, \code{blur}, \code{db} (ngược sáng hoặc chói), \code{challenge}, mỗi nhóm 40 ảnh. Chỉ lấy ảnh có chuỗi biển hợp lệ (đủ 7 ký tự). Mỗi ảnh có đúng một biển. Việc lấy mẫu dùng seed 42.
 
@@ -51,6 +54,7 @@ Ngoài ra có 187 ảnh biển số Việt Nam, chỉ dùng cho đánh giá đ�
 
 \section{Pháp lý và quyền riêng tư trong xử lý dữ liệu}
 \label{sec:privacy}
+\giuaky{}
 
 \textbf{Giấy phép và điều khoản của từng nguồn.} Kho mã CCPD \cite{ccpd} được GitHub nhận diện giấy phép MIT; README của kho không nêu thêm điều khoản riêng cho ảnh (chúng tôi không tìm thấy mục điều kiện sử dụng dữ liệu). Vì giấy phép của kho mã chưa chắc bao trùm ảnh, chúng tôi chỉ dùng CCPD cho mục đích học tập và nghiên cứu, không phân phối lại. Bộ Kaggle \code{tanhphp/vietnamese-license-plates} \cite{kaggle_tanh} khai báo giấy phép Apache 2.0, mô tả là ảnh thu thập thủ công từ Google Images rồi tự gán nhãn bằng Roboflow. Bộ \code{duydieunguyen/licenseplates} \cite{kaggle_duy} khai báo giấy phép ``Unknown'' và mô tả là dữ liệu thu từ internet và chụp thực tế; vì không rõ giấy phép nên chúng tôi coi đây là dữ liệu chỉ dùng nội bộ. Lưu ý Apache 2.0 ở bộ thứ nhất do người đăng khai báo, còn quyền của chủ sở hữu các ảnh gốc trên Google Images thì không được xác nhận. Các ảnh tìm bằng Brave Image Search lấy từ nhiều trang web khác nhau, mỗi ảnh được gắn nhãn \code{internal\_only} và giữ URL gốc trong \code{data/vn\_custom/sources.csv}.
 
@@ -68,6 +72,7 @@ Ngoài ra có 187 ảnh biển số Việt Nam, chỉ dùng cho đánh giá đ�
 
 \section{Chia tập tune và test}
 \label{sec:split}
+\giuaky{}
 
 Ảnh được chia cố định (seed 42), phân tầng theo nhóm, thành tập \emph{tune} (30\%, 198 ảnh) dùng để chọn tham số và huấn luyện, và tập \emph{test} (70\%, 462 ảnh) chỉ dùng để báo cáo (Bảng~\ref{tab:split}).
 
@@ -90,8 +95,33 @@ test & 350 & 28 & 28 & 28 & 28 & 462 \\
 
 \textbf{Kỷ luật tune và test.} Mọi tham số và lựa chọn phương pháp được chọn chỉ dựa trên tập tune: bộ lọc ở E2 và phương pháp ở E3 được chọn theo F1 trên toàn tune, hòa thì theo thứ tự cố định; SVM chỉ huấn luyện trên tune; ngưỡng chia lỗi ở mục triage tính trên tune. Tập test chỉ dùng để báo cáo, không chỉnh lại tham số sau khi xem số test.
 
+\section{Dữ liệu bổ sung ở cuối kỳ}
+\label{sec:datack}
+
+Cuối kỳ lấy thêm 5012 ảnh từ CCPD2019, không trùng với 660 ảnh giữa kỳ, chia cố định thành \emph{train-ck} và \emph{test-ck} (Bảng~\ref{tab:splitck}). Có thêm ba nhóm khó: \code{fn} (biển quá xa hoặc quá gần), \code{rotate} (biển xoay) và \code{weather} (mưa, tuyết, sương). Nhóm \code{np} gồm ảnh không có biển, chỉ dùng để đo báo nhầm. Một ảnh có thể thuộc nhiều nhóm trong CCPD; bảng đếm mỗi ảnh một lần, theo nhóm chính.
+
+\begin{table}[htbp]
+\centering
+\caption{Dữ liệu bổ sung ở cuối kỳ (số ảnh).}
+\label{tab:splitck}
+\small
+\rowcolors{2}{white}{tablerowalt}
+\arrayrulecolor{tableheader}
+\begin{tabularx}{\textwidth}{lCCCCCCCCCC}
+\hline
+\rowcolor{tableheader} \tblhd{} & \tblhd{base} & \tblhd{tilt} & \tblhd{blur} & \tblhd{db} & \tblhd{chall.} & \tblhd{fn} & \tblhd{rotate} & \tblhd{weath.} & \tblhd{np} & \tblhd{Tổng} \\
+\hline
+train-ck & 1500 & 198 & 238 & 197 & 175 & 203 & 244 & 245 & 0 & 3000 \\
+test-ck & 800 & 123 & 185 & 122 & 130 & 136 & 182 & 184 & 150 & 2012 \\
+\hline
+\end{tabularx}
+\end{table}
+
+Train-ck dùng để huấn luyện bộ xếp hạng ứng viên và OCR, hiệu chỉnh độ lệch của bốn góc và đo lại khuôn chấm. Tune vẫn dùng để chọn cấu hình. Pipeline cuối kỳ chỉ chạy một lần trên hai tập test, sau khi đã khóa mã nguồn và tham số: tập test giữa kỳ (462 ảnh, gọi là \emph{test-gk}) và test-ck (1862 ảnh có biển, 150 ảnh không biển).
+
 \section{Độ đo}
 \label{sec:metrics}
+\giuaky[Cuối kỳ bổ sung cách chấm toàn quy trình, sai số góc chia cho đường chéo biển và giới hạn của thước khuôn.]
 
 \textbf{Định vị.} Với hai bbox $A$, $B$: $\mathrm{IoU}=|A\cap B|/|A\cup B|$. Mỗi ảnh có một biển và ta lấy ứng viên điểm cao nhất (top-1). Ảnh là TP nếu IoU của top-1 với bbox thật $\geq 0.5$; FP nếu có dự đoán nhưng IoU $<0.5$; FN nếu IoU $<0.5$ hoặc không có ứng viên nào. Khi đó
 \[
@@ -105,8 +135,11 @@ Vì mỗi ảnh có đúng một biển nên $R$ chính là Recall@1. \textbf{Re
 
 \textbf{Chấm trên crop và chấm toàn quy trình.} Bốn độ đo trên chỉ nhìn vào crop. Nếu top-1 nằm sai chỗ, ví dụ ở một dòng chữ trên thân xe, crop đó vẫn có thể cho đủ 7 hộp. Vì vậy chúng chỉ dùng để chẩn đoán từng khâu. Khi nói về \emph{toàn quy trình}, một ảnh chỉ được tính đúng khi top-1 có IoU $\ge 0.5$ \emph{và} đạt điều kiện tách; mẫu số luôn là mọi ảnh, kể cả ảnh không có ứng viên nào.
 
-\textbf{Khuôn vị trí chuẩn.} Khuôn 7 vị trí chuẩn lấy từ kích thước biển Trung Quốc ($440\times 140$ mm: ký tự rộng 45 mm, cách nhau 12 mm, sau ký tự thứ hai cách 34 mm), quy về ảnh $220\times 70$. Kiểm tra trên 5 biển \code{base} đủ 7 hộp: khoảng cách giữa các ký tự khớp khuôn, cả dãy ký tự thật lệch trái trung bình khoảng 3 px (lớn nhất 5 px), vẫn cho IoU theo trục ngang khoảng 0.77 nên chưa làm trượt vị trí. Một hộp trúng vị trí nếu IoU theo trục ngang với khuôn $\ge 0.5$, \emph{hoặc} hộp hẹp (rộng $\le 0.6\times$ rộng khuôn) có tâm nằm trong khuôn. Luật thứ hai được thêm vì chữ số ``1'' chỉ rộng khoảng 9 px so với khuôn 22.5 px, nên IoU luôn khoảng 0.4 dù hộp nằm đúng giữa khuôn: trước khi sửa, trên 150 biển \code{base} của tune chỉ 3/56 vị trí chứa ``1'' được tính đúng, so với 889/994 ở các ký tự khác. Thước này chỉ xét trục ngang nên không phát hiện được hộp nằm sai hàng, và nó giả định crop vừa khít biển; mục~\ref{sec:charbox} đối chiếu nó với hộp gán tay hai chiều.
+\textbf{Khuôn vị trí chuẩn.} Khuôn 7 vị trí chuẩn lấy từ kích thước biển Trung Quốc ($440\times 140$ mm: ký tự rộng 45 mm, cách nhau 12 mm, sau ký tự thứ hai cách 34 mm), quy về ảnh $220\times 70$. Kiểm tra trên 5 biển \code{base} đủ 7 hộp: khoảng cách giữa các ký tự khớp khuôn, cả dãy ký tự thật lệch trái trung bình khoảng 3 px (lớn nhất 5 px), vẫn cho IoU theo trục ngang khoảng 0.77 nên chưa làm trượt vị trí. Một hộp trúng vị trí nếu IoU theo trục ngang với khuôn $\ge 0.5$, \emph{hoặc} hộp hẹp (rộng $\le 0.6\times$ rộng khuôn) có tâm nằm trong khuôn. Luật thứ hai được thêm vì chữ số ``1'' chỉ rộng khoảng 9 px so với khuôn 22.5 px, nên IoU luôn khoảng 0.4 dù hộp nằm đúng giữa khuôn: trước khi sửa, trên 150 biển \code{base} của tune chỉ 3/56 vị trí chứa ``1'' được tính đúng, so với 889/994 ở các ký tự khác. Thước này chỉ xét trục ngang nên không phát hiện được hộp nằm sai hàng, và nó giả định crop vừa khít biển; Phụ lục~\ref{sec:charbox}, trang~\pageref{sec:charbox} đối chiếu nó với hộp gán tay hai chiều.
 
 \section{Bố cục báo cáo}
+\giuaky[Cuối kỳ cập nhật theo các chương và phụ lục mới.]
 
-Báo cáo đi theo thứ tự của pipeline. Chương~\ref{chap:method} mô tả phương pháp ở từng bước: tiền xử lý, phân tích hệ màu, định vị biển, nắn phối cảnh, nhị phân hóa và tách ký tự. Chương~\ref{chap:results} báo cáo các thí nghiệm E1 đến E8. Chương~\ref{chap:discussion} phân tích lỗi theo bước pipeline, thảo luận, nêu các hạn chế và hướng cải thiện. Chương cuối là kết luận.
+Báo cáo đi theo thứ tự của pipeline. Chương~\ref{chap:method} mô tả phương pháp ở từng bước: tiền xử lý, phân tích hệ màu, định vị biển, nắn phối cảnh, nhị phân hóa và tách ký tự. Phần cuối của chương này là các phương pháp bổ sung ở cuối kỳ. Chương~\ref{chap:results} báo cáo các thí nghiệm E1 đến E8 của giữa kỳ, rồi E10 và E11 của cuối kỳ. Chương~\ref{chap:discussion} phân tích lỗi theo bước pipeline, thảo luận, nêu các hạn chế và hướng cải thiện. Chương cuối là kết luận. Phụ lục~\ref{app:tuning} (trang~\pageref{app:tuning}) ghi chi tiết quá trình tinh chỉnh, Phụ lục~\ref{app:charbox} (trang~\pageref{app:charbox}) ghi phần đánh giá theo hộp ký tự gán tay.
+
+Mỗi phần đã có trong báo cáo giữa kỳ được chú thích ngay ở đầu phần, kèm chỗ sửa hoặc bổ sung nếu có. Mục không có chú thích là nội dung mới của cuối kỳ.

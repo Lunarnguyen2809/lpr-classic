@@ -1,5 +1,6 @@
 \chapter{KẾT LUẬN}
 \label{chap:conclusion}
+\giuaky[Cuối kỳ bổ sung kết quả của pipeline cuối kỳ, sửa nhận định về nút thắt và về E5, cập nhật hạn chế và hướng tiếp theo.]
 
 Báo cáo trình bày một pipeline xử lý ảnh cổ điển cho biển số, làm qua hai giai đoạn. Pipeline giữa kỳ gồm: tiền xử lý, định vị biển bằng cạnh và hình thái học (có xếp hạng lại bằng HOG và SVM tuyến tính), nắn phối cảnh, nhị phân hóa và tách ký tự, cùng phân tích hệ màu và triage lỗi theo bước pipeline. Pipeline này được xây và đánh giá trên tập con 660 ảnh CCPD2019 chia thành tune (198 ảnh) và test (462 ảnh), kèm một lần chạy định tính trên ảnh biển số Việt Nam. Pipeline cuối kỳ thay hoặc bổ sung từng bước dựa trên lỗi đã phân tích, và đọc thêm chuỗi ký tự.
 
@@ -24,7 +25,7 @@ Pipeline cuối kỳ sửa lần lượt các khâu mất nhiều ảnh nhất. 
   \item Đọc biển: kNN trên HOG có ràng buộc vị trí, kèm chọn giả thuyết. Tỉ lệ đọc đúng trọn biển từ ảnh gốc là 0.672, so với 0.278 của pipeline giữa kỳ ghép cùng bộ nhận dạng. Trên test-ck (1862 ảnh mới), tỉ lệ này là \choso.
 \end{itemize}
 
-Khoảng cách giữa crop thật và crop dự đoán (tỉ lệ đủ hộp và khớp khuôn 0.626 $\to$ 0.216 với projection) cho thấy pipeline giữa kỳ mất nhiều ảnh ở định vị và nắn, trước cả bước tách: 1/4 ảnh test định vị sai, và với CCA, 152/257 ảnh định vị đúng nhưng lỗi sẽ đạt nếu dùng crop thật. Một phần khoảng cách này là do thước khuôn chấm thấp trên crop lệch (mục~\ref{sec:charbox}). Mọi bước đều được xây và chọn tham số trên CCPD nền xanh, một dòng, 7 ký tự nên không dùng trực tiếp được cho biển hai dòng và biển xe máy.
+Khoảng cách giữa crop thật và crop dự đoán (tỉ lệ đủ hộp và khớp khuôn 0.626 $\to$ 0.216 với projection) cho thấy pipeline giữa kỳ mất nhiều ảnh ở định vị và nắn, trước cả bước tách: 1/4 ảnh test định vị sai, và với CCA, 152/257 ảnh định vị đúng nhưng lỗi sẽ đạt nếu dùng crop thật. Một phần khoảng cách này là do thước khuôn chấm thấp trên crop lệch (Phụ lục~\ref{sec:charbox}, trang~\pageref{sec:charbox}). Mọi bước đều được xây và chọn tham số trên CCPD nền xanh, một dòng, 7 ký tự nên không dùng trực tiếp được cho biển hai dòng và biển xe máy.
 
 Các hạn chế chính: các nhóm khó chỉ có 28 ảnh test nên so sánh giữa các nhóm có độ bất định lớn; số CV và số tune của SVM lạc quan; lợi ích của \code{approxpoly} so với \code{minarearect} không có ý nghĩa thống kê; các hằng số của bộ tách chọn trên tune; thời gian đo trên máy không chuyên dụng; E8 chỉ định tính trên bộ ảnh nhỏ (mục~\ref{sec:limits}).
 

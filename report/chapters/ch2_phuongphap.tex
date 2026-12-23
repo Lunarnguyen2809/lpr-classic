@@ -5,6 +5,7 @@ Chương này mô tả toàn bộ pipeline theo thứ tự xử lý: tiền xử
 
 \section{Luồng xử lý}
 \label{sec:flow}
+\giuaky{}
 
 Dự án chỉ dùng xử lý ảnh cổ điển, không dùng học sâu. Luồng xử lý một ảnh được tóm tắt ở Hình~\ref{fig:pipeline}. Phương pháp \code{edge} dùng trực tiếp ứng viên có điểm heuristic cao nhất; phương pháp \code{edge\_svm} xếp lại tối đa 5 ứng viên theo điểm của SVM rồi lấy ứng viên đầu. Biển được nắn về ảnh $220\times 70$, sau đó nhị phân hóa và tách ký tự.
 
@@ -38,6 +39,7 @@ Dự án chỉ dùng xử lý ảnh cổ điển, không dùng học sâu. Luồ
 
 \section{Tiền xử lý}
 \label{sec:preprocess}
+\giuaky{}
 
 Ảnh gốc được đưa về chiều rộng 800 pixel, giữ tỉ lệ (nội suy diện tích khi thu nhỏ, tuyến tính khi phóng to), rồi đổi sang ảnh xám. Sau đó áp dụng CLAHE \cite{clahe} (giới hạn tương phản 2.0, lưới $8\times 8$) để cân bằng sáng cục bộ, và cuối cùng là một bộ khử nhiễu. Bốn bộ lọc được so sánh ở thí nghiệm E2:
 \begin{itemize}
@@ -50,6 +52,7 @@ Mọi tham số của bước định vị phía sau (kernel hình thái, ngư�
 
 \section{Phân tích hệ màu}
 \label{sec:color}
+\giuaky[Cuối kỳ thêm phần đưa kết quả này vào pipeline, mục~\ref{sec:e1topipe}.]
 
 \textbf{Câu hỏi.} Kênh màu nào tách vùng biển khỏi phần còn lại của ảnh tốt nhất? Câu trả lời cho biết có nên định vị trên ảnh xám (như \code{localize\_edge} ở giữa kỳ) hay dùng thêm thông tin màu.
 
@@ -61,6 +64,7 @@ bằng 0 khi hai phân bố trùng nhau và bằng 1 khi không chồng lấn. B
 
 \section{Định vị dựa trên cạnh (\code{edge})}
 \label{sec:edge}
+\giuaky{}
 
 Ý tưởng: vùng biển số chứa nhiều nét đứng dày đặc (cạnh các ký tự), nên đạo hàm theo trục $x$ lớn tập trung ở một vùng chữ nhật nằm ngang. Các bước:
 \begin{enumerate}
@@ -127,10 +131,11 @@ Thuật toán~\ref{alg:edge} tóm tắt toàn bộ bước định vị theo c�
 \end{algorithmic}
 \end{algorithm}
 
-Các ngưỡng này được chọn bằng cách quét trên tập tune (mục~\ref{sec:tuning}). Riêng cận dưới của \code{area\_ratio} bám theo phân bố diện tích bbox thật trên tune (phân vị 5\% là 0.0116, lớn nhất 0.153), nhằm loại logo và chữ nhỏ.
+Các ngưỡng này được chọn bằng cách quét trên tập tune (Phụ lục~\ref{sec:tuning}, trang~\pageref{sec:tuning}). Riêng cận dưới của \code{area\_ratio} bám theo phân bố diện tích bbox thật trên tune (phân vị 5\% là 0.0116, lớn nhất 0.153), nhằm loại logo và chữ nhỏ.
 
 \section{Chấm điểm lại ứng viên bằng HOG và SVM (\code{edge\_svm})}
 \label{sec:hogsvm}
+\giuaky{}
 
 Điểm heuristic chỉ gồm mật độ cạnh, độ lấp đầy và tỉ lệ cạnh nên dễ xếp nhầm chữ hãng xe hay logo lên trên biển thật. Bước này thay điểm đó bằng điểm của bộ phân loại học từ ảnh:
 \begin{itemize}
@@ -168,6 +173,7 @@ SVM chỉ xếp lại tối đa 5 ứng viên mà bước cạnh đã sinh ra, n
 
 \section{Nắn phối cảnh}
 \label{sec:rectify}
+\giuaky{}
 
 Ứng viên top-1 cho một bbox ngang và một quad. Biển nghiêng hoặc chụp xiên có quad không phải hình chữ nhật ngang, nên cắt bbox giữ lại nền và làm ký tự méo. Phép nắn đưa biển về ảnh chuẩn $220\times 70$ (tỉ lệ $\approx 3.14$, khớp biển xanh $440\times 140$ mm). Có hai cách lấy quad:
 \begin{itemize}
@@ -178,6 +184,7 @@ Với bốn góc nguồn $\mathbf{p}_i$ (sắp theo thứ tự trên-trái, trê
 
 \section{Nhị phân hóa: Otsu và adaptive}
 \label{sec:binarize}
+\giuaky{}
 
 Đầu vào của bước nhị phân hóa là ảnh biển đã nắn về kích thước $220\times 70$ (mục~\ref{sec:rectify}), chuyển sang ảnh xám. Hàm \code{binarize\_plate} nhận ảnh biển xám này và trả ảnh nhị phân với \emph{ký tự trắng trên nền đen}, theo một trong hai cách.
 
@@ -193,6 +200,7 @@ Sau đó \code{ensure\_text\_white} đảo ảnh nếu hơn một nửa số pix
 
 \section{Tách ký tự: CCA và projection}
 \label{sec:segment}
+\giuaky{}
 
 Cả hai bộ tách nhận ảnh nhị phân (chữ trắng) và trả danh sách hộp ký tự sắp từ trái sang phải. Các ngưỡng hình học tính theo tỉ lệ kích thước biển nên không phụ thuộc độ phân giải; các tham số thí nghiệm (khoảng chiều cao ký tự $[0.4,0.9]$ chiều cao biển, tỉ lệ rộng/cao $[0.10,1.0]$, diện tích tối thiểu 30 px) lấy từ config.
 
