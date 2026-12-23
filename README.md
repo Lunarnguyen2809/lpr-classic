@@ -219,7 +219,7 @@ lpr-classic/
 Tham số đọc từ `config/default.yaml`. Mọi tham số và lựa chọn phương pháp đều chọn trên tập tune; tập test chỉ dùng để báo cáo.
 
 ```bash
-# 1. Kiểm tra cài đặt (318 test, không cần dữ liệu)
+# 1. Kiểm tra cài đặt (328 test, không cần dữ liệu)
 pytest -q
 python experiments/run_all.py --list
 
@@ -245,22 +245,24 @@ Chạy riêng một thí nghiệm: `python experiments/run_all.py --exp <tên>`,
 
 Bảng E4, E5, E6 có hai loại số: `count_match`, `pos*`, `all_correct` chỉ chấm trên crop (để chẩn đoán từng khâu); `e2e_*` tính cả quy trình, ảnh định vị sai (IoU < 0.5) là hỏng. E10 có `plate_acc` (đọc đúng cả biển) và `plate_loc_acc` (đọc đúng và định vị đúng). Dự đoán từng ảnh của lần chạy test giữa kỳ, đã rút gọn: `report/data/gk_test_per_image.csv`.
 
+Bảng E4, E6 có cột `config`: `giua_ky` là cấu hình đã báo cáo giữa kỳ (`edge_svm`, nắn `approxpoly`, luôn cố định dù config mặc định đổi), `cuoi_ky` dùng định vị `ranked`. Cột có đuôi `_gk` chấm bằng khuôn giữa kỳ, cột không đuôi chấm bằng khuôn đo lại cuối kỳ; hai khuôn cho số rất khác nhau trên crop dự đoán, nên khi so trước/sau phải dùng cùng một khuôn và báo cả hai. `template` luôn trả 7 hộp nên `count_match` của nó luôn đúng.
+
 | Mã | `--exp` | Nội dung | Kết quả (trong `results/`) |
 |---|---|---|---|
-| E0 | `predict` | Chạy toàn pipeline, ghi dự đoán từng ảnh | `predictions/localization.csv`, `predictions/segmentation.csv` |
+| E0 | `predict` | Chạy toàn pipeline, ghi dự đoán từng ảnh | `predictions/localization.csv`, `predictions/segmentation.csv` (giữa kỳ), `predictions/segmentation_final.csv` (cuối kỳ) |
 | E1 | `color` | Độ tách biển/nền của 7 kênh màu (xám, H, S, V, L, a, b), trên tune | `tables/e1_color.csv`, `figures/e1_hist.png` |
 | E2 | `filters` | Bộ lọc nhiễu: none, gaussian, median, bilateral | `tables/e2_filters.csv` |
-| E3 | `localization` | Định vị: điểm heuristic (`edge`) và HOG + SVM (`edge_svm`) | `tables/e3_localization.csv` |
-| E4 | `rectify` | Cắt theo bbox và nắn theo 4 góc | `tables/e4_rectify.csv` |
+| E3 | `localization` | Định vị: điểm heuristic (`edge`), HOG + SVM (`edge_svm`); cuối kỳ: chỉ màu (`color`), cạnh + màu có xếp hạng lại (`ranked`) | `tables/e3_localization.csv` |
+| E4 | `rectify` | Cắt theo bbox và nắn theo 4 góc, trên định vị giữa kỳ và `ranked` | `tables/e4_rectify.csv` |
 | E5 | `binarize` | Nhị phân hóa: Otsu và adaptive | `tables/e5_binarize.csv` |
-| E6 | `segmentation` | Tách ký tự: CCA và projection | `tables/e6_segmentation.csv` |
+| E6 | `segmentation` | Tách ký tự: CCA, projection và khớp khuôn (`template`) | `tables/e6_segmentation.csv` |
 | E7 | `runtime` | Thời gian từng bước | `tables/e7_runtime.csv` |
 | E8 | `vn_qualitative` | Ảnh biển số VN, đánh giá định tính (cần `data/vn_custom/images/`); bảng tính trên mọi ảnh, ví dụ trong hình chỉ chọn từ nguồn ở `e8.figure_sources` (`config/default.yaml`, mặc định `kaggle_tanhphp`, Apache-2.0) | `figures/vn/*.png`, `tables/e8_vn.csv` |
 | E9 | `ocr` | (cuối kỳ) OCR: so mẫu NCC, kNN, SVM; có / không ràng buộc vị trí; crop gt và crop dự đoán | `tables/e9_ocr.csv`, `tables/e9_confusion.csv`, `predictions/ocr.csv` |
 | E10 | `end_to_end` | (cuối kỳ) Ảnh → chuỗi biển: giữa kỳ + OCR, cuối kỳ một giả thuyết, cuối kỳ đầy đủ; với `test_ck` thêm báo nhầm trên ảnh không biển | `tables/e10_end_to_end.csv`, `tables/e10_no_plate.csv`, `predictions/end_to_end.csv`, `figures/e10_examples.png` |
 | E11 | `sensitivity` | (cuối kỳ) Độ nhạy theo cỡ biển, độ nghiêng, độ sáng, độ mờ (tứ phân vị, CI 95%); chỉ đọc kết quả E10 nên phải chạy E10 cùng `--split` trước | `tables/e11_sensitivity.csv`, `tables/e11_sensitivity_diff.csv`, `figures/e11_sens_*.png` |
 
-Thí nghiệm sau tự đọc lựa chọn tốt nhất của thí nghiệm trước: E3 dùng bộ lọc E2 chọn; E0, E4, E7, E8 dùng bộ lọc và phương pháp định vị mà E2, E3 chọn; thiếu bảng thì tự chạy lại. E5, E6 đọc kết quả của E0. Bước phân tích lỗi ghi `tables/triage_*.csv`, `failures/<bước lỗi>/` và `figures/triage_stages.png`.
+Thí nghiệm sau tự đọc lựa chọn tốt nhất của thí nghiệm trước: E3 dùng bộ lọc E2 chọn; E0, E4, E7, E8 dùng bộ lọc và phương pháp định vị mà E2, E3 chọn (E3 chỉ chọn giữa `edge` và `edge_svm`); thiếu bảng thì tự chạy lại. E5, E6 đọc kết quả của E0. Bước phân tích lỗi ghi `tables/triage_*.csv`, `failures/<bước lỗi>/` và `figures/triage_stages.png`.
 
 **Giao diện demo (cuối kỳ):** tải ảnh lên hoặc bấm ảnh mẫu để xem vùng biển, 4 góc, biển đã nắn, hộp ký tự, chuỗi đọc được kèm độ tin cậy và log JSON; đổi được phương pháp từng khâu (khâu nắn mặc định "Tự động": thử nhiều cách, giữ kết quả tin cậy nhất; chọn một cách thì chỉ chạy cách đó). Chạy trên máy, không cần mạng. Cần `models/ranker.joblib`, `ocr_knn.joblib`, `ocr_template.joblib` (lệnh dựng ở trên), thêm `svm.joblib` nếu chọn định vị giữa kỳ:
 

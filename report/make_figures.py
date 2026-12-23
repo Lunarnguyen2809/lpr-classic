@@ -168,7 +168,8 @@ def main():
 
     # E4: ALL theo crop_source x crop_method
     rows = []
-    e4 = rd(src / "e4_rectify.csv")
+    # bảng E4 của báo cáo chỉ lấy cấu hình giữa kỳ; dòng cuối kỳ có config = cuoi_ky (CSV cũ không có cột này)
+    e4 = [r for r in rd(src / "e4_rectify.csv") if r.get("config", "giua_ky") == "giua_ky"]
     for cs in ("gt", "pred", "pred_tp"):
         for cm in ("bbox", "quad"):
             for r in e4:

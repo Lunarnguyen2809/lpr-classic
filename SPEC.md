@@ -684,10 +684,10 @@ Chênh lệch giữa hai cột là phần lỗi do định vị gây ra.
 |---|---|---|---|---|---|
 | E1 | Hệ màu | kênh gray, H, S, V, L, a, b | – | separability | `tables/e1_color.csv`, `figures/e1_hist.png` |
 | E2 | Bộ lọc | denoise ∈ {none, gaussian, median, bilateral} | localize_edge | P/R/F1, ms/ảnh | `tables/e2_filters.csv` |
-| E3 | Định vị | edge vs edge_svm | denoise tốt nhất từ E2 | P/R/F1, Recall@k theo subset | `tables/e3_localization.csv` |
-| E4 | Nắn | crop bbox vs warp quad | binarize Otsu, CCA | corner_error, count_match, pos acc | `tables/e4_rectify.csv` |
+| E3 | Định vị | edge vs edge_svm; cuối kỳ thêm color, ranked | denoise tốt nhất từ E2 (color, ranked: denoise của config) | P/R/F1, Recall@k theo subset | `tables/e3_localization.csv` |
+| E4 | Nắn | crop bbox vs warp quad; cuối kỳ thêm ranked × bbox / approxpoly / lines | binarize Otsu, CCA (cuối kỳ: CCA và template) | corner_error, count_match, pos acc | `tables/e4_rectify.csv` |
 | E5 | Nhị phân | otsu vs adaptive | crop gt, CCA | count_match, pos acc | `tables/e5_binarize.csv` |
-| E6 | Tách ký tự | cca vs projection × crop_source gt/pred | binarize tốt nhất | 9.3 + 9.4 | `tables/e6_segmentation.csv` |
+| E6 | Tách ký tự | cca vs projection × crop_source gt/pred; cuối kỳ thêm template | binarize tốt nhất | 9.3 + 9.4 | `tables/e6_segmentation.csv` |
 | E7 | Thời gian | từng bước | – | ms/ảnh (trung bình, p95) | `tables/e7_runtime.csv` |
 | E8 | VN định tính (`--exp vn_qualitative`) | – | pipeline tốt nhất (method E3 + denoise E2 chọn trên tune, nắn quad, Otsu, chiếu dọc), chạy cả crop top-1 và crop bbox thật | 6 hình minh họa (thành công, định vị sai, tách sai, biển 2 dòng, biển màu, ban đêm; ví dụ chỉ chọn từ nguồn `e8.figure_sources` = `kaggle_tanhphp`) + bảng từng ảnh `tables/e8_vn.csv` (IoU, loc_ok, số ký tự gt/pred, chỉ để viết nhận xét, không vào bảng chính) | `figures/vn/vn_*.png` |
 
@@ -703,9 +703,11 @@ Bảng E2/E3 có thêm cột `split` (tune/test) và `chosen` (True ở giá tr�
 
 ### 10.2 Schema `results/predictions/segmentation.csv`
 
-`image_id, subset, crop_source, crop_method, binarize, segmenter, n_boxes, n_expected, count_match, pos0_hit, pos1_6_hits, all_correct, ms, loc_ok`
+`image_id, subset, crop_source, crop_method, binarize, segmenter, n_boxes, n_expected, count_match, pos0_hit, pos1_6_hits, all_correct, ms, loc_ok, all_correct_gk`
 
 (`loc_ok` thêm ở cuối kỳ theo góp ý của thầy: IoU top-1 ≥ ngưỡng, crop gt luôn True. Các cột đúng/sai chỉ chấm trên crop; bảng tổng hợp E4–E6 có thêm `e2e_count`, `e2e_pos0`, `e2e_pos1_6`, `e2e_all`, là cùng độ đo nhưng định vị sai tính là hỏng, mẫu số là mọi ảnh. E4 có thêm `corner_rel_median` = sai số góc / đường chéo biển thật.)
+
+(Cuối kỳ, #64: `all_correct_gk` = `all_correct` chấm bằng `char_template_mm_gk`; bảng tổng hợp có thêm `all_correct_gk`, `e2e_all_gk`. Dòng giữa kỳ luôn nắn bằng `approxpoly`, không theo `rectify.quad_method`. Dòng cuối kỳ nằm ở `segmentation_final.csv`, cùng schema, crop pred từ `ranked`, `crop_method` là tên cách nắn. `localization.csv` có thêm method `color`, `ranked`. Bảng E4, E6 có thêm cột `config` ∈ {`giua_ky`, `cuoi_ky`}, E4 có thêm `segmenter`; `chosen` của E3 chỉ xét `edge`, `edge_svm`.)
 
 Hai file này phải xuất **trước trưa ngày 8** để A làm triage lỗi.
 
