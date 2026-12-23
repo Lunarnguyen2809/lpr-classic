@@ -1,0 +1,222 @@
+% Cuối kỳ, phần của Bích (B). Được \input ở cuối ch2_phuongphap.tex.
+% Số trong file này chỉ đo trên tune / train-ck (chọn phương pháp). Số test nằm ở ch3b_cuoiky.tex.
+
+\section{Từ kết quả E1 đến pipeline cuối kỳ}
+\label{sec:e1topipe}
+
+Ở giữa kỳ, E1 (mục~\ref{sec:e1}) cho thấy kênh b (Lab) và H (HSV) tách biển khỏi phần còn lại của ảnh tốt nhất ($D\approx 0.65$, so với $0.47$ của ảnh xám), nhưng bước định vị vẫn chỉ dùng ảnh xám. Nói cách khác, E1 mới là một phân tích, chưa đổi gì trong pipeline. Cuối kỳ dùng kết quả này ở hai bước, và thử nhưng không dùng ở bước thứ ba. Bảng~\ref{tab:e1topipe} tóm tắt, Hình~\ref{fig:pipeline-ck} đánh dấu vị trí của chúng trong luồng mới.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  node distance=5mm and 7mm,
+  box/.style={draw, rounded corners=2pt, align=center, minimum height=11mm, text width=27mm, font=\fontsize{7pt}{8pt}\selectfont},
+  colorbox/.style={box, fill=tablerowalt, draw=tableheader, very thick},
+  arr/.style={-{Stealth[length=2mm]}, thick}]
+  \node[box] (in) {Ảnh xe (BGR)};
+  \node[box, right=of in] (edge) {Ứng viên theo cạnh\\(ảnh xám, Sobel-x)};
+  \node[colorbox, below=of edge] (color) {Ứng viên theo màu\\(kênh H, S, V)};
+  \node[box, right=of edge] (rank) {Gộp, NMS, xếp hạng\\SVM RBF: HOG +\\15 đặc trưng tay};
+  \node[colorbox, right=of rank] (quad) {Bốn góc \code{lines}\\Otsu trên $255-b$,\\fit 4 cạnh};
+  \node[box, below=of quad] (warp) {Homography\\về ảnh $220\times 70$};
+  \node[box, below=of warp] (seg) {Otsu trên ảnh xám,\\khớp khuôn 7 ô};
+  \node[box, left=of seg] (ocr) {kNN trên HOG,\\ràng buộc vị trí};
+  \node[box, left=of ocr] (out) {Chuỗi biển, độ tin cậy;\\từ chối nếu $<0.5$};
+  \draw[arr] (in) -- (edge);
+  \draw[arr] (in) |- (color);
+  \draw[arr] (edge) -- (rank);
+  \draw[arr] (color) -| (rank);
+  \draw[arr] (rank) -- (quad);
+  \draw[arr] (quad) -- (warp);
+  \draw[arr] (warp) -- (seg);
+  \draw[arr] (seg) -- (ocr);
+  \draw[arr] (ocr) -- (out);
+\end{tikzpicture}
+\caption[Pipeline cuối kỳ]{Pipeline cuối kỳ. Hai khối tô màu là nơi dùng kết quả E1. Các bước từ bốn góc đến đọc ký tự được lặp lại cho nhiều giả thuyết (mục~\ref{sec:hypotheses}).}
+\label{fig:pipeline-ck}
+\end{figure}
+
+\begin{table}[htbp]
+\centering
+\caption[Kết quả E1 được dùng ở đâu]{Kết quả E1 được dùng ở đâu trong pipeline cuối kỳ. Số đo trên dữ liệu chọn phương pháp, không phải test.}
+\label{tab:e1topipe}
+\small
+\rowcolors{2}{white}{tablerowalt}
+\arrayrulecolor{tableheader}
+\begin{tabularx}{\textwidth}{p{2.6cm}YYp{1.8cm}}
+\hline
+\rowcolor{tableheader} \tblhd{Bước} & \tblhd{Thay đổi} & \tblhd{Trước $\to$ sau} & \tblhd{Kết luận} \\
+\hline
+Sinh ứng viên & thêm ứng viên từ mặt nạ màu (H, có điều kiện S, V) bên cạnh ứng viên theo cạnh & Recall@5: 0.736 $\to$ 0.818 (500 ảnh train-ck) & dùng \\
+Tìm bốn góc & mặt nạ từ Otsu trên $255-b$ thay cho ngưỡng HSV cố định, cùng cách fit 4 cạnh & đọc đúng trọn biển, một giả thuyết: 0.354 $\to$ 0.586 (tune) & dùng \\
+Nhị phân hóa ký tự & Otsu trên S hoặc $255-b$ thay cho ảnh xám & tách đúng 7/7: 0.874 $\to$ 0.535 (S), 0.414 ($255-b$) (tune) & không dùng \\
+\hline
+\end{tabularx}
+\end{table}
+
+\textbf{Sinh ứng viên.} Nền xanh của biển nằm gọn trong một dải hẹp của H, nên một mặt nạ theo H (kèm điều kiện S và V đủ lớn, vì H không ổn định ở pixel gần xám) khoanh được vùng biển mà không cần cạnh rõ. Trên 500 ảnh lấy ngẫu nhiên từ train-ck, gộp hai nguồn nâng Recall@5 từ 0.736 lên 0.818. Mức tăng tập trung ở nhóm mà cạnh yếu: \code{fn} (biển quá xa hoặc quá gần) từ 0.302 lên 0.721, \code{blur} từ 0.447 lên 0.711. Ngược lại, \code{challenge} giảm từ 0.640 xuống 0.560 khi chỉ giữ 5 ứng viên theo điểm heuristic, vì hai nguồn chấm điểm không cùng thang; lỗi xếp hạng này do bộ xếp hạng mới xử lý.
+
+\textbf{Tìm bốn góc.} Cách \code{lines} dựng mặt nạ biển rồi fit một đường thẳng cho mỗi cạnh; bốn góc là giao điểm của các đường kề nhau, sau đó được bù một độ lệch cố định vì mặt nạ xanh nằm bên trong viền trắng. Để đo tác dụng của mặt nạ, chúng tôi giữ nguyên mọi bước khác và chỉ đổi mặt nạ (Bảng~\ref{tab:quadmask}). Với mặt nạ Otsu trên $255-b$ (giao với một dải H rộng), tỉ lệ ảnh fit được bốn cạnh là 0.863 so với 0.590 của ngưỡng HSV cố định, và số biển đọc đúng là 116 so với 70 trong 198 ảnh. Độ bù viền được hiệu chỉnh cho mặt nạ $255-b$ nên có thể thiên vị nó; khi tắt độ bù ở cả hai, khoảng cách vẫn còn (105 so với 75). So với \code{approxpoly} của giữa kỳ, sai số góc trung vị giảm từ 12.9 xuống 8.4 px và số biển đọc đúng tăng từ 86 lên 116.
+
+\begin{table}[htbp]
+\centering
+\caption[Tác dụng của mặt nạ kênh b khi tìm bốn góc]{Tác dụng của mặt nạ khi tìm bốn góc, tune, một giả thuyết. Sai số góc và tỉ lệ fit tính trên 183 ảnh định vị đúng; tỉ lệ đọc đúng tính trên cả 198 ảnh. Nguồn: \code{quad\_mask\_tune.csv}.}
+\label{tab:quadmask}
+\small
+\rowcolors{2}{white}{tablerowalt}
+\arrayrulecolor{tableheader}
+\begin{tabularx}{\textwidth}{p{4.6cm}CCp{4.2cm}}
+\hline
+\rowcolor{tableheader} \tblhd{Cách tìm góc} & \tblhd{Fit được} & \tblhd{Sai số góc trung vị (px)} & \tblhd{Đọc đúng trọn biển [CI 95\%]} \\
+\hline
+\code{approxpoly} (giữa kỳ) & -- & 12.9 & 0.434 [0.359, 0.505] \\
+\code{lines}, mặt nạ HSV & 0.590 & 16.3 & 0.354 [0.288, 0.424] \\
+\code{lines}, mặt nạ $255-b$ (đang dùng) & 0.863 & 8.4 & 0.586 [0.510, 0.652] \\
+\code{lines}, HSV, tắt bù viền & 0.590 & 15.0 & 0.379 [0.318, 0.444] \\
+\code{lines}, $255-b$, tắt bù viền & 0.863 & 11.2 & 0.530 [0.460, 0.596] \\
+\hline
+\end{tabularx}
+\end{table}
+
+Phép so này đổi đồng thời kênh màu và cách đặt ngưỡng (Otsu thích nghi thay cho ngưỡng cố định), nên chưa tách được phần đóng góp của riêng kênh b.
+
+\textbf{Vì sao không dùng cho nhị phân hóa.} E1 đo độ tách giữa \emph{biển} và \emph{phần ngoài biển}, còn nhị phân hóa cần tách \emph{ký tự} khỏi \emph{nền biển}. Trên kênh S và $255-b$, chữ trắng, viền trắng và ốc vít đều khác nền xanh như nhau, nên viền dính vào chữ. Kết quả đo ở Bảng~\ref{tab:channels} xác nhận: kênh tốt cho câu hỏi này không tốt cho câu hỏi kia, và bước nhị phân hóa giữ ảnh xám.
+
+\textbf{Giới hạn.} Cả hai chỗ dùng màu đều dựa vào nền xanh của CCPD, nên không áp dụng thẳng cho biển nền trắng hoặc vàng của Việt Nam. Ở ảnh tối hoặc chói (\code{db}) màu mất bão hòa, đúng như E1 đã cho thấy, và cách \code{lines} không tốt hơn \code{approxpoly} (sai số trung vị 28.0 so với 26.6 px trên 10 ảnh \code{db} định vị đúng của tune). Với ứng viên theo màu, chúng tôi mới đo tác dụng lên Recall, chưa đo riêng lên tỉ lệ đọc đúng trọn biển.
+
+\section{Tách ký tự bằng khớp khuôn 7 ô}
+\label{sec:template}
+
+\textbf{Lý do.} CCA và projection (mục~\ref{sec:segment}) phải đoán số ký tự từ ảnh, nên sai khi ký tự Hán vỡ nét, dính chữ ``A'', hoặc viền biển còn sót. Trong khi đó biển CCPD có bố cục cố định: đúng 7 ký tự, khe rộng hơn sau ký tự thứ hai. Phương pháp \code{template} dùng thẳng thông tin này: thay vì hỏi ``có bao nhiêu mảnh'', nó hỏi ``khuôn 7 ô nằm ở đâu''.
+
+\textbf{Khuôn.} Khuôn gồm tâm 7 ô, độ rộng ô và dải hàng chứa chữ, đo từ profile cột trung bình của 198 biển tune đã nắn bằng bốn góc thật (Hình~\ref{fig:template}). Tâm các ô là 15.5, 45, 83.5, 111.5, 139.5, 167.5 và 196 px trên ảnh rộng 220 px; mỗi ô rộng 22.5 px; dải chữ từ hàng 14 đến hàng 55.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/ck_template_profile.png}
+\caption[Khuôn 7 ô và profile cột trung bình]{Profile cột trung bình (tỉ lệ pixel chữ trong dải hàng chữ) của 198 biển tune nắn bằng bốn góc thật, sau Otsu và bỏ viền. Dải tô màu là 7 ô của khuôn; khe rộng nhất nằm sau ô 1.}
+\label{fig:template}
+\end{figure}
+
+\textbf{Khớp khuôn.} Gọi $p(x)\in[0,1]$ là tỉ lệ pixel chữ của cột $x$ trong dải hàng chữ. Với độ dịch $\delta$ và hệ số co giãn $s$ quanh tâm biển, tâm ô thứ $i$ là $c_i(s,\delta)=110+s(c_i-110)+\delta$. Điểm khớp là
+\begin{equation}
+  J(s,\delta)=\frac{\sum_x w_{s,\delta}(x)\,p(x)}{\sum_x w_{s,\delta}(x)}-\frac{1}{|G_{s,\delta}|}\sum_{x\in G_{s,\delta}}p(x),
+\end{equation}
+trong đó $w_{s,\delta}$ là tổng của 7 hàm tam giác có đỉnh ở tâm ô, $G_{s,\delta}$ là tập các cột nằm trong 6 khe. Khuôn đúng chỗ khi trong ô nhiều chữ và trong khe ít chữ. Thuật toán quét $\delta\in[-10,10]$ px (bước 1) và $s\in[0.9,1.1]$ (bước 0.02) rồi lấy điểm lớn nhất; khi hòa thì ưu tiên gần khuôn gốc. Trọng số tam giác cần thiết vì ký tự hẹp hơn ô: với trọng số phẳng, nhiều vị trí cho cùng điểm và phép thử trên biển tổng hợp lệch tới 3.7 px, còn trọng số tam giác lệch không quá 1.5 px.
+
+\textbf{Co ô.} Mỗi ô được co về phần có pixel chữ bên trong, nới 2 px mỗi bên để không cắt mép chữ. Nếu phần chữ tìm được thấp hơn 70\% dải hàng chữ (chỉ bắt được vệt nhiễu hoặc chữ đứt) thì giữ nguyên chiều cao của khuôn. Kết quả luôn là đúng 7 hộp, sắp từ trái sang phải.
+
+\textbf{Sửa thước chấm.} Khuôn dùng để \emph{chấm} ở giữa kỳ lấy từ kích thước biển theo chuẩn và lệch phải so với chữ thật (mục~\ref{sec:metrics}). Tâm ô của thước được đo lại trên 3000 ảnh train-ck, độc lập với tập tune dùng để đo khuôn tách; hai phép đo khớp nhau trong 1 px ở ô 1 đến 6. Ô 0 chạm mép trái ảnh nên giữ thước cũ. Thước mới làm cả ba bộ tách tăng điểm (CCA 0.475 $\to$ 0.520, projection 0.520 $\to$ 0.581, \code{template} 0.778 $\to$ 0.874), nên số giữa kỳ và cuối kỳ chỉ được so khi dùng chung một thước.
+
+\begin{table}[htbp]
+\centering
+\caption[Kênh nhị phân và bộ tách (tune)]{Tỉ lệ biển tách đúng 7/7 (\code{all\_correct}, thước mới) theo kênh nhị phân và bộ tách, tune $n=198$, crop từ bốn góc thật.}
+\label{tab:channels}
+\small
+\rowcolors{2}{white}{tablerowalt}
+\arrayrulecolor{tableheader}
+\begin{tabularx}{\textwidth}{lCCC}
+\hline
+\rowcolor{tableheader} \tblhd{Kênh, ngưỡng} & \tblhd{CCA} & \tblhd{Projection} & \tblhd{Template} \\
+\hline
+Xám, Otsu (đang dùng) & 0.520 & 0.581 & 0.874 \\
+Xám, adaptive & 0.581 & 0.591 & 0.894 \\
+S, Otsu & 0.106 & 0.136 & 0.535 \\
+$255-b$, Otsu & 0.010 & 0.056 & 0.414 \\
+\hline
+\end{tabularx}
+\end{table}
+
+Ở Bảng~\ref{tab:channels}, adaptive nhỉnh hơn Otsu 4 ảnh (0.894 so với 0.874), quá ít để kết luận. Otsu được giữ vì đã chọn trước đó bằng thước cũ (0.778 so với 0.763) và cho điểm khớp khuôn trung bình cao hơn (0.426 so với 0.366). Do \code{template} luôn trả 7 hộp, tiêu chí ``đủ 7 hộp'' không còn phân biệt được đúng sai; phép so công bằng hơn giữa ba bộ tách là tỉ lệ đọc đúng trọn biển ở mục~\ref{sec:ocr}.
+
+\section{Nhận dạng ký tự}
+\label{sec:ocr}
+
+\textbf{Dữ liệu huấn luyện.} Ký tự được cắt tự động từ train-ck: nắn biển bằng bốn góc thật, tách bằng khuôn 7 ô, rồi gán ký tự thứ $i$ của chuỗi biển cho ô thứ $i$. Tập được chia theo \emph{ảnh}, không theo ký tự: 2577 biển để huấn luyện và 423 biển để kiểm tra (val). Mỗi biển huấn luyện có thêm một bản cắt từ bốn góc bị rung ngẫu nhiên (độ lệch chuẩn 3\% bề rộng biển), mô phỏng sai số của bước tìm góc; tổng cộng 36\,078 ký tự thuộc 58 lớp. Tập tune không dùng để huấn luyện OCR.
+
+\textbf{Đặc trưng.} Ảnh ký tự được đưa về chữ sáng nền tối, đệm cho đủ tỉ lệ rồi resize về $16\times 32$ (rộng $\times$ cao). HOG \cite{hog} dùng 9 hướng, ô $4\times 4$ pixel, khối $2\times 2$ ô, cho vector 756 chiều.
+
+\textbf{Ba bộ phân lớp.}
+\begin{itemize}
+  \item \code{template}: so mẫu; mỗi lớp là ảnh trung bình, điểm là tương quan chuẩn hóa (NCC).
+  \item \code{knn} (đang dùng): $k=5$ láng giềng gần nhất trên HOG, trọng số nghịch đảo khoảng cách. Xác suất của một lớp là tỉ lệ trọng số của các láng giềng thuộc lớp đó.
+  \item \code{svm}: SVM \cite{svm} nhân RBF ($C=5$) trên cùng đặc trưng HOG.
+\end{itemize}
+
+\textbf{Ràng buộc vị trí.} Mỗi vị trí trên biển CCPD chỉ nhận một nhóm ký tự: ô 0 là chữ Hán chỉ tỉnh, ô 1 là chữ cái, ô 2 đến 6 là chữ cái hoặc chữ số. Xác suất của các lớp không hợp lệ được đặt về 0 rồi chuẩn hóa lại. Với kNN, ràng buộc này nâng tỉ lệ đọc đúng trọn biển trên crop dự đoán của tune từ 0.551 lên 0.586.
+
+\begin{table}[htbp]
+\centering
+\caption[So sánh ba bộ phân lớp ký tự]{So sánh ba bộ phân lớp ký tự, có ràng buộc vị trí. ``Biển'' là tỉ lệ đọc đúng cả 7 ký tự; \code{gt}: crop từ bốn góc thật; \code{pred}: crop dự đoán, một giả thuyết. Val $n=423$ biển, tune $n=198$.}
+\label{tab:ocrcmp}
+\small
+\rowcolors{2}{white}{tablerowalt}
+\arrayrulecolor{tableheader}
+\begin{tabularx}{\textwidth}{lCCCCCC}
+\hline
+\rowcolor{tableheader} \tblhd{Phương pháp} & \tblhd{Ký tự, val} & \tblhd{Hán, val} & \tblhd{Ô 1--6, val} & \tblhd{Biển, val} & \tblhd{Biển \code{gt}, tune} & \tblhd{Biển \code{pred}, tune} \\
+\hline
+\code{template} & 0.693 & 0.494 & 0.726 & 0.236 & 0.308 & 0.242 \\
+\code{knn} & 0.885 & 0.924 & 0.878 & 0.681 & 0.763 & 0.586 \\
+\code{svm} & 0.904 & 0.974 & 0.892 & 0.709 & 0.778 & 0.581 \\
+\hline
+\end{tabularx}
+\end{table}
+
+Theo Bảng~\ref{tab:ocrcmp}, SVM tốt hơn kNN khi biển được nắn bằng góc thật, rõ nhất ở chữ Hán, nhưng không hơn khi dùng góc dự đoán. Ở đó lỗi chính là ô bị cắt lệch, và mọi bộ phân lớp cùng sai. Pipeline giữ kNN vì hai lý do: xác suất của kNN phân biệt được ảnh đọc đúng với ảnh đọc sai (cần cho mục~\ref{sec:hypotheses}), còn điểm của SVM thì gần như không; và SVM chậm hơn khoảng 20 lần (23 so với 1.2 ms/ký tự). Không phương pháp nào đạt mục tiêu 0.95 về độ chính xác ký tự trên val.
+
+\textbf{Ảnh hưởng của bộ tách.} Giữ nguyên kNN và chỉ đổi bộ tách, tỉ lệ đọc đúng trọn biển trên crop \code{gt} của tune là 0.475 (CCA), 0.525 (projection) và 0.763 (\code{template}); trên crop \code{pred} là 0.439, 0.439 và 0.586. Khớp khuôn vì vậy là lựa chọn mặc định.
+
+\textbf{Mất cân bằng lớp.} Phần lớn CCPD chụp ở tỉnh An Huy: 4814 trong 5154 mẫu huấn luyện của ô 0 là chữ của tỉnh này, một số tỉnh chỉ có đúng một biển (hai mẫu, tính cả bản rung). Trên val, sáu tỉnh hiếm (Giang Tây, Phúc Kiến, Sơn Đông, Thiểm Tây, Hồ Nam, Tứ Xuyên) bị đọc sai cả 7 mẫu, nên độ chính xác ở ô 0 không đại diện cho biển ngoài An Huy.
+
+\section{Độ tin cậy, chọn giả thuyết và ngưỡng từ chối}
+\label{sec:hypotheses}
+
+\textbf{Độ tin cậy.} Một biển chỉ đúng khi cả 7 ký tự đúng, nên độ tin cậy của biển là xác suất nhỏ nhất trong 7 ký tự.
+
+\textbf{Chọn giả thuyết.} Nắn lệch là nguồn lỗi lớn nhất sau định vị: trên tune có 34 ảnh định vị đúng, đọc đúng với góc thật nhưng đọc sai với góc dự đoán. Thay vì tin một bộ bốn góc duy nhất, pipeline thử tối đa 6 giả thuyết: 2 ứng viên đứng đầu, mỗi ứng viên nắn theo 3 cách (\code{lines}, \code{approxpoly}, \code{minarearect}), rồi giữ kết quả có độ tin cậy cao nhất (Thuật toán~\ref{alg:hyp}). Giả thuyết sau chỉ thay giả thuyết đang giữ khi hơn ít nhất 0.05, và quá trình dừng sớm khi độ tin cậy đạt 0.9. Trên tune, tỉ lệ đọc đúng trọn biển tăng từ 0.586 lên 0.672; phần lớn mức tăng đến từ việc thử nhiều cách nắn (0.662 với một ứng viên và ba cách nắn). Trung bình mỗi ảnh chạy 3.41 giả thuyết.
+
+\begin{algorithm}[htbp]
+\caption{Đọc biển bằng nhiều giả thuyết}
+\label{alg:hyp}
+\begin{algorithmic}[1]
+\Require Ảnh $I$; ứng viên $c_1, c_2$ theo thứ tự xếp hạng; cách nắn $M=(\code{lines}, \code{approxpoly}, \code{minarearect})$
+\Ensure Chuỗi biển, độ tin cậy, trạng thái
+\State $best \gets \emptyset$
+\ForAll{$c \in (c_1, c_2)$}
+    \ForAll{$m \in M$}
+        \State $P \gets$ nắn $I$ về $220\times 70$ theo bốn góc của $c$ tìm bằng $m$
+        \State $B \gets$ 7 ô từ khớp khuôn trên ảnh nhị phân của $P$
+        \State $(t, q) \gets$ chuỗi đọc từ $B$ và xác suất ký tự nhỏ nhất
+        \If{$best=\emptyset$ hoặc $q > q_{best}+0.05$} $best \gets (t,q)$ \EndIf
+        \If{$q_{best}\geq 0.9$} dừng cả hai vòng lặp \EndIf
+    \EndFor
+\EndFor
+\State \Return $best$; trạng thái là \emph{từ chối} nếu $q_{best}<0.5$
+\end{algorithmic}
+\end{algorithm}
+
+\textbf{Ngưỡng từ chối.} Với hệ thống bãi xe, đọc sai thường tệ hơn báo ``không đọc được'' để người trực nhập tay. Biển có độ tin cậy dưới ngưỡng vì vậy bị từ chối. Bảng~\ref{tab:reject} cho thấy đánh đổi trên tune. Ngưỡng 0.5 được chọn: so với 0.3, tỉ lệ đúng trên các ảnh được nhận tăng từ 0.764 lên 0.879 và chỉ từ chối nhầm 2 trong 133 ảnh đọc đúng. Tỉ lệ đọc đúng trên \emph{mọi} ảnh không phụ thuộc ngưỡng này.
+
+\begin{table}[htbp]
+\centering
+\caption[Chọn ngưỡng từ chối (tune)]{Chọn ngưỡng từ chối trên tune ($n=198$), có chọn giả thuyết.}
+\label{tab:reject}
+\small
+\rowcolors{2}{white}{tablerowalt}
+\arrayrulecolor{tableheader}
+\begin{tabularx}{\textwidth}{CCCC}
+\hline
+\rowcolor{tableheader} \tblhd{Ngưỡng} & \tblhd{Tỉ lệ nhận} & \tblhd{Đúng trên ảnh nhận} & \tblhd{Ảnh đọc đúng bị từ chối} \\
+\hline
+0.3 & 0.879 & 0.764 & 0 \\
+0.5 (chọn) & 0.753 & 0.879 & 2 \\
+0.6 & 0.707 & 0.921 & 4 \\
+\hline
+\end{tabularx}
+\end{table}
+
+\section{Giao diện minh họa}
+\label{sec:app}
+
+Giao diện viết bằng Gradio, chạy trên máy cá nhân và không gửi ảnh ra ngoài. Người dùng chọn một ảnh; giao diện hiện hộp biển và bốn góc trên ảnh gốc, ảnh biển đã nắn, ảnh nhị phân kèm 7 ô ký tự, chuỗi đọc được, độ tin cậy, trạng thái nhận hoặc từ chối, và nhật ký dạng JSON. Mỗi bước có thể đổi phương pháp, kể cả các phương pháp giữa kỳ, để so kết quả trên cùng một ảnh. Ở bước nắn, lựa chọn ``Tự động'' chạy chọn giả thuyết, còn chọn một cách cụ thể thì chỉ chạy cách đó. Giao diện, chế độ đọc cả thư mục và thí nghiệm E10 gọi chung một hàm, nên kết quả hiện ra là kết quả của đúng pipeline được đánh giá.
