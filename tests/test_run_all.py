@@ -126,6 +126,17 @@ def _seg_df() -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def _final_seg_df() -> pd.DataFrame:
+    """Dòng cuối kỳ của 2 ảnh trong _seg_df: template trên gt, ba bộ tách trên crop lines; chỉ base + template đúng."""
+    return pd.DataFrame([
+        {"image_id": iid, "subset": sub, "crop_source": src, "crop_method": cm, "binarize": "otsu", "segmenter": sm,
+         "n_boxes": 7, "n_expected": 7, "count_match": True, "pos0_hit": True, "pos1_6_hits": 6,
+         "all_correct": sm == "template" and sub == "base", "ms": 1.0, "loc_ok": True, "all_correct_gk": False}
+        for iid, sub in (("base_0001", "base"), ("db_0001", "db"))
+        for src, cm, sm in (("gt", "quad", "template"), ("pred", "lines", "cca"), ("pred", "lines", "projection"),
+                            ("pred", "lines", "template"))])
+
+
 def test_summarize_segmentation_subset_and_all():
     df = _seg_df()
     df = df[(df.crop_source == "gt") & (df.crop_method == "quad") & (df.segmenter == "cca")]
@@ -139,7 +150,8 @@ def test_summarize_segmentation_subset_and_all():
 
 @pytest.fixture
 def tmp_cfg(cfg, tmp_path, monkeypatch):
-    monkeypatch.setattr(run_all, "_segmentation_df", lambda c, a: _seg_df())
+    monkeypatch.setattr(run_all, "_segmentation_df",
+                        lambda c, a, name="segmentation.csv": _final_seg_df() if "final" in name else _seg_df())
     monkeypatch.setattr(run_all, "load_char_labels", lambda c: {})
     return {**cfg, "paths": {**cfg["paths"], "results": str(tmp_path)},
             "binarize": {**cfg["binarize"], "method": "otsu"}}
@@ -156,11 +168,14 @@ def test_exp_binarize_writes_table(tmp_cfg, tmp_path):
 def test_exp_segmentation_writes_table(tmp_cfg, tmp_path):
     run_all.exp_segmentation(tmp_cfg, argparse.Namespace(split="test", limit=None))
     t = pd.read_csv(tmp_path / "tables" / "e6_segmentation.csv")
-    assert len(t) == 12                                    # 2 segmenter × 2 crop_source × 3 subset
+    assert len(t[t.config == "giua_ky"]) == 12             # 2 segmenter × 2 crop_source × 3 subset
+    assert len(t[t.config == "cuoi_ky"]) == 12             # (gt template + pred × 3 segmenter) × 3 subset
     assert {"char_n", "char_precision", "char_recall", "char_f1"} <= set(t.columns)
     assert t.char_precision.isna().all()                   # chưa có nhãn tay
     row = t[(t.segmenter == "cca") & (t.crop_source == "gt") & (t.subset == "ALL")]
     assert row.all_correct.item() == 0.5
+    row = t[(t.config == "cuoi_ky") & (t.segmenter == "template") & (t.crop_source == "pred") & (t.subset == "ALL")]
+    assert row.e2e_all.item() == 0.5 and row.e2e_all_gk.item() == 0.0
 
 
 def test_char_box_rows_perfect_labels(cfg, monkeypatch):
@@ -178,6 +193,7 @@ def test_char_box_rows_perfect_labels(cfg, monkeypatch):
     assert out[("cca", "ALL")]["char_f1"] == pytest.approx(1.0)
     assert out[("cca", "base")]["char_n"] == 1
     assert out[("projection", "ALL")]["char_f1"] == pytest.approx(1.0)
+    assert out[("template", "ALL")]["char_n"] == 1
 
 
 def test_color_table_rank_per_subset():
@@ -294,7 +310,7 @@ def test_rectify_image_rows_filters_and_attaches_corner():
 def test_rectify_table_corner_stats_and_all_row():
     df = pd.DataFrame(run_all.rectify_image_rows(
         [_seg_row("pred", "quad"), _seg_row("pred", "bbox")], {"bbox": 10.0, "quad": 4.0}, True)
-        + [{**_seg_row("pred", "quad"), "image_id": "db_1", "subset": "db", "corner_error": None,
+        + [{**_seg_row("pred", "quad"), "config": "giua_ky", "image_id": "db_1", "subset": "db", "corner_error": None,
             "count_match": False, "all_correct": False}])
     rows = run_all.rectify_table(df)
     q = {(r["crop_source"], r["subset"]): r for r in rows if r["crop_method"] == "quad"}
@@ -333,12 +349,15 @@ def test_exp_predict_uses_chosen_method(cfg, tmp_path, monkeypatch, best_method,
     monkeypatch.setattr(run_all, "read_image", lambda p: img)
     monkeypatch.setattr(run_all, "localize_edge", lambda im, c: [_cand(WRONG, 0.9), _cand(BOX, 0.5)])
     monkeypatch.setattr(run_all, "score_candidates", lambda im, cands, m, c: list(reversed(cands)))
+    monkeypatch.setattr(run_all, "load_pipeline_model", lambda name, c: object())
+    monkeypatch.setattr(run_all, "localize_ranked", lambda im, m, c: [_cand(BOX, 0.9)])
     tcfg = {**cfg, "paths": {**cfg["paths"], "results": str(tmp_path)}}
     run_all.exp_predict(tcfg, argparse.Namespace(split="test", limit=None, config="config/default.yaml"))
 
     loc = pd.read_csv(tmp_path / "predictions" / "localization.csv")
     assert list(loc.columns) == run_all.LOC_COLS
-    assert set(zip(loc.method, loc.denoise)) == {(m, d) for m in run_all.LOC_METHODS for d in run_all.DENOISES}
+    final = {(m, cfg["preprocess"]["denoise"]) for m in run_all.FINAL_LOC_METHODS}
+    assert set(zip(loc.method, loc.denoise)) == final | {(m, d) for m in run_all.LOC_METHODS for d in run_all.DENOISES}
     top = loc[loc["rank"] == 1]
     assert not top[top.method == "edge"].is_tp.any() and top[top.method == "edge_svm"].is_tp.all()
 
@@ -346,6 +365,79 @@ def test_exp_predict_uses_chosen_method(cfg, tmp_path, monkeypatch, best_method,
     pred_quad = seg[(seg.crop_source == "pred") & (seg.crop_method == "quad")]
     assert len(seg) == 16
     assert pred_quad.n_boxes.gt(0).all() == pred_ok   # crop sai (góc ảnh nền xám) không ra ký tự nào
+
+    fin = pd.read_csv(tmp_path / "predictions" / "segmentation_final.csv")
+    assert list(fin.columns) == run_all.SEG_COLS
+    assert set(zip(fin.crop_source, fin.crop_method, fin.segmenter)) == {("gt", "quad", "template")} | {
+        ("pred", cfg["rectify"]["quad_method"], s) for s in run_all.FINAL_SEGMENTERS}
+    assert fin.loc_ok.all()                           # crop cuối kỳ theo ranked, không theo method E3 chọn
+
+
+# ---------- dòng cuối kỳ của E3 / E4 / E6 (#64) ----------
+
+def test_midterm_rows_keep_midterm_quad(cfg, monkeypatch):
+    """Config mặc định đã đổi sang lines; dòng giữa kỳ vẫn phải nắn bằng approxpoly và không sửa cfg gốc."""
+    seen = []
+    real = run_all.quad_from_candidate
+    monkeypatch.setattr(run_all, "quad_from_candidate", lambda im, c, m: seen.append(m) or real(im, c, m))
+    assert cfg["rectify"]["quad_method"] == "lines"
+    run_all.segmentation_rows(_record(), _image(cfg), _cand(BOX), run_all.midterm_cfg(cfg))
+    assert set(seen) == {"approxpoly"} and cfg["rectify"]["quad_method"] == "lines"
+
+
+def test_final_seg_rows_combos_and_no_candidate(cfg):
+    img = _image(cfg)
+    rows = run_all.final_segmentation_rows(_record(), img, _cand(BOX), cfg, run_all.FINAL_CROPS, ["cca", "template"])
+    assert [list(r) for r in rows] == [run_all.SEG_COLS] * 7           # gt template + 3 crop × 2 bộ tách
+    assert rows[0]["crop_source"] == "gt" and rows[0]["all_correct"]
+    none = run_all.final_segmentation_rows(_record(), img, None, cfg, ["lines"], run_all.FINAL_SEGMENTERS)
+    assert len(none) == 4 and not any(r["loc_ok"] or r["count_match"] or r["all_correct"] for r in none[1:])
+
+
+def test_template_uses_same_binary_as_pipeline(cfg):
+    """E6 template phải ra đúng hộp mà run_pipeline tách (không có clean_binary)."""
+    from lpr.ocr import normalize_plate
+    rng = np.random.default_rng(0)
+    img = np.clip(_image(cfg).astype(int) + rng.normal(0, 40, (400, 720, 3)), 0, 255).astype(np.uint8)
+    plate = run_all.rectify(img, BOX, _record().quad, "quad", cfg)
+    want = run_all.segment(normalize_plate(plate, cfg)[1], "template", cfg)
+    assert run_all._segment_gray(run_all.to_gray(plate), "otsu", "template", cfg) == want
+
+
+def test_all_correct_gk_uses_midterm_ruler(cfg):
+    """Khuôn giữa kỳ dời ra ngoài biển thì all_correct_gk trượt, all_correct không đổi."""
+    far = {**cfg, "segment": {**cfg["segment"], "char_template_mm_gk": [[0, 1]] * 7}}
+    rows = run_all.final_segmentation_rows(_record(), _image(cfg), _cand(BOX), far, ["bbox"], ["template"])
+    assert all(r["all_correct"] and not r["all_correct_gk"] for r in rows)
+
+
+def test_rectify_final_rows_kept_apart_from_midterm(cfg):
+    fin = run_all.final_segmentation_rows(_record(), _image(cfg), _cand(BOX), cfg, run_all.FINAL_CROPS, ["cca", "template"])
+    rows = run_all.rectify_image_rows([_seg_row("pred", "bbox", ok=False)], {"bbox": 9.0}, True, 100.0)
+    rows += run_all.rectify_image_rows(fin, {"bbox": 3.0, "approxpoly": 2.0, "lines": 1.0}, True, 100.0, "cuoi_ky")
+    t = {(r["config"], r["crop_source"], r["crop_method"], r["segmenter"]): r
+         for r in run_all.rectify_table(pd.DataFrame(rows)) if r["subset"] == "ALL"}
+    assert len(t) == 2 + 1 + 2 * 6                                      # pred_tp nhân đôi các dòng pred
+    assert t[("giua_ky", "pred", "bbox", "cca")]["corner_mean"] == 9.0
+    assert t[("cuoi_ky", "pred", "bbox", "cca")]["corner_mean"] == 3.0
+    assert t[("cuoi_ky", "pred_tp", "lines", "template")]["corner_rel_median"] == 0.01
+
+
+def test_e3_never_chooses_final_method(cfg, tmp_path, monkeypatch):
+    """ranked đúng hơn hẳn nhưng `chosen` vẫn là phương pháp giữa kỳ, vì E0 / E4 / E7 / triage đọc cột đó."""
+    monkeypatch.setattr(run_all, "_chosen", lambda *a: "bilateral")
+    monkeypatch.setattr(run_all, "_load_svm", lambda c: object())
+    monkeypatch.setattr(run_all, "load_pipeline_model", lambda name, c: object())
+    monkeypatch.setattr(run_all, "load_records", lambda c, split=None: [_record()])
+    monkeypatch.setattr(run_all, "read_image", lambda p: _image(cfg))
+    monkeypatch.setattr(run_all, "localize_edge", lambda im, c: [_cand(WRONG)])
+    monkeypatch.setattr(run_all, "score_candidates", lambda im, cands, m, c: cands)
+    monkeypatch.setattr(run_all, "localize_ranked", lambda im, m, c: [_cand(BOX)])
+    tcfg = {**cfg, "paths": {**cfg["paths"], "results": str(tmp_path)}}
+    run_all.exp_localization(tcfg, argparse.Namespace(split="tune", limit=None, config="config/default.yaml"))
+    t = pd.read_csv(tmp_path / "tables" / "e3_localization.csv")
+    assert set(t.method) == {"edge", "edge_svm", "color", "ranked"}
+    assert set(t[t.chosen].method) == {"edge"} and t[t.method == "ranked"].f1.eq(1.0).all()
 
 
 # ---------- E8 (VN định tính) ----------
@@ -552,3 +644,55 @@ def test_rectify_rows_gate_pred_and_normalize_corner():
     good = run_all.rectify_table(pd.DataFrame(run_all.rectify_image_rows(seg, {"quad": 5.0}, True, 100.0)))
     r = next(r for r in good if r["crop_source"] == "pred" and r["subset"] == "ALL")
     assert r["e2e_all"] == 1.0 and r["corner_rel_median"] == 0.05
+
+
+@pytest.fixture
+def pred_dir(cfg, tmp_path, monkeypatch):
+    """Thư mục predictions tạm với E0 giả: ghi cả hai file bằng dữ liệu mới và đếm số lần chạy."""
+    d = tmp_path / "predictions"
+    d.mkdir()
+    calls = []
+
+    def write(seg=None, final=None):
+        (_seg_df().assign(loc_ok=True, all_correct_gk=False) if seg is None else seg).to_csv(d / "segmentation.csv", index=False)
+        (_final_seg_df() if final is None else final).to_csv(d / "segmentation_final.csv", index=False)
+
+    recs = [argparse.Namespace(image_id=i) for i in ("base_0001", "db_0001")]
+    monkeypatch.setattr(run_all, "load_records", lambda c, split=None: recs)
+    monkeypatch.setattr(run_all, "exp_predict", lambda c, a: (calls.append(1), write()))
+    tcfg = {**cfg, "paths": {**cfg["paths"], "results": str(tmp_path)}}
+    return tcfg, d, write, calls
+
+
+ARGS = argparse.Namespace(split="tune", limit=None)
+
+
+def test_segmentation_df_stops_on_file_from_old_code(pred_dir):
+    """File cũ thiếu all_correct_gk: dừng, không ghi đè, không để NaN thành True trong bảng E6."""
+    tcfg, d, _, calls = pred_dir
+    _seg_df().to_csv(d / "segmentation.csv", index=False)
+    before = (d / "segmentation.csv").read_bytes()
+    with pytest.raises(SystemExit, match="all_correct_gk"):
+        run_all._segmentation_df(tcfg, ARGS)
+    assert not calls and (d / "segmentation.csv").read_bytes() == before
+
+
+def test_segmentation_df_missing_final_reruns_once_and_both_files_agree(pred_dir):
+    tcfg, d, _, calls = pred_dir
+    _seg_df().assign(loc_ok=True, all_correct_gk=True).to_csv(d / "segmentation.csv", index=False)   # lần chạy khác
+    seg = run_all._segmentation_df(tcfg, ARGS)
+    run_all._segmentation_df(tcfg, ARGS, "segmentation_final.csv")
+    assert len(calls) == 1 and not seg.all_correct_gk.any()      # lấy bản E0 vừa ghi, không phải bản đọc trước đó
+
+
+def test_segmentation_df_reuses_matching_files(pred_dir):
+    tcfg, _, write, calls = pred_dir
+    write()
+    assert len(run_all._segmentation_df(tcfg, ARGS)) == 32 and not calls
+
+
+def test_segmentation_df_reruns_when_quad_method_changed(pred_dir):
+    tcfg, _, write, calls = pred_dir
+    write(final=_final_seg_df().replace({"crop_method": {"lines": "minarearect"}}))
+    run_all._segmentation_df(tcfg, ARGS)
+    assert len(calls) == 1

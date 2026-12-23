@@ -145,6 +145,7 @@ def build_table(cfg: dict, args: argparse.Namespace, method: str, dn: str, model
     pdir = os.path.join(cfg["paths"]["results"], "predictions")
     loc = pd.read_csv(os.path.join(pdir, "localization.csv"), dtype={"image_id": str})
     seg = pd.read_csv(os.path.join(pdir, "segmentation.csv"), dtype={"image_id": str})
+    run_all.check_segmentation_schema(seg, os.path.join(pdir, "segmentation.csv"))
     loc = loc[(loc["method"] == method) & (loc["denoise"] == dn)]
     seg = seg[(seg["crop_method"] == crop_m) & (seg["binarize"] == bin_m) & (seg["segmenter"] == seg_m)]
     recs = {r.image_id: r for r in load_records(cfg, split=args.split)[: args.limit]}
@@ -361,7 +362,8 @@ def main() -> None:
     tag = "" if default_cfg else f"_{bin_m}_{seg_m}"
     method = run_all._chosen(cfg, "e3_localization.csv", "method", run_all.exp_localization, args)
     dn = run_all._chosen(cfg, "e2_filters.csv", "denoise", run_all.exp_filters, args)
-    dcfg = load_config(args.config, {"preprocess": {"denoise": dn}})
+    # cùng cách nắn với segmentation.csv (E0 ghim approxpoly cho cấu hình giữa kỳ)
+    dcfg = run_all.midterm_cfg(load_config(args.config, {"preprocess": {"denoise": dn}}))
     model = run_all._load_svm(dcfg) if method == "edge_svm" else None
     print(f"triage split={args.split} localize={method} denoise={dn} crop={args.crop} "
           f"binarize={bin_m} segment={seg_m}")

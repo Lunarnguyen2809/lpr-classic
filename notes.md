@@ -1054,3 +1054,37 @@ Toàn quy trình, projection đúng riêng 28, CCA đúng riêng 18 (sign test p
 **E5.** Tune, thước E7, Otsu so với adaptive (đúng riêng): CCA 26 / 38 (p = 0.17), projection 30 / 32 (p = 0.90), template 7 / 11 (p = 0.48) (`check_channels.py`, không có `clean_binary`; `c3c_channels.csv` đã sinh lại bằng thước E7). Test giữa kỳ với projection: 90 / 43 (p < 0.001), với CCA 90 / 65 (p = 0.054).
 
 **Đoán cực tính** (`experiments/check_polarity.py`, tune): đảo sai 12/198 (gt), 13/198 (pred). Nguyên nhân chính: Otsu tách biển khỏi phần tối ở mép crop. Không bao giờ đảo: gt 151 → 155, pred 116 → 115. Thử tính ngưỡng Otsu trên phần giữa biển (bỏ 8 px ngang, 10 px dọc): gt 157, pred 119 (thêm 6, mất 3); bỏ 12 và 14 px: gt 150, pred 115. Lợi nhỏ và nhạy với lề nên không dùng.
+
+### E3, E4, E6 có dòng cuối kỳ (#64), 2026-12-23, Châu Anh
+
+Chỉ chạy tune (n = 198). Số tune lạc quan: ranker, khuôn template và cách nắn đều đã chọn có dùng tập này.
+
+**E3** (`edge` / `edge_svm` trùng bảng cũ):
+
+| method | P | R@1 | R@3 | R@5 |
+|---|---|---|---|---|
+| edge | 0.775 | 0.748 | 0.823 | 0.828 |
+| edge_svm | 0.833 | 0.803 | 0.828 | 0.828 |
+| color (một mình, điểm heuristic) | 0.670 | 0.667 | 0.884 | 0.909 |
+| **ranked** (cạnh + màu, xếp hạng lại) | **0.924** | **0.924** | 0.955 | 0.955 |
+
+**E6**, đủ hộp và khớp khuôn, Otsu. pred là toàn quy trình (định vị sai tính là hỏng). Hai cột khuôn = `e2e_all` / `e2e_all_gk`:
+
+| config | bộ tách | crop | khuôn cuối kỳ | khuôn giữa kỳ |
+|---|---|---|---|---|
+| giua_ky | cca | gt | 0.561 | 0.540 |
+| giua_ky | projection | gt | 0.611 | 0.596 |
+| cuoi_ky | template | gt | 0.874 | 0.778 |
+| giua_ky | cca | pred | **0.101** | **0.253** |
+| giua_ky | projection | pred | 0.106 | 0.263 |
+| cuoi_ky | cca | pred | 0.359 | 0.374 |
+| cuoi_ky | projection | pred | 0.369 | 0.374 |
+| cuoi_ky | template | pred | **0.530** | **0.495** |
+
+- **Khi so trước/sau phải báo cả hai khuôn.** Trên crop giữa kỳ (`approxpoly`), đổi khuôn chấm làm cùng một dự đoán đi từ 0.253 xuống 0.101. Chỉ báo khuôn mới thì mức tăng bị thổi phồng (0.101 → 0.530); theo khuôn cũ là 0.253 → 0.495. Độ đo không phụ thuộc khuôn là tỉ lệ đọc đúng trọn biển ở E10.
+- **Bẫy đã sửa:** config mặc định giờ là `quad_method: lines`, nên E0/E4 chạy lại sẽ ra dòng "giữa kỳ" với nắn cuối kỳ. Đã ghim `approxpoly`. E7 và E8 vẫn nắn theo config (`lines`): xử lý ở #65, #68.
+- E4: trên `ranked`, sai số góc trung vị bbox 16.7 px, `approxpoly` 12.9 px, `lines` 8.4 px (183 ảnh định vị đúng).
+- Đối chiếu: E6 `template` pred khớp E10 `cuoi_ky_1gt` ở cả 198 ảnh (`loc_ok` và `seg_ok`); gt giữa kỳ theo khuôn cũ ra đúng 0.540 / 0.596 đã báo cáo.
+- `template` luôn trả 7 hộp nên `count_match` luôn bằng 1, không dùng để so.
+- File `predictions/segmentation.csv` tạo trước thay đổi này không dùng lẫn được (có thể nắn bằng `lines`, thiếu `all_correct_gk`): E5, E6, triage gặp file cũ sẽ dừng và báo chạy lại `--exp predict`, không tự ghi đè.
+- Triage đọc `all_correct` theo khuôn cuối kỳ: trên tune, cấu hình giữa kỳ chỉ còn 20 ảnh `ok` (khuôn cũ: 50) và ngưỡng sai số góc thành 27.33 px (đã báo cáo: 22.30). Muốn đối chiếu với triage giữa kỳ thì #66 phải cho chọn khuôn.

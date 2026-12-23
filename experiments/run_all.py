@@ -24,6 +24,7 @@ from lpr.data.dataset import load_char_labels, load_no_plate_images, load_record
 from lpr.evaluate import (bootstrap_ci, char_accuracy, count_match, iou, match_detections, plate_correct, poly_iou,
                           position_hits, prf)
 from lpr.io_utils import read_image, timer, write_csv
+from lpr.localize.color import localize_color
 from lpr.localize.edge import localize_edge
 from lpr.localize.hog_svm import load_model, score_candidates
 from lpr.localize.ranker import localize_ranked
@@ -44,13 +45,29 @@ LOC_COLS = ["image_id", "subset", "method", "denoise", "rank", "x1", "y1", "x2",
             "score", "iou", "is_tp", "ms", "iou_poly"]   # iou_poly: cuối kỳ C2b (IoU quad ứng viên vs quad thật)
 SEG_COLS = ["image_id", "subset", "crop_source", "crop_method", "binarize", "segmenter",
             "n_boxes", "n_expected", "count_match", "pos0_hit", "pos1_6_hits", "all_correct", "ms",
-            "loc_ok"]   # loc_ok: IoU top-1 ≥ ngưỡng (crop gt luôn True), để tính các cột e2e_*
+            "loc_ok",          # IoU top-1 ≥ ngưỡng (crop gt luôn True), để tính các cột e2e_*
+            "all_correct_gk"]  # all_correct chấm bằng khuôn giữa kỳ (char_template_mm_gk), để đối chiếu số đã báo cáo
 
 DENOISES = ["none", "gaussian", "median", "bilateral"]
 LOC_METHODS = ["edge", "edge_svm"]   # thứ tự cố định cho E3 (hòa F1 thì chọn method đứng trước)
+FINAL_LOC_METHODS = ["color", "ranked"]   # cuối kỳ: chỉ để so ở E3, không tham gia `chosen` (E0, E4, E7 giữa kỳ dùng nó)
 CROP_METHODS = ["bbox", "quad"]
+FINAL_CROPS = ["bbox", "approxpoly", "lines"]   # cách lấy crop từ top-1 của ranked ở E4
 BINARIZE_METHODS = ["otsu", "adaptive"]
 SEGMENTERS = ["cca", "projection"]
+FINAL_SEGMENTERS = [*SEGMENTERS, "template"]
+MIDTERM_QUAD = "approxpoly"   # cách nắn của lần chạy giữa kỳ; mặc định trong config đã đổi sang lines (C2a)
+
+
+def midterm_cfg(cfg: dict) -> dict:
+    """Bản sao cfg với cách nắn của giữa kỳ, để các dòng giữa kỳ không bị đổi theo mặc định mới trong config."""
+    return {**cfg, "rectify": {**cfg["rectify"], "quad_method": MIDTERM_QUAD}}
+
+
+def _midterm_ruler(cfg: dict) -> dict:
+    """Bản sao cfg có thước position_hits dùng khuôn giữa kỳ."""
+    seg = cfg["segment"]
+    return {**cfg, "segment": {**seg, "char_template_mm": seg["char_template_mm_gk"]}}
 
 
 def localization_rows(rec: PlateRecord, cands: list[Candidate], ms: float, method: str,
@@ -90,6 +107,31 @@ def _plate_crops(img: np.ndarray, rec: PlateRecord, top1: Candidate | None,
     return crops
 
 
+def _segment_gray(gray: np.ndarray, bin_m: str, seg_m: str, cfg: dict) -> list[CharBox]:
+    """Nhị phân hóa + tách ký tự trên ảnh xám 220×70.
+
+    template không qua clean_binary, giống lpr.ocr.normalize_plate mà run_pipeline dùng; cca / projection
+    giữ bước đó như giữa kỳ.
+    """
+    b = ensure_text_white(binarize_plate(gray, bin_m, cfg["binarize"].get(bin_m, {})))
+    return segment(b if seg_m == "template" else clean_binary(b), seg_m, cfg)
+
+
+def _seg_row(base: dict, gray: np.ndarray | None, rec: PlateRecord, loc_ok: bool, cfg: dict) -> dict:
+    """Một dòng SEG_COLS. base có image_id .. segmenter; gray = None (không có ứng viên) thì mọi cột đúng/sai = False."""
+    n_exp = len(rec.text or "")
+    if gray is None:
+        return {**base, "n_boxes": 0, "n_expected": n_exp, "count_match": False, "pos0_hit": False,
+                "pos1_6_hits": 0, "all_correct": False, "ms": 0.0, "loc_ok": loc_ok, "all_correct_gk": False}
+    with timer() as t:
+        boxes = _segment_gray(gray, base["binarize"], base["segmenter"], cfg)
+    hits = position_hits(boxes, cfg)
+    cm_ok = count_match(boxes, rec.text or "")
+    return {**base, "n_boxes": len(boxes), "n_expected": n_exp, "count_match": cm_ok, "pos0_hit": hits[0],
+            "pos1_6_hits": sum(hits[1:]), "all_correct": cm_ok and all(hits), "ms": round(t.ms, 2),
+            "loc_ok": loc_ok, "all_correct_gk": cm_ok and all(position_hits(boxes, _midterm_ruler(cfg)))}
+
+
 def segmentation_rows(rec: PlateRecord, img: np.ndarray, top1: Candidate | None,
                       cfg: dict) -> list[dict]:
     """Một dòng cho mỗi tổ hợp crop_source × crop_method × binarize × segmenter (16 dòng / ảnh).
@@ -99,39 +141,70 @@ def segmentation_rows(rec: PlateRecord, img: np.ndarray, top1: Candidate | None,
     Các cột đúng/sai chỉ chấm trên crop, kể cả khi crop nằm sai chỗ; loc_ok ghi riêng việc định vị
     đúng hay không, để summarize_segmentation tính được tỉ lệ toàn quy trình (e2e_*).
     """
-    n_exp = len(rec.text or "")
-    pred_ok = top1 is not None and iou(top1.bbox, rec.bbox) >= get(cfg, "evaluate.iou_threshold", 0.5)
+    pred_ok = _top1_ok(rec, top1, cfg)
     rows = []
     for (src, cm), gray in _plate_crops(img, rec, top1, cfg).items():
         for bm in BINARIZE_METHODS:
             for sm in SEGMENTERS:
                 base = {"image_id": rec.image_id, "subset": rec.subset, "crop_source": src,
                         "crop_method": cm, "binarize": bm, "segmenter": sm}
-                loc_ok = src == "gt" or pred_ok
-                if gray is None:
-                    rows.append({**base, "n_boxes": 0, "n_expected": n_exp, "count_match": False,
-                                 "pos0_hit": False, "pos1_6_hits": 0, "all_correct": False,
-                                 "ms": 0.0, "loc_ok": loc_ok})
-                    continue
-                with timer() as t:
-                    b = clean_binary(ensure_text_white(binarize_plate(gray, bm, cfg["binarize"].get(bm, {}))))
-                    boxes = segment(b, sm, cfg)
-                hits = position_hits(boxes, cfg)
-                cm_ok = count_match(boxes, rec.text or "")
-                rows.append({**base, "n_boxes": len(boxes), "n_expected": n_exp,
-                             "count_match": cm_ok, "pos0_hit": hits[0], "pos1_6_hits": sum(hits[1:]),
-                             "all_correct": cm_ok and all(hits), "ms": round(t.ms, 2), "loc_ok": loc_ok})
+                rows.append(_seg_row(base, gray, rec, src == "gt" or pred_ok, cfg))
     return rows
 
 
+def final_segmentation_rows(rec: PlateRecord, img: np.ndarray, top1: Candidate | None, cfg: dict,
+                            crops: list[str], segmenters: list[str]) -> list[dict]:
+    """Dòng cuối kỳ của một ảnh, cùng cột với `segmentation_rows`; top1 = ứng viên đầu của localize_ranked.
+
+    crop gt: quad thật + template (cca / projection trên crop này đã có ở dòng giữa kỳ). crop pred: mọi tổ hợp
+    crops × segmenters, crop_method là "bbox" hoặc tên cách nắn (approxpoly, lines). Nhị phân theo config.
+    """
+    pred_ok = _top1_ok(rec, top1, cfg)
+    base = {"image_id": rec.image_id, "subset": rec.subset}
+    bm = cfg["binarize"]["method"]
+    gray = to_gray(rectify(img, rec.bbox, rec.quad, "quad", cfg))
+    rows = [_seg_row({**base, "crop_source": "gt", "crop_method": "quad", "binarize": bm, "segmenter": "template"},
+                     gray, rec, True, cfg)]
+    for cm in crops:
+        gray = None
+        if top1 is not None:
+            quad = None if cm == "bbox" else quad_from_candidate(img, top1, cm)
+            gray = to_gray(rectify(img, top1.bbox, quad, "bbox" if cm == "bbox" else "quad", cfg))
+        rows += [_seg_row({**base, "crop_source": "pred", "crop_method": cm, "binarize": bm, "segmenter": sm},
+                          gray, rec, pred_ok, cfg) for sm in segmenters]
+    return rows
+
+
+def _top1_ok(rec: PlateRecord, top1: Candidate | None, cfg: dict) -> bool:
+    return top1 is not None and iou(top1.bbox, rec.bbox) >= get(cfg, "evaluate.iou_threshold", 0.5)
+
+
+def final_localization(rec: PlateRecord, img: np.ndarray, ranker, cfg: dict) -> tuple[list[dict], Candidate | None]:
+    """Dòng localization của `color` (chỉ nguồn màu, điểm heuristic) và `ranked` (cạnh + màu, xếp hạng lại).
+
+    Dùng cfg như run_pipeline, denoise lấy từ config. Output: (dòng, top-1 của ranked).
+    """
+    dn = cfg["preprocess"]["denoise"]
+    with timer() as t_color:
+        color = localize_color(img, cfg)
+    with timer() as t_rank:
+        ranked = localize_ranked(img, ranker, cfg)
+    rows = (localization_rows(rec, color, t_color.ms, "color", dn, cfg)
+            + localization_rows(rec, ranked, t_rank.ms, "ranked", dn, cfg))
+    return rows, ranked[0] if ranked else None
+
+
 def exp_predict(cfg: dict, args: argparse.Namespace) -> None:
-    """E0: chạy pipeline trên split đã chọn, ghi results/predictions/localization.csv và segmentation.csv.
+    """E0: chạy pipeline trên split đã chọn, ghi localization.csv, segmentation.csv, segmentation_final.csv.
 
     - localization: method {edge, edge_svm} × 4 denoise. edge_svm = SVM chấm lại đúng danh sách ứng viên
       của edge (giống E3), ms = localize_edge + chấm SVM.
     - segmentation: crop_source gt/pred × crop_method bbox/quad × binarize × segmenter.
       Crop pred = top-1 của phương pháp tốt nhất (SPEC 9.5): method E3 chọn, denoise E2 chọn, cả hai chọn
       trên tune và đọc từ bảng e3 / e2 (thiếu hoặc không khớp lần chạy thì tự chạy E2 / E3 trước).
+      Đây là cấu hình giữa kỳ: nắn luôn bằng approxpoly, không theo rectify.quad_method.
+    - cuối kỳ: localization.csv có thêm method color và ranked; segmentation_final.csv (cùng schema) có
+      template trên crop gt, và ba bộ tách trên crop ranked + rectify.quad_method.
     """
     recs = load_records(cfg, split=args.split)[: args.limit]
     best_method = _chosen(cfg, "e3_localization.csv", "method", exp_localization, args)
@@ -140,8 +213,10 @@ def exp_predict(cfg: dict, args: argparse.Namespace) -> None:
     loc_rows: list[dict] = []
     seg_rows: list[dict] = []
     dcfgs = {dn: load_config(args.config, {"preprocess": {"denoise": dn}}) for dn in DENOISES}
-    model = _load_svm(cfg)
-    print(f"split={args.split} n={len(recs)} method={LOC_METHODS} denoise={DENOISES} "
+    model, ranker = _load_svm(cfg), load_pipeline_model("ranker", cfg)
+    gk = midterm_cfg(cfg)
+    final_rows: list[dict] = []
+    print(f"split={args.split} n={len(recs)} method={LOC_METHODS + FINAL_LOC_METHODS} denoise={DENOISES} "
           f"crop pred = {best_method} + {best_dn}")
     for i, r in enumerate(recs, 1):
         img = read_image(r.path)
@@ -156,14 +231,20 @@ def exp_predict(cfg: dict, args: argparse.Namespace) -> None:
             if dn == best_dn:
                 best = svm if best_method == "edge_svm" else cands
                 top1 = best[0] if best else None
-        seg_rows += segmentation_rows(r, img, top1, cfg)
+        seg_rows += segmentation_rows(r, img, top1, gk)
+        rows, final_top1 = final_localization(r, img, ranker, cfg)
+        loc_rows += rows
+        final_rows += final_segmentation_rows(r, img, final_top1, cfg, [cfg["rectify"]["quad_method"]],
+                                              FINAL_SEGMENTERS)
         if i % 25 == 0 or i == len(recs):
             print(f"  {i}/{len(recs)}")
 
     # sắp cột theo schema; write_csv lấy thứ tự khóa của dòng đầu
     write_csv([{k: row[k] for k in LOC_COLS} for row in loc_rows], os.path.join(out_dir, "localization.csv"))
     write_csv([{k: row[k] for k in SEG_COLS} for row in seg_rows], os.path.join(out_dir, "segmentation.csv"))
-    print(f"đã ghi {len(loc_rows)} dòng localization.csv, {len(seg_rows)} dòng segmentation.csv vào {out_dir}")
+    write_csv([{k: row[k] for k in SEG_COLS} for row in final_rows], os.path.join(out_dir, "segmentation_final.csv"))
+    print(f"đã ghi {len(loc_rows)} dòng localization.csv, {len(seg_rows)} dòng segmentation.csv, "
+          f"{len(final_rows)} dòng segmentation_final.csv vào {out_dir}")
 
 
 COLOR_CHANNELS = ["gray", "H", "S", "V", "L", "a", "b"]
@@ -260,26 +341,42 @@ def attach_loc_ok(seg: pd.DataFrame, loc: pd.DataFrame, method: str, denoise: st
     return seg.assign(loc_ok=(seg["crop_source"] == "gt") | ok.astype(bool))
 
 
-def _segmentation_df(cfg: dict, args: argparse.Namespace) -> pd.DataFrame:
-    """Đọc results/predictions/segmentation.csv; thiếu file hoặc khác tập ảnh của split thì chạy E0 trước.
+def check_segmentation_schema(df: pd.DataFrame, path: str) -> None:
+    """Dừng nếu file dự đoán tách ký tự được ghi trước #64 (thiếu all_correct_gk).
 
-    E5, E6 chỉ gom số từ file này để mọi bảng dùng chung một lần chạy pipeline.
+    File cũ có thể nắn bằng cách khác nên không dùng lẫn được. Không tự chạy lại E0 vì sẽ ghi đè file đó, mà nó
+    có thể là dự đoán test giữa kỳ duy nhất.
     """
-    path = os.path.join(cfg["paths"]["results"], "predictions", "segmentation.csv")
+    if "all_correct_gk" not in df:
+        raise SystemExit(f"{path} được ghi bằng bản code cũ (thiếu cột all_correct_gk). Sao lưu nếu cần giữ, "
+                         "rồi chạy lại: python experiments/run_all.py --exp predict --split <split>")
+
+
+def _segmentation_df(cfg: dict, args: argparse.Namespace, name: str = "segmentation.csv") -> pd.DataFrame:
+    """Đọc results/predictions/<name> (segmentation.csv: giữa kỳ, segmentation_final.csv: cuối kỳ).
+
+    E5, E6 chỉ gom số từ đây để mọi bảng dùng chung một lần chạy pipeline. Hai file phải cùng một lần chạy E0:
+    thiếu một file, khác tập ảnh của split, hoặc file cuối kỳ nắn khác config thì chạy lại E0 (ghi cả hai).
+    File của bản code cũ thì dừng, xem check_segmentation_schema.
+    """
+    pdir = os.path.join(cfg["paths"]["results"], "predictions")
+    names = ("segmentation.csv", "segmentation_final.csv")
     want = {r.image_id for r in load_records(cfg, split=args.split)[: args.limit]}
-    if os.path.isfile(path):
-        df = pd.read_csv(path, dtype={"image_id": str})
-        if set(df["image_id"]) == want:
-            if "loc_ok" not in df:      # file cũ: ghép từ localization.csv cùng lần chạy, không chạy lại test
-                loc = pd.read_csv(os.path.join(os.path.dirname(path), "localization.csv"), dtype={"image_id": str})
-                df = attach_loc_ok(df, loc, _chosen(cfg, "e3_localization.csv", "method", exp_localization, args),
-                                   _chosen(cfg, "e2_filters.csv", "denoise", exp_filters, args))
-            return df
-        print(f"{path} không khớp split={args.split} (limit={args.limit}), chạy lại E0")
-    else:
-        print(f"chưa có {path}, chạy E0 trước")
+    dfs = {}
+    for n in names:
+        path = os.path.join(pdir, n)
+        if os.path.isfile(path):
+            dfs[n] = pd.read_csv(path, dtype={"image_id": str})
+            check_segmentation_schema(dfs[n], path)
+    ok = len(dfs) == 2 and all(set(d["image_id"]) == want for d in dfs.values())
+    if ok:
+        final = dfs["segmentation_final.csv"]
+        ok = set(final.loc[final["crop_source"] == "pred", "crop_method"]) == {cfg["rectify"]["quad_method"]}
+    if ok:
+        return dfs[name]
+    print(f"{pdir}: {' / '.join(names)} thiếu hoặc không khớp split={args.split} (limit={args.limit}), chạy E0")
     exp_predict(cfg, args)
-    return pd.read_csv(path, dtype={"image_id": str})
+    return pd.read_csv(os.path.join(pdir, name), dtype={"image_id": str})
 
 
 def summarize_segmentation(df: pd.DataFrame, by: list[str]) -> list[dict]:
@@ -289,6 +386,7 @@ def summarize_segmentation(df: pd.DataFrame, by: list[str]) -> list[dict]:
     Có cột loc_ok thì thêm e2e_count, e2e_pos0, e2e_pos1_6, e2e_all: cùng độ đo nhưng ảnh định vị sai
     (IoU < ngưỡng) tính là hỏng, mẫu số vẫn là mọi ảnh. Bốn cột đầu chỉ chẩn đoán trên crop: một crop
     nằm sai chỗ vẫn có thể có đủ 7 hộp.
+    Có cột all_correct_gk thì thêm all_correct_gk và e2e_all_gk (chấm bằng khuôn giữa kỳ).
     """
     rows = []
     for key, g in df.groupby(by, sort=True):
@@ -312,6 +410,9 @@ def summarize_segmentation(df: pd.DataFrame, by: list[str]) -> list[dict]:
                                  "e2e_pos0": round((ok & gs["pos0_hit"].astype(bool)).mean(), 4),
                                  "e2e_pos1_6": round(gs.loc[ok, "pos1_6_hits"].sum() / (6 * n), 4),
                                  "e2e_all": round((ok & gs["all_correct"].astype(bool)).mean(), 4)})
+                if "all_correct_gk" in gs:
+                    old = gs["all_correct_gk"].astype(bool)
+                    rows[-1].update({"all_correct_gk": round(old.mean(), 4), "e2e_all_gk": round((ok & old).mean(), 4)})
     return rows
 
 
@@ -486,16 +587,18 @@ def exp_filters(cfg: dict, args: argparse.Namespace) -> None:
 
 
 def exp_localization(cfg: dict, args: argparse.Namespace) -> None:
-    """E3: edge vs edge_svm (P/R/F1, Recall@k theo subset), ghi tables/e3_localization.csv.
+    """E3: edge, edge_svm, color, ranked (P/R/F1, Recall@k theo subset), ghi tables/e3_localization.csv.
 
     Denoise = giá trị E2 chọn trên tune. SVM chấm lại đúng danh sách ứng viên của edge, top-1 không lọc
     theo score_threshold (giữ Recall@k). ms edge_svm = localize_edge + chấm SVM. Chạy trên tune và split
-    báo cáo; cột `chosen` = True ở method có F1 ALL cao nhất trên tune (E4 dùng).
+    báo cáo; cột `chosen` = True ở method có F1 ALL cao nhất trên tune (E4 dùng), chỉ chọn trong LOC_METHODS:
+    các thí nghiệm đọc `chosen` là phần giữa kỳ. color, ranked (cuối kỳ) chạy với denoise của config như
+    run_pipeline. SVM và ranker đều đã thấy ảnh tune (ranker: chọn cấu hình), nên số tune lạc quan.
     """
     _records(cfg, args.split, args.limit, "E3")   # từ chối split qual / rỗng trước khi chạy E2
     dn = _chosen(cfg, "e2_filters.csv", "denoise", exp_filters, args)
     dcfg = load_config(args.config, {"preprocess": {"denoise": dn}})
-    model = _load_svm(dcfg)
+    model, ranker = _load_svm(dcfg), load_pipeline_model("ranker", cfg)
     table: list[dict] = []
     for split in _splits(args):
         recs = _records(cfg, split, args.limit, "E3")
@@ -509,16 +612,17 @@ def exp_localization(cfg: dict, args: argparse.Namespace) -> None:
                 svm = score_candidates(img, cands, model, dcfg)
             rows += localization_rows(r, cands, t_edge.ms, "edge", dn, cfg)
             rows += localization_rows(r, svm, t_edge.ms + t_svm.ms, "edge_svm", dn, cfg)
+            rows += final_localization(r, img, ranker, cfg)[0]
             if i % 50 == 0 or i == len(recs):
                 print(f"  {i}/{len(recs)}")
         table += [{"split": split, **x} for x in summarize_localization(pd.DataFrame(rows), ["method"])]
-    best = pick_best(table, "method", order=LOC_METHODS)
+    best = pick_best([x for x in table if x["method"] in LOC_METHODS], "method", order=LOC_METHODS)
     for x in table:
-        x["denoise"] = dn
+        x["denoise"] = cfg["preprocess"]["denoise"] if x["method"] in FINAL_LOC_METHODS else dn
         x["chosen"] = x["method"] == best
     path = os.path.join(cfg["paths"]["results"], "tables", "e3_localization.csv")
     write_csv(table, path)
-    print(f"E3 chọn method = {best} (F1 cao nhất trên tune)")
+    print(f"E3 chọn method giữa kỳ = {best} (F1 cao nhất trên tune, trong {LOC_METHODS})")
     cols = ["split", "method", "subset", "n", "precision", "recall", "f1", "recall_at_1", "recall_at_3",
             "recall_at_5", "ms_mean"]
     _print_table(table, cols)
@@ -526,8 +630,9 @@ def exp_localization(cfg: dict, args: argparse.Namespace) -> None:
 
 
 def rectify_image_rows(seg_rows: list[dict], corner: dict[str, float | None], loc_ok: bool,
-                       diag: float | None = None) -> list[dict]:
-    """Dòng E4 của một ảnh từ `segmentation_rows`: giữ binarize = otsu, segmenter = cca (SPEC 10 cố định).
+                       diag: float | None = None, config: str = "giua_ky") -> list[dict]:
+    """Dòng E4 của một ảnh. config "giua_ky": từ `segmentation_rows`, giữ binarize = otsu, segmenter = cca
+    (SPEC 10 cố định). config "cuoi_ky": từ `final_segmentation_rows`, giữ mọi dòng.
 
     corner = {crop_method: corner_error hoặc None}, chỉ gắn cho crop_source = pred (crop gt dùng quad
     thật nên không có sai số góc). loc_ok = top-1 định vị đúng (IoU ≥ ngưỡng): khi True, mỗi dòng pred
@@ -536,10 +641,11 @@ def rectify_image_rows(seg_rows: list[dict], corner: dict[str, float | None], lo
     """
     out = []
     for r in seg_rows:
-        if r["binarize"] != "otsu" or r["segmenter"] != "cca":
+        if config == "giua_ky" and (r["binarize"] != "otsu" or r["segmenter"] != "cca"):
             continue
-        row = {k: r[k] for k in ("image_id", "subset", "crop_source", "crop_method", "n_boxes",
-                                 "count_match", "pos0_hit", "pos1_6_hits", "all_correct", "ms")}
+        row = {"config": config, **{k: r[k] for k in ("image_id", "subset", "crop_source", "crop_method", "segmenter",
+                                                      "n_boxes", "count_match", "pos0_hit", "pos1_6_hits",
+                                                      "all_correct", "all_correct_gk", "ms") if k in r}}
         ce = corner.get(r["crop_method"]) if r["crop_source"] == "pred" else None
         row["corner_error"] = ce
         row["corner_rel"] = ce / diag if ce is not None and diag else None
@@ -551,13 +657,15 @@ def rectify_image_rows(seg_rows: list[dict], corner: dict[str, float | None], lo
 
 
 def rectify_table(df: pd.DataFrame) -> list[dict]:
-    """Gom E4 theo crop_source × crop_method × subset (+ ALL): metric 9.3 + corner_error (9.2).
+    """Gom E4 theo config × crop_source × crop_method × segmenter × subset (+ ALL): metric 9.3 + corner_error (9.2).
 
     corner_n / corner_mean / corner_median tính trên các dòng có corner_error (ảnh định vị đúng, có quad).
     """
-    rows = summarize_segmentation(df, ["crop_source", "crop_method"])
+    keys = ["config", "crop_source", "crop_method", "segmenter"]
+    rows = summarize_segmentation(df, keys)
+    rows.sort(key=lambda r: r["config"] != "giua_ky")      # giữa kỳ trước, thứ tự còn lại giữ nguyên
     for r in rows:
-        g = df[(df["crop_source"] == r["crop_source"]) & (df["crop_method"] == r["crop_method"])]
+        g = df[(df[keys] == [r[k] for k in keys]).all(axis=1)]
         if r["subset"] != "ALL":
             g = g[g["subset"] == r["subset"]]
         ce = g["corner_error"].dropna()
@@ -569,6 +677,14 @@ def rectify_table(df: pd.DataFrame) -> list[dict]:
     return rows
 
 
+def _corner_errors(rec: PlateRecord, img: np.ndarray, top1: Candidate, crops: dict[str, str]) -> dict[str, float]:
+    """Sai số góc của từng crop. crops: {tên crop: "bbox" (4 góc bbox ngang) hoặc cách nắn}."""
+    x1, y1, x2, y2 = top1.bbox
+    box = np.array([[x1, y1], [x2, y1], [x2, y2], [x1, y2]], np.float32)
+    return {name: corner_error(box if how == "bbox" else quad_from_candidate(img, top1, how), rec.quad)
+            for name, how in crops.items()}
+
+
 def exp_rectify(cfg: dict, args: argparse.Namespace) -> None:
     """E4: crop bbox vs warp quad (corner_error, count_match, pos acc), ghi tables/e4_rectify.csv.
 
@@ -576,15 +692,20 @@ def exp_rectify(cfg: dict, args: argparse.Namespace) -> None:
     gt (crop từ bbox/quad thật), pred (top-1, mọi ảnh; cột e2e_* mới tính định vị sai là hỏng), pred_tp
     (chỉ ảnh top-1 đúng IoU ≥ 0.5). corner_error (pixel ảnh gốc, SPEC 9.2): quad pred = quad_from_candidate; với crop
     bbox, quad ngầm là 4 góc bbox pred. Chỉ tính trên ảnh định vị đúng.
+    Cột config: "giua_ky" như trên, nắn bằng approxpoly (crop_method = quad). "cuoi_ky" = top-1 của ranked,
+    crop bbox / approxpoly / lines × cca / template; so lines + template với giua_ky là so trước / sau, các dòng
+    khác tách riêng ảnh hưởng của định vị, nắn và bộ tách. Một giả thuyết; bản có chọn giả thuyết ở E10.
+    template luôn trả 7 hộp nên count_match của nó luôn đúng, chỉ so bằng all_correct.
     """
     _records(cfg, args.split, args.limit, "E4")   # từ chối split qual / rỗng trước khi chạy E2/E3
     method = _chosen(cfg, "e3_localization.csv", "method", exp_localization, args)
     dn = _chosen(cfg, "e2_filters.csv", "denoise", exp_filters, args)
-    dcfg = load_config(args.config, {"preprocess": {"denoise": dn}})
+    dcfg = midterm_cfg(load_config(args.config, {"preprocess": {"denoise": dn}}))
     model = _load_svm(dcfg) if method == "edge_svm" else None
-    thr = get(cfg, "evaluate.iou_threshold", 0.5)
+    ranker = load_pipeline_model("ranker", cfg)
     recs = _records(cfg, args.split, args.limit, "E4")
-    print(f"E4 split={args.split} n={len(recs)} localize={method} denoise={dn} binarize=otsu segment=cca")
+    print(f"E4 split={args.split} n={len(recs)} giữa kỳ: {method} + {dn}, {MIDTERM_QUAD}, otsu, cca; "
+          f"cuối kỳ: ranked, {FINAL_CROPS}")
     rows: list[dict] = []
     for i, r in enumerate(recs, 1):
         img = read_image(r.path)
@@ -592,20 +713,25 @@ def exp_rectify(cfg: dict, args: argparse.Namespace) -> None:
         if model is not None:
             cands = score_candidates(img, cands, model, dcfg)
         top1 = cands[0] if cands else None
-        loc_ok = top1 is not None and iou(top1.bbox, r.bbox) >= thr
-        corner: dict[str, float | None] = {}
-        if loc_ok:
-            x1, y1, x2, y2 = top1.bbox
-            corner["bbox"] = corner_error(np.array([[x1, y1], [x2, y1], [x2, y2], [x1, y2]], np.float32), r.quad)
-            corner["quad"] = corner_error(quad_from_candidate(img, top1, dcfg["rectify"]["quad_method"]), r.quad)
-        rows += rectify_image_rows(segmentation_rows(r, img, top1, dcfg), corner, loc_ok, plate_diag(r.quad))
+        loc_ok = _top1_ok(r, top1, cfg)
+        diag = plate_diag(r.quad)
+        corner = _corner_errors(r, img, top1, {"bbox": "bbox", "quad": MIDTERM_QUAD}) if loc_ok else {}
+        rows += rectify_image_rows(segmentation_rows(r, img, top1, dcfg), corner, loc_ok, diag)
+        cands = localize_ranked(img, ranker, cfg)
+        top1 = cands[0] if cands else None
+        loc_ok = _top1_ok(r, top1, cfg)
+        corner = _corner_errors(r, img, top1, {c: c for c in FINAL_CROPS}) if loc_ok else {}
+        final = final_segmentation_rows(r, img, top1, cfg, FINAL_CROPS, ["cca", "template"])
+        rows += rectify_image_rows(final, corner, loc_ok, diag, "cuoi_ky")
         if i % 50 == 0 or i == len(recs):
             print(f"  {i}/{len(recs)}")
     table = rectify_table(pd.DataFrame(rows))
     path = os.path.join(cfg["paths"]["results"], "tables", "e4_rectify.csv")
     write_csv(table, path)
-    _print_table(table, ["crop_source", "crop_method", "subset", "n", "corner_n", "corner_mean",
-                         "corner_median", "corner_rel_median", "count_match", "all_correct", "e2e_count", "e2e_all"])
+    _print_table([t for t in table if t["subset"] == "ALL"],
+                 ["config", "crop_source", "crop_method", "segmenter", "n", "corner_n", "corner_mean",
+                  "corner_median", "corner_rel_median", "count_match", "all_correct", "e2e_count", "e2e_all",
+                  "e2e_all_gk"])
     print(f"đã ghi {path}")
 
 
@@ -623,9 +749,8 @@ def char_box_rows(cfg: dict, args: argparse.Namespace, bin_m: str) -> dict[tuple
     acc: dict[tuple[str, str], list[int]] = {}
     for r in recs:
         gray = to_gray(rectify(read_image(r.path), r.bbox, r.quad, "quad", cfg))
-        b = clean_binary(ensure_text_white(binarize_plate(gray, bin_m, cfg["binarize"].get(bin_m, {}))))
-        for sm in SEGMENTERS:
-            pred = segment(b, sm, cfg)
+        for sm in FINAL_SEGMENTERS:
+            pred = _segment_gray(gray, bin_m, sm, cfg)
             tp, fp, fn = match_detections([(c.x1, c.y1, c.x2, c.y2) for c in pred],
                                           [(c.x1, c.y1, c.x2, c.y2) for c in labels[r.image_id]], thr)
             for sub in (r.subset, "ALL"):
@@ -658,24 +783,30 @@ def exp_binarize(cfg: dict, args: argparse.Namespace) -> None:
 
 
 def exp_segmentation(cfg: dict, args: argparse.Namespace) -> None:
-    """E6: cca vs projection × crop_source gt/pred (metric 9.3 + 9.4), ghi tables/e6_segmentation.csv.
+    """E6: cca, projection, template × crop_source gt/pred (metric 9.3 + 9.4), ghi tables/e6_segmentation.csv.
 
     Binarize cố định theo cfg["binarize"]["method"] (không chọn lại theo kết quả trên test),
     crop quad. Cột char_* (SPEC 9.4) chỉ có ở crop gt và chỉ khi data/char_labels có biển của split.
+    Cột config: "giua_ky" = cca / projection, crop pred từ edge_svm + approxpoly. "cuoi_ky" = template trên crop gt,
+    và cả ba bộ tách trên crop pred từ ranked + rectify.quad_method.
     """
     bin_m = cfg["binarize"]["method"]
     df = _segmentation_df(cfg, args)
     df = df[(df["binarize"] == bin_m) & (df["crop_method"] == "quad")]
-    rows = summarize_segmentation(df, ["segmenter", "crop_source"])
+    final = _segmentation_df(cfg, args, "segmentation_final.csv")
+    both = pd.concat([df.assign(config="giua_ky"), final.assign(config="cuoi_ky")], ignore_index=True)
+    rows = [r for c in ("giua_ky", "cuoi_ky")
+            for r in summarize_segmentation(both[both["config"] == c], ["config", "segmenter", "crop_source"])]
     chars = char_box_rows(cfg, args, bin_m)
     empty = {"char_n": 0, "char_precision": None, "char_recall": None, "char_f1": None}
     for r in rows:
         r.update(chars.get((r["segmenter"], r["subset"]), empty) if r["crop_source"] == "gt" else empty)
     path = os.path.join(cfg["paths"]["results"], "tables", "e6_segmentation.csv")
     write_csv(rows, path)
-    print(f"E6 split={args.split}: binarize {bin_m}, crop quad")
-    _print_table(rows, ["segmenter", "crop_source", "subset", "n", "count_match", "pos0_acc",
-                        "pos1_6_acc", "all_correct"] + (["e2e_count", "e2e_all"] if "loc_ok" in df else []))
+    print(f"E6 split={args.split}: binarize {bin_m}, giữa kỳ nắn {MIDTERM_QUAD}, cuối kỳ nắn {cfg['rectify']['quad_method']}")
+    _print_table(rows, ["config", "segmenter", "crop_source", "subset", "n", "count_match", "pos0_acc",
+                        "pos1_6_acc", "all_correct"]
+                 + [c for c in ("e2e_count", "e2e_all", "all_correct_gk", "e2e_all_gk") if all(c in r for r in rows)])
     if chars:
         print("SPEC 9.4 (crop gt):")
         for (sm, sub), m in sorted(chars.items()):
