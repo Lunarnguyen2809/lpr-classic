@@ -201,7 +201,14 @@ def main():
              "binarize": "nhị phân hóa (B)", "segment": "tách ký tự (B)",
              "total_edge": "tổng (không SVM)", "total": "tổng"}
     rows = []
+    # bảng của báo cáo lấy cấu hình giữa kỳ. CSV từ #65 đo tiền xử lý ngay trong lượt chạy, không còn ước lượng
     e7 = rd(src / "e7_runtime.csv")
+    if "config" in e7[0]:
+        e7 = [r for r in e7 if r["config"] == "giua_ky"]
+        names["localize_other"] = "Sobel, morph đa tỉ lệ, lọc, NMS"
+        old = r" Bước ``Sobel, morph, lọc, NMS'' được ước lượng bằng hiệu thời gian \code{localize\_edge} trừ thời gian tiền xử lý đo riêng."
+        assert old in CAPS["t_e7"]["caption"]
+        CAPS["t_e7"]["caption"] = CAPS["t_e7"]["caption"].replace(old, " Mọi bước đo trong cùng một lượt chạy.")
     for st in names:
         for r in e7:
             if r["step"] == st and r["subset"] == "ALL":

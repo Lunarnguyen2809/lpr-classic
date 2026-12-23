@@ -323,11 +323,11 @@ def test_runtime_table_mean_p95_and_subset():
     rows = [{"image_id": f"i{i}", "subset": "base" if i < 3 else "db", "step": "total", "ms": float(i * 10)}
             for i in range(1, 5)]
     rows.append({"image_id": "i1", "subset": "base", "step": "segment", "ms": 2.0})
-    t = run_all.runtime_table(pd.DataFrame(rows))
+    t = run_all.runtime_table(pd.DataFrame(rows).assign(config="giua_ky"))
     assert [r["step"] for r in t].index("segment") < [r["step"] for r in t].index("total")  # theo RUNTIME_STEPS
     tot = {r["subset"]: r for r in t if r["step"] == "total"}
     assert list(tot) == ["base", "db", "ALL"]
-    assert tot["ALL"]["n"] == 4 and tot["ALL"]["ms_mean"] == 25.0
+    assert tot["ALL"]["n"] == 4 and tot["ALL"]["ms_mean"] == 25.0 and tot["ALL"]["ms_median"] == 25.0
     assert tot["ALL"]["ms_p95"] == pytest.approx(38.5)
     assert tot["base"]["n"] == 2 and tot["db"]["ms_mean"] == 35.0
 
@@ -696,3 +696,66 @@ def test_segmentation_df_reruns_when_quad_method_changed(pred_dir):
     write(final=_final_seg_df().replace({"crop_method": {"lines": "minarearect"}}))
     run_all._segmentation_df(tcfg, ARGS)
     assert len(calls) == 1
+
+
+# ---------- E7: đo trong một lượt chạy (#65) ----------
+
+def test_runtime_one_single_pass_and_steps_add_up(cfg, monkeypatch):
+    """preprocess chỉ chạy một lần, được trả lại sau khi đo, và các bước cộng lại bằng tổng đo trực tiếp."""
+    calls = []
+    real = run_all.edge_module.preprocess
+    counted = lambda im, c: calls.append(1) or real(im, c)  # noqa: E731
+    monkeypatch.setattr(run_all.edge_module, "preprocess", counted)
+    ms = run_all._runtime_one(_image(cfg), run_all.midterm_cfg(cfg), None)
+    assert len(calls) == 1 and run_all.edge_module.preprocess is counted
+    assert "segment" in ms and "hog_svm" not in ms and min(ms.values()) >= 0
+    parts = sum(v for k, v in ms.items() if not k.startswith("total"))
+    assert parts == pytest.approx(ms["total"]) and ms["total_edge"] == ms["total"]
+
+
+def test_time_preprocess_restores_after_error():
+    real = run_all.edge_module.preprocess
+    with pytest.raises(RuntimeError):
+        with run_all._time_preprocess({}):
+            raise RuntimeError
+    assert run_all.edge_module.preprocess is real
+
+
+def test_runtime_final_splits_ocr_from_total(cfg, monkeypatch):
+    monkeypatch.setattr(run_all, "run_pipeline", lambda im, c, m, **kw: {"ms": {"localize": 2.0, "ocr": 5.0}})
+    ms = run_all._runtime_final(np.zeros((2, 2, 3), np.uint8), cfg, {}, {})
+    assert ms["total"] > 0 and ms["localize"] == 2.0 and ms["ocr"] == 5.0
+    assert ms["total"] - ms["total_no_ocr"] == pytest.approx(5.0)
+    assert ms["total"] - ms["unaccounted"] == pytest.approx(7.0)    # thời gian bước là số giả nên unaccounted có thể âm
+
+
+def test_exp_runtime_table_has_every_config(cfg, tmp_path, monkeypatch):
+    order = []
+    monkeypatch.setattr(run_all, "_records", lambda *a: [_record() for _ in range(3)])
+    monkeypatch.setattr(run_all, "_chosen", lambda c, n, col, r, a: {"method": "edge", "denoise": "bilateral"}[col])
+    monkeypatch.setattr(run_all, "read_image", lambda p: None)
+    monkeypatch.setattr(run_all, "load_models", lambda c, loc: {})
+    monkeypatch.setattr(run_all, "_runtime_one", lambda im, c, m: order.append(c["rectify"]["quad_method"]) or {"total": 1.0})
+    monkeypatch.setattr(run_all, "_runtime_final", lambda im, c, m, kw: order.append(kw["quad_method"]) or {"total": 2.0})
+    tcfg = {**cfg, "paths": {**cfg["paths"], "results": str(tmp_path)}}
+    run_all.exp_runtime(tcfg, argparse.Namespace(split="tune", limit=None, config="config/default.yaml"))
+    t = pd.read_csv(tmp_path / "tables" / "e7_runtime.csv")
+    assert list(t[t.subset == "ALL"].config) == ["giua_ky", "cuoi_ky_1gt", "cuoi_ky"]
+    assert set(t.n) == {3} and set(t[t.config == "giua_ky"].segmenter) == {"cca"} and t.machine.notna().all()
+    a, b, z = "approxpoly", "lines", None
+    assert order == [a, b, z] + [a, b, z, b, z, a, z, a, b]       # lượt khởi động, rồi xoay thứ tự theo ảnh
+
+
+def test_vn_lookup_never_touches_test(cfg, monkeypatch):
+    """E8 phải chạy lại E2 / E3 thì chỉ trên tune, dù --split mặc định là test."""
+    seen = []
+
+    def chosen(c, name, col, runner, a):
+        seen.append((a.split, a.limit))
+        raise RuntimeError("dừng")
+
+    monkeypatch.setattr(run_all, "load_vn_records", lambda c: [_vn_rec("vn_1")])
+    monkeypatch.setattr(run_all, "_chosen", chosen)
+    with pytest.raises(RuntimeError):
+        run_all.exp_vn_qualitative(cfg, argparse.Namespace(split="test", limit=5, config="config/default.yaml"))
+    assert seen == [("tune", None)]

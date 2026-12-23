@@ -1082,9 +1082,29 @@ Chỉ chạy tune (n = 198). Số tune lạc quan: ranker, khuôn template và c
 | cuoi_ky | template | pred | **0.530** | **0.495** |
 
 - **Khi so trước/sau phải báo cả hai khuôn.** Trên crop giữa kỳ (`approxpoly`), đổi khuôn chấm làm cùng một dự đoán đi từ 0.253 xuống 0.101. Chỉ báo khuôn mới thì mức tăng bị thổi phồng (0.101 → 0.530); theo khuôn cũ là 0.253 → 0.495. Độ đo không phụ thuộc khuôn là tỉ lệ đọc đúng trọn biển ở E10.
-- **Bẫy đã sửa:** config mặc định giờ là `quad_method: lines`, nên E0/E4 chạy lại sẽ ra dòng "giữa kỳ" với nắn cuối kỳ. Đã ghim `approxpoly`. E7 và E8 vẫn nắn theo config (`lines`): xử lý ở #65, #68.
+- **Bẫy đã sửa:** config mặc định giờ là `quad_method: lines`, nên E0/E4 chạy lại sẽ ra dòng "giữa kỳ" với nắn cuối kỳ. Đã ghim `approxpoly`. E7 đã ghim ở #65; E8 vẫn nắn theo config (`lines`): xử lý ở #68.
 - E4: trên `ranked`, sai số góc trung vị bbox 16.7 px, `approxpoly` 12.9 px, `lines` 8.4 px (183 ảnh định vị đúng).
 - Đối chiếu: E6 `template` pred khớp E10 `cuoi_ky_1gt` ở cả 198 ảnh (`loc_ok` và `seg_ok`); gt giữa kỳ theo khuôn cũ ra đúng 0.540 / 0.596 đã báo cáo.
 - `template` luôn trả 7 hộp nên `count_match` luôn bằng 1, không dùng để so.
 - File `predictions/segmentation.csv` tạo trước thay đổi này không dùng lẫn được (có thể nắn bằng `lines`, thiếu `all_correct_gk`): E5, E6, triage gặp file cũ sẽ dừng và báo chạy lại `--exp predict`, không tự ghi đè.
 - Triage đọc `all_correct` theo khuôn cuối kỳ: trên tune, cấu hình giữa kỳ chỉ còn 20 ảnh `ok` (khuôn cũ: 50) và ngưỡng sai số góc thành 27.33 px (đã báo cáo: 22.30). Muốn đối chiếu với triage giữa kỳ thì #66 phải cho chọn khuôn.
+
+### E7 đo trong một lượt chạy, thêm pipeline cuối kỳ (#65), 2026-12-23, Châu Anh
+
+Chỉ chạy tune (n = 198), đây là lần đo thử; số chính thức đo trên test ở Mốc 3. Máy: Intel Core Ultra 9 185H, 22 luồng, Windows 11, cắm sạc, Power mode = Best performance. Mỗi ảnh chạy ba cấu hình liền nhau, xoay thứ tự. Đo hai lượt; lượt 2 chạy ngược thứ tự ảnh. ms/ảnh, mỗi ô là lượt 1 / lượt 2:
+
+| config | bước | trung bình | trung vị | p95 |
+|---|---|---|---|---|
+| giua_ky | tổng (không có OCR) | 39.3 / 33.8 | 39.4 / 32.5 | 51.0 / 49.9 |
+| cuoi_ky_1gt | tổng không OCR | 85.7 / 80.4 | 81.6 / 78.2 | 122.1 / 114.8 |
+| cuoi_ky_1gt | tổng có OCR | 100.9 / 93.9 | 98.2 / 91.6 | 138.7 / 131.9 |
+| cuoi_ky | tổng không OCR | 92.3 / 87.4 | 88.1 / 85.7 | 131.3 / 128.4 |
+| cuoi_ky | tổng có OCR | 141.6 / 133.3 | 132.3 / 122.7 | 218.2 / 223.8 |
+
+- **Cuối kỳ chậm hơn giữa kỳ 2.2–2.4 lần (một giả thuyết) và 2.4–2.6 lần (đầy đủ)**, tính theo trung bình không OCR. Phần tăng chủ yếu ở định vị: `localize` 74–79 ms, so với khoảng 33–38 ms của giữa kỳ (preprocess + localize_other + hog_svm).
+- Thử nhiều giả thuyết làm OCR tăng từ 14–15 lên 46–49 ms, vì đọc lại từng giả thuyết.
+- **Độ lặp lại:** so với lượt 1, trung bình lượt 2 thấp hơn 5–7% ở cuối kỳ, 14% ở giữa kỳ; từng ảnh có thể lệch hơn nhiều. Báo tỉ lệ và số làm tròn, không so chênh lệch vài ms.
+- Tổng các bước khớp tổng đo trực tiếp: `unaccounted` trung bình (dòng ALL) không quá 0.25 ms.
+- **Chế độ nguồn quan trọng:** một lượt trước đó ở Best power efficiency bị trôi, giữa kỳ từ 29 ms (33 ảnh đầu) lên 81 ms (33 ảnh cuối), nên đã bỏ. Ở Best performance không còn trôi như vậy. Trước khi đo ở Mốc 3 phải kiểm lại chế độ này.
+- Không so các số này với 139.8 ms đã báo cáo ở giữa kỳ: khác tập ảnh (test), khác code (trước đợt tối ưu tốc độ) và khác cách đo.
+- E8 nếu phải chạy lại E2/E3 để biết phương pháp đã chọn thì giờ chỉ chạy trên tune (trước đây có thể chạy cả test). Khi đó `e2_filters.csv`, `e3_localization.csv` bị ghi lại chỉ còn dòng tune, mà bảng báo cáo cần dòng test: ở Mốc 3 chạy E2, E3 đủ ảnh trước E8, và sao lưu hai bảng này.
