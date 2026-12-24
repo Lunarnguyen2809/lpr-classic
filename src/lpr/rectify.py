@@ -203,6 +203,14 @@ def apply_offset(quad: Quad, offset: np.ndarray) -> Quad:
     return order_quad(moved.reshape(4, 2))
 
 
+def approx_falls_back(img: np.ndarray, cand: Candidate) -> bool:
+    """True nếu cách nắn approxpoly không tìm được tứ giác trên mặt nạ xanh và phải lùi về minAreaRect.
+
+    False chỉ nghĩa là có tứ giác hợp lệ, không bảo đảm tứ giác đó ôm đúng biển.
+    """
+    return _approx_quad(img, cand) is None
+
+
 def quad_from_candidate(img: np.ndarray, cand: Candidate, method: str) -> Quad:
     """Ước lượng tứ giác biển từ ứng viên.
 

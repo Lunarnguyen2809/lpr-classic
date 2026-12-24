@@ -35,7 +35,7 @@ python report/make_figures.py <thư mục chứa tables/*.csv> report
 python report/check_tex.py report
 ```
 
-Thư mục CSV là đầu ra của `experiments/run_all.py` và `experiments/triage_failures.py` (các file `e2_filters.csv`, `e3_localization.csv`, `e4_rectify.csv`, `e7_runtime.csv`, `triage_stage_counts.csv`, `triage_gt_vs_pred.csv`). Cần matplotlib. Các hình `triage_stages.png` và `grid_*.jpg` copy từ `figures/` và `failures/` của cùng thư mục kết quả (test giữa kỳ: `results/test_gk/`) (đã thu nhỏ về chiều rộng 900 px).
+Thư mục CSV là đầu ra của `experiments/run_all.py` và `experiments/triage_failures.py` (các file `e2_filters.csv`, `e3_localization.csv`, `e4_rectify.csv`, `e7_runtime.csv`, `triage_stage_counts.csv`, `triage_gt_vs_pred.csv`). Cần matplotlib. Bảng so trước/sau (Bảng `tab:triagecmp`) gõ tay từ `triage_compare.csv`, `triage_reading.csv`. Các hình `triage_stages.png` và `grid_*.jpg` copy từ `figures/` và `failures/` của cùng thư mục kết quả (test giữa kỳ: `results/test_gk/`) (đã thu nhỏ về chiều rộng 900 px).
 
 ## Ghi chú số liệu
 
