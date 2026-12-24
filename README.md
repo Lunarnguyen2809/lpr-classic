@@ -220,7 +220,7 @@ lpr-classic/
 Tham số đọc từ `config/default.yaml`. Mọi tham số và lựa chọn phương pháp đều chọn trên tập tune; tập test chỉ dùng để báo cáo.
 
 ```bash
-# 1. Kiểm tra cài đặt (353 test, không cần dữ liệu)
+# 1. Kiểm tra cài đặt (368 test, không cần dữ liệu)
 pytest -q
 python experiments/run_all.py --list
 
@@ -240,8 +240,9 @@ python experiments/run_all.py --exp predict --split tune --limit 20
 python experiments/run_all.py --exp all --config config/test_gk.yaml                    # results/test_gk/
 python experiments/run_all.py --exp all --config config/test_ck.yaml --split test_ck    # results/test_ck/
 
-# 5. Phân tích lỗi theo bước pipeline (cần kết quả E0 trong cùng thư mục)
+# 5. Phân tích lỗi theo bước pipeline (cần kết quả E0 và E10 trong cùng thư mục)
 python experiments/triage_failures.py --config config/test_gk.yaml
+python experiments/triage_failures.py --config config/test_ck.yaml --split test_ck
 ```
 
 Chạy riêng một thí nghiệm: `python experiments/run_all.py --exp <tên> --split tune`, thêm `--limit N` nếu chỉ muốn thử vài ảnh. `--split` mặc định là `test`; hai tập test chỉ chạy được với config riêng (`config/test_gk.yaml`, `config/test_ck.yaml`: kế thừa `default.yaml`, chỉ đổi thư mục kết quả), ghép sai thì script dừng trước khi chạy. Đường dẫn `tables/`, `predictions/`, `figures/` trong bảng dưới tính từ thư mục kết quả của config. `--split test_ck` chạy trên tập test cuối kỳ (2012 ảnh, bỏ 150 ảnh không biển); theo plan chỉ chạy **một lần** ở Mốc 3. Bảng định vị có thêm CI 95% của R@1 và R@1 theo IoU đa giác; bảng tách ký tự có CI của all_correct.
@@ -260,12 +261,12 @@ Bảng E4, E6 có cột `config`: `giua_ky` là cấu hình đã báo cáo giữ
 | E5 | `binarize` | Nhị phân hóa: Otsu và adaptive | `tables/e5_binarize.csv` |
 | E6 | `segmentation` | Tách ký tự: CCA, projection và khớp khuôn (`template`) | `tables/e6_segmentation.csv` |
 | E7 | `runtime` | Thời gian từng bước của giữa kỳ và cuối kỳ, đo xen kẽ trên cùng ảnh (chạy khi máy rảnh, cắm sạc). Cuối kỳ có OCR, giữa kỳ không, nên so bằng dòng `total_no_ocr` | `tables/e7_runtime.csv`, `predictions/runtime.csv` |
-| E8 | `vn_qualitative` | Ảnh biển số VN, đánh giá định tính (cần `data/vn_custom/images/`); bảng tính trên mọi ảnh, ví dụ trong hình chỉ chọn từ nguồn ở `e8.figure_sources` (`config/default.yaml`, mặc định `kaggle_tanhphp`, Apache-2.0) | `figures/vn/*.png`, `tables/e8_vn.csv` |
+| E8 | `vn_qualitative` | Ảnh biển số VN, đánh giá định tính (cần `data/vn_custom/images/`; có thêm ảnh CCPD tune thì ghi dòng đối chiếu); bảng tính trên mọi ảnh, ví dụ trong hình chỉ chọn từ nguồn ở `e8.figure_sources` (`config/default.yaml`, mặc định `kaggle_tanhphp`, Apache-2.0) | `figures/vn/*.png`, `tables/e8_vn.csv` (từng ảnh), `tables/e8_vn_groups.csv` (số ảnh theo nhóm, phần giao, tần suất lùi về `minAreaRect`) |
 | E9 | `ocr` | (cuối kỳ) OCR: so mẫu NCC, kNN, SVM; có / không ràng buộc vị trí; crop gt và crop dự đoán | `tables/e9_ocr.csv`, `tables/e9_confusion.csv`, `predictions/ocr.csv` |
 | E10 | `end_to_end` | (cuối kỳ) Ảnh → chuỗi biển: giữa kỳ + OCR, cuối kỳ một giả thuyết, cuối kỳ đầy đủ; với `test_ck` thêm báo nhầm trên ảnh không biển | `tables/e10_end_to_end.csv`, `tables/e10_no_plate.csv`, `predictions/end_to_end.csv`, `figures/e10_examples.png` |
 | E11 | `sensitivity` | (cuối kỳ) Độ nhạy theo cỡ biển, độ nghiêng, độ sáng, độ mờ (tứ phân vị, CI 95%); chỉ đọc kết quả E10 nên phải chạy E10 cùng `--split` trước | `tables/e11_sensitivity.csv`, `tables/e11_sensitivity_diff.csv`, `figures/e11_sens_*.png` |
 
-Thí nghiệm sau tự đọc lựa chọn tốt nhất của thí nghiệm trước: E3 dùng bộ lọc E2 chọn; E0, E4, E7, E8 dùng bộ lọc và phương pháp định vị mà E2, E3 chọn (E3 chỉ chọn giữa `edge` và `edge_svm`); thiếu bảng thì tự chạy lại. E5, E6 đọc kết quả của E0. Bước phân tích lỗi ghi `tables/triage_*.csv`, `failures/<bước lỗi>/` và `figures/triage_stages.png`.
+Thí nghiệm sau tự đọc lựa chọn tốt nhất của thí nghiệm trước: E3 dùng bộ lọc E2 chọn; E0, E4, E7, E8 dùng bộ lọc và phương pháp định vị mà E2, E3 chọn (E3 chỉ chọn giữa `edge` và `edge_svm`); thiếu bảng thì tự chạy lại. E5, E6 đọc kết quả của E0. Bước phân tích lỗi chạy một lần cho ba cấu hình (giữa kỳ + CCA, giữa kỳ + projection, cuối kỳ), chấm bằng cả hai khuôn: `tables/triage_compare*.csv`, `triage_transition.csv` (ảnh đổi bước lỗi thế nào), `triage_reading.csv` (vẫn đọc đúng biển hay không), `failures/cuoi_ky/<bước lỗi>/`, `figures/triage_compare.png`. Các file `triage_*.csv` còn lại, `failures/<bước lỗi>/` và `figures/triage_stages.png` là của cấu hình giữa kỳ + CCA với khuôn giữa kỳ.
 
 **Giao diện demo (cuối kỳ):** tải ảnh lên hoặc bấm ảnh mẫu để xem vùng biển, 4 góc, biển đã nắn, hộp ký tự, chuỗi đọc được kèm độ tin cậy và log JSON; đổi được phương pháp từng khâu (khâu nắn mặc định "Tự động": thử nhiều cách, giữ kết quả tin cậy nhất; chọn một cách thì chỉ chạy cách đó). Chạy trên máy, không cần mạng. Cần `models/ranker.joblib`, `ocr_knn.joblib`, `ocr_template.joblib` (lệnh dựng ở trên), thêm `svm.joblib` nếu chọn định vị giữa kỳ:
 

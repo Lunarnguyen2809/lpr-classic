@@ -23,7 +23,7 @@ Nhánh `final/b-submission`, tách từ `main`. Hạn nộp 12:00 ngày 27/12/20
 ## Góp ý của Châu Anh ở #78
 - [x] Slide: test-gk đã dùng ở giữa kỳ, test-ck là số chính; 18 039 ký tự gốc; ký tự tỉnh ngoài An Huy đúng 11/21 (tính lại trên val, góp ý ghi 11/20); chương 2 sửa theo
 - [x] README: dùng `config/test_gk.yaml`, `config/test_ck.yaml`
-- [ ] Gộp `main` sau khi #79, #80 merge: sửa xung đột README và chương 4, ghi chú giữa kỳ cho phần triage và E8, thêm `e8_vn_groups.csv` vào notebook
+- [x] Gộp `main` sau khi #79, #80 merge: sửa xung đột README và chương 4, ghi chú giữa kỳ cho phần triage và E8, thêm `e8_vn_groups.csv` và bảng triage trước/sau vào notebook
 
 ## Trước khi chạy Mốc 3
 - [x] Máy chạy test phải có `models/ocr_svm.joblib`, thiếu thì E9 dừng ngay. Máy Bích thiếu file này, đã dựng 24/12 (`train_ocr.py` dựng cả ba model, khoảng 10 phút)
@@ -31,6 +31,6 @@ Nhánh `final/b-submission`, tách từ `main`. Hạn nộp 12:00 ngày 27/12/20
 
 ## Sau Mốc 3
 - [ ] Điền `\choso` trong báo cáo và slide (`grep -rn choso report slides`)
-- [ ] Thêm bảng cuối kỳ của E3, E4, E6, E7 và triage vào báo cáo
+- [ ] Thêm bảng cuối kỳ của E3, E4, E6, E7 vào báo cáo; điền số test của triage (bảng tune đã có)
 - [ ] Chạy lại notebook khi đã có `results/test_gk` và `results/test_ck`
 - [ ] Thay `slides/figures/ck_e10_examples.jpg` bằng ví dụ trên test

@@ -36,7 +36,7 @@ from lpr.localize.ranker import localize_ranked
 from lpr.ocr import crop_char, normalize_plate
 from lpr.pipeline import STATUSES, STEP_NAMES, load_model as load_pipeline_model, load_models, run_pipeline
 from lpr.preprocess import preprocess, to_gray
-from lpr.rectify import corner_error, plate_diag, quad_from_candidate, rectify, warp_plate
+from lpr.rectify import approx_falls_back, corner_error, plate_diag, quad_from_candidate, rectify, warp_plate
 from lpr.segment import segment
 from lpr.types import Candidate, CharBox, PlateRecord
 from lpr.visualize import draw_candidates, draw_char_boxes
@@ -988,7 +988,9 @@ E8_CHARS = (7, 10)                 # số ký tự hợp lý của một biển 
 E8_ROWS = 6                        # số ví dụ (hàng) mỗi hình
 E8_CROP_W = 480                    # bề rộng hiển thị ảnh gốc đã cắt quanh biển
 VN_COLS = ["image_id", "plate_colour", "vehicle", "n_lines", "conditions", "score", "iou", "loc_ok",
-           "n_chars_gt", "n_chars_pred", "lines_gt", "lines_pred", "seg_ok_gt", "seg_ok_pred"]
+           "n_chars_gt", "n_chars_pred", "lines_gt", "lines_pred", "seg_ok_gt", "seg_ok_pred", "aspect",
+           "quad_fallback"]
+E8_SQUARE = 1.5                    # hộp thật có rộng/cao dưới mức này = biển gần vuông
 
 
 def _vn_meta(cfg: dict) -> dict[str, dict]:
@@ -1018,7 +1020,8 @@ def vn_image_result(img: np.ndarray, rec: PlateRecord, cands: list[Candidate], c
 
     Pred: quad_from_candidate -> nắn quad -> binarize -> segment. Gt: ảnh VN không có quad nên cắt bbox thật
     (rectify lùi về bbox) -> binarize -> segment; tách lỗi định vị khỏi lỗi tách ký tự.
-    Output: dict gồm top1, iou, loc_ok và, cho mỗi nguồn p thuộc {pred, gt}, rect_<p> (BGR 220×70, None nếu
+    quad_fallback: approxpoly phải lùi về minAreaRect (None nếu không có ứng viên).
+    Output: dict gồm top1, iou, loc_ok, quad_fallback và, cho mỗi nguồn p thuộc {pred, gt}, rect_<p> (BGR 220×70, None nếu
     pred không có ứng viên), bin_<p>, boxes_<p>.
     """
     thr = get(cfg, "evaluate.iou_threshold", 0.5)
@@ -1029,11 +1032,12 @@ def vn_image_result(img: np.ndarray, rec: PlateRecord, cands: list[Candidate], c
     out["rect_gt"] = rect_gt
     out["bin_gt"], out["boxes_gt"] = _vn_stage(to_gray(rect_gt), cfg)
     if top1 is None:
-        out.update(rect_pred=None, bin_pred=None, boxes_pred=[])
+        out.update(rect_pred=None, bin_pred=None, boxes_pred=[], quad_fallback=None)
     else:
         quad = quad_from_candidate(img, top1, cfg["rectify"]["quad_method"])
         rect = rectify(img, top1.bbox, quad, "quad", cfg)
         out["rect_pred"] = rect
+        out["quad_fallback"] = approx_falls_back(img, top1)
         out["bin_pred"], out["boxes_pred"] = _vn_stage(to_gray(rect), cfg)
     return out
 
@@ -1050,7 +1054,56 @@ def vn_row(rec: PlateRecord, meta: dict, res: dict) -> dict:
             "lines_gt": len({b.line for b in res["boxes_gt"]}),
             "lines_pred": len({b.line for b in res["boxes_pred"]}),
             "seg_ok_gt": _seg_plausible(res["boxes_gt"], rec.n_lines),
-            "seg_ok_pred": _seg_plausible(res["boxes_pred"], rec.n_lines)}
+            "seg_ok_pred": _seg_plausible(res["boxes_pred"], rec.n_lines),
+            "aspect": round((rec.bbox[2] - rec.bbox[0]) / max(1, rec.bbox[3] - rec.bbox[1]), 3),
+            "quad_fallback": res["quad_fallback"]}
+
+
+def vn_groups(df: pd.DataFrame) -> list[dict]:
+    """Bảng e8_vn_groups.csv: số ảnh (không phải tỉ lệ) theo nhóm.
+
+    n_cand: có ứng viên; both: vừa định vị đúng vừa tách đạt sơ bộ trên crop pred; square: hộp thật có
+    rộng/cao < E8_SQUARE; fallback / fallback_loc_ok: phải lùi về minAreaRect, trên ảnh có ứng viên / ảnh định vị đúng.
+    """
+    car = df["vehicle"] == "car"
+    groups = {"ALL": df["image_id"].notna(), "1 dòng": df["n_lines"] == 1, "2 dòng": df["n_lines"] == 2,
+              "ô tô 1 dòng": car & (df["n_lines"] == 1), "ô tô 2 dòng": car & (df["n_lines"] == 2),
+              **{f"xe {v}": df["vehicle"] == v for v in sorted(set(df["vehicle"]))},
+              **{f"biển {c}": df["plate_colour"] == c for c in sorted(set(df["plate_colour"]))}}
+    rows = []
+    for name, mask in groups.items():
+        g = df[mask]
+        ok, seg = g["loc_ok"].astype(bool), g["seg_ok_pred"].astype(bool)
+        fb = g["quad_fallback"].map(lambda v: v is not None and v == True)  # noqa: E712  (None / NaN = không có ứng viên)
+        rows.append({"group": name, "n": len(g), "n_cand": int(g["quad_fallback"].notna().sum()), "loc_ok": int(ok.sum()),
+                     "seg_ok_gt": int(g["seg_ok_gt"].astype(bool).sum()), "seg_ok_pred": int(seg.sum()),
+                     "both": int((ok & seg).sum()), "square": int((g["aspect"] < E8_SQUARE).sum()),
+                     "fallback": int(fb.sum()), "fallback_loc_ok": int((fb & ok).sum())})
+    return rows
+
+
+def ccpd_fallback_row(cfg: dict, model) -> dict | None:
+    """Mốc đối chiếu cho vn_groups: cùng định vị, cùng cách nắn trên CCPD tune (biển xanh).
+
+    Luôn chạy cả tune, không theo --limit. Thiếu ảnh CCPD (chỉ có ảnh VN) thì báo và trả None, E8 vẫn chạy tiếp.
+    """
+    recs = load_records(cfg, split="tune")
+    if not recs or not all(os.path.isfile(r.path) for r in recs):
+        print("thiếu ảnh CCPD tune: bỏ dòng đối chiếu trong e8_vn_groups.csv")
+        return None
+    n_cand = loc = fb = fb_ok = 0
+    for r in recs:
+        img = read_image(r.path)
+        cands = localize_edge(img, cfg)
+        if model is not None:
+            cands = score_candidates(img, cands, model, cfg)
+        if not cands:
+            continue
+        ok = iou(cands[0].bbox, r.bbox) >= get(cfg, "evaluate.iou_threshold", 0.5)
+        back = approx_falls_back(img, cands[0])
+        n_cand, loc, fb, fb_ok = n_cand + 1, loc + ok, fb + back, fb_ok + (ok and back)
+    return {"group": "CCPD tune", "n": len(recs), "n_cand": n_cand, "loc_ok": int(loc), "fallback": int(fb),
+            "fallback_loc_ok": int(fb_ok)}
 
 
 def summarize_vn(df: pd.DataFrame, by: str) -> list[dict]:
@@ -1178,10 +1231,11 @@ def exp_vn_qualitative(cfg: dict, args: argparse.Namespace) -> None:
     """E8: chạy pipeline tốt nhất trên ảnh VN (split qual), lưu ảnh minh họa vào figures/vn/.
 
     Luôn dùng ảnh VN (--split bị bỏ qua), --limit chỉ giới hạn số ảnh VN. Pipeline như E0: method E3 chọn,
-    denoise E2 chọn (cả hai trên tune, đọc qua _chosen), nắn quad, binarize theo cfg, segment chiếu dọc
+    denoise E2 chọn (cả hai trên tune, đọc qua _chosen), nắn quad kiểu giữa kỳ (approxpoly), binarize theo cfg, segment chiếu dọc
     (E8_SEGMENTER). Chạy thêm trên crop bbox thật để tách lỗi định vị khỏi lỗi tách ký tự. Ảnh VN không có
     nhãn ký tự nên "tách hợp lý" chỉ là kiểm tra thô (_seg_plausible), không phải metric. Ghi
-    tables/e8_vn.csv và tối đa 6 hình figures/vn/vn_{success,loc_fail,seg_fail,two_line,colour,night}.png
+    tables/e8_vn.csv (từng ảnh), tables/e8_vn_groups.csv (số ảnh theo nhóm, kèm dòng CCPD tune để so tần suất lùi
+    về minAreaRect) và tối đa 6 hình figures/vn/vn_{success,loc_fail,seg_fail,two_line,colour,night}.png
     (ví dụ chọn đều theo image_id, không ngẫu nhiên).
     """
     recs = load_vn_records(cfg)[: args.limit]
@@ -1190,7 +1244,7 @@ def exp_vn_qualitative(cfg: dict, args: argparse.Namespace) -> None:
     targs = argparse.Namespace(**{**vars(args), "split": "tune", "limit": None})   # nếu phải chạy lại E2/E3 thì chỉ trên tune, không đụng test
     method = _chosen(cfg, "e3_localization.csv", "method", exp_localization, targs)
     dn = _chosen(cfg, "e2_filters.csv", "denoise", exp_filters, targs)
-    dcfg = load_config(args.config, {"preprocess": {"denoise": dn}})
+    dcfg = midterm_cfg(load_config(args.config, {"preprocess": {"denoise": dn}}))   # nắn như bản đã báo cáo
     model = _load_svm(dcfg) if method == "edge_svm" else None
     meta = _vn_meta(cfg)
     print(f"E8 n={len(recs)} localize={method} denoise={dn} binarize={cfg['binarize']['method']} "
@@ -1213,6 +1267,13 @@ def exp_vn_qualitative(cfg: dict, args: argparse.Namespace) -> None:
     df = pd.DataFrame(rows)
     print(f"loc_ok {int(df['loc_ok'].sum())}/{len(df)}, seg_ok_gt {int(df['seg_ok_gt'].sum())}, "
           f"seg_ok_pred {int(df['seg_ok_pred'].sum())}")
+    groups = vn_groups(df)
+    ref = ccpd_fallback_row(dcfg, model)
+    groups += [ref] if ref else []
+    cols = list(groups[0])
+    gpath = os.path.join(cfg["paths"]["results"], "tables", "e8_vn_groups.csv")
+    write_csv([{c: g.get(c) for c in cols} for g in groups], gpath)
+    _print_table([{c: g.get(c) for c in cols} for g in groups], cols)
     for by in ("n_lines", "plate_colour", "vehicle"):
         print(f"-- theo {by}")
         _print_table(summarize_vn(df, by), [by, "n", "loc_ok", "seg_ok_gt", "seg_ok_pred", "chars_gt_med",
@@ -1228,7 +1289,7 @@ def exp_vn_qualitative(cfg: dict, args: argparse.Namespace) -> None:
         fpath = os.path.join(fdir, f"vn_{name}.png")
         save_vn_figure(items, fpath, f"E8 {titles[name]} (localize={method}+{dn}, segment={E8_SEGMENTER})")
         print(f"đã ghi {fpath}")
-    print(f"đã ghi {tpath}")
+    print(f"đã ghi {tpath}, {gpath}")
 
 
 OCR_METHODS = ["template", "knn", "svm"]
@@ -1351,6 +1412,8 @@ def end_to_end_row(rec: PlateRecord, res: dict, name: str, cfg: dict) -> dict:
             "loc_ok": v >= get(cfg, "evaluate.iou_threshold", 0.5),
             "corner_error": round(corner_error(res["quad"], rec.quad), 2) if res["quad"] is not None else None,
             "seg_ok": count_match(res["boxes"], rec.text) and all(hits),
+            "seg_ok_gk": count_match(res["boxes"], rec.text) and all(position_hits(res["boxes"], _midterm_ruler(cfg))),
+            "n_boxes": len(res["boxes"]),
             "char_acc": round(char_accuracy(res["text"], rec.text), 4), "plate_ok": ok,
             "accepted": res["status"] == "ok", "accepted_ok": ok and res["status"] == "ok",
             "hyp_candidate": hyp.get("candidate_rank"), "hyp_quad": hyp.get("quad_method"),

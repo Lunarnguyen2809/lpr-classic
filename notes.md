@@ -948,9 +948,9 @@ Crop pred tăng khoảng 40% tương đối nhờ định vị tốt hơn (top-1
 
 ## Triage lỗi
 
-Phần của A (SPEC 2.3), file `experiments/triage_failures.py`, test `tests/test_triage.py`. Phụ thuộc: `triage_failures.py` import các hàm của `run_all.py` (phần của B) là `_chosen`, `_load_svm`, `segmentation_rows`; đổi tên hoặc đổi chữ ký các hàm này sẽ làm hỏng triage (test_triage bắt lỗi import). SPEC không định nghĩa hàm hay định dạng cho bước này, nên thiết kế tối thiểu: đọc `results/predictions/{localization,segmentation}.csv` (E0), mỗi ảnh test gán đúng MỘT bước lỗi chính theo thứ tự pipeline. Chạy: `run_all.py --exp predict --split test` rồi `triage_failures.py`.
+Phần của A (SPEC 2.3), file `experiments/triage_failures.py`, test `tests/test_triage.py`. Phụ thuộc: `triage_failures.py` import các hàm của `run_all.py` (phần của B) như `_chosen`, `_load_svm`, `segmentation_rows`, `midterm_cfg`, `check_split_config`, `E10_CONFIGS`; đổi tên hoặc đổi chữ ký các hàm này sẽ làm hỏng triage (test_triage bắt lỗi import). SPEC không định nghĩa hàm hay định dạng cho bước này, nên thiết kế tối thiểu: đọc `predictions/{localization,segmentation,segmentation_final}.csv` (E0) và `end_to_end.csv` (E10), mỗi ảnh test gán đúng MỘT bước lỗi chính theo thứ tự pipeline. Chạy (từ #66): `run_all.py --exp predict`, `--exp end_to_end`, rồi `triage_failures.py`, cả ba với `--config config/test_gk.yaml`.
 
-Cấu hình: định vị `edge_svm` + `bilateral` (E3/E2 chọn trên tune), crop `quad`, binarize `otsu`, tách `cca` (mặc định config; `--segmenter projection` ghi thêm bảng hậu tố `_otsu_projection`).
+Cấu hình: định vị `edge_svm` + `bilateral` (E3/E2 chọn trên tune), crop `quad`, binarize `otsu`, tách `cca` (cấu hình giữa kỳ; từ #66 script chạy cả projection và pipeline cuối kỳ, xem mục Triage trước và sau cuối kỳ).
 
 Định nghĩa bước lỗi (ưu tiên từ trên xuống):
 
@@ -1082,12 +1082,12 @@ Chỉ chạy tune (n = 198). Số tune lạc quan: ranker, khuôn template và c
 | cuoi_ky | template | pred | **0.530** | **0.495** |
 
 - **Khi so trước/sau phải báo cả hai khuôn.** Trên crop giữa kỳ (`approxpoly`), đổi khuôn chấm làm cùng một dự đoán đi từ 0.253 xuống 0.101. Chỉ báo khuôn mới thì mức tăng bị thổi phồng (0.101 → 0.530); theo khuôn cũ là 0.253 → 0.495. Độ đo không phụ thuộc khuôn là tỉ lệ đọc đúng trọn biển ở E10.
-- **Bẫy đã sửa:** config mặc định giờ là `quad_method: lines`, nên E0/E4 chạy lại sẽ ra dòng "giữa kỳ" với nắn cuối kỳ. Đã ghim `approxpoly`. E7 đã ghim ở #65; E8 vẫn nắn theo config (`lines`): xử lý ở #68.
+- **Bẫy đã sửa:** config mặc định giờ là `quad_method: lines`, nên E0/E4 chạy lại sẽ ra dòng "giữa kỳ" với nắn cuối kỳ. Đã ghim `approxpoly`. E7 đã ghim ở #65; E8 ghim ở #68.
 - E4: trên `ranked`, sai số góc trung vị bbox 16.7 px, `approxpoly` 12.9 px, `lines` 8.4 px (183 ảnh định vị đúng).
 - Đối chiếu: E6 `template` pred khớp E10 `cuoi_ky_1gt` ở cả 198 ảnh (`loc_ok` và `seg_ok`); gt giữa kỳ theo khuôn cũ ra đúng 0.540 / 0.596 đã báo cáo.
 - `template` luôn trả 7 hộp nên `count_match` luôn bằng 1, không dùng để so.
 - File `predictions/segmentation.csv` tạo trước thay đổi này không dùng lẫn được (có thể nắn bằng `lines`, thiếu `all_correct_gk`): E5, E6, triage gặp file cũ sẽ dừng và báo chạy lại `--exp predict`, không tự ghi đè.
-- Triage đọc `all_correct` theo khuôn cuối kỳ: trên tune, cấu hình giữa kỳ chỉ còn 20 ảnh `ok` (khuôn cũ: 50) và ngưỡng sai số góc thành 27.33 px (đã báo cáo: 22.30). Muốn đối chiếu với triage giữa kỳ thì #66 phải cho chọn khuôn.
+- Triage đọc `all_correct` theo khuôn cuối kỳ: trên tune, cấu hình giữa kỳ chỉ còn 20 ảnh `ok` (khuôn cũ: 50) và ngưỡng sai số góc thành 27.33 px (đã báo cáo: 22.30). Đã xử lý ở #66: chấm bằng cả hai khuôn, bảng giữa kỳ dùng khuôn cũ.
 
 ### Bộ nộp cuối kỳ (#72), 2026-12-24, Bích
 
@@ -1128,3 +1128,52 @@ Chỉ chạy tune (n = 198), đây là lần đo thử; số chính thức đo t
 - **Nhưng rò rỉ không làm F1 tăng thấy được:** qua 20 lần chia, hai cách chỉ lệch 0.001. F1 0.927 cao hơn 0.919 là do may rủi khi chia, không phải mô hình tốt hơn. Đoán là vì các patch cùng ảnh (biển và nền) trông khác nhau, nên học patch này không giúp đoán patch kia.
 - F1 patch cao hơn F1 định vị trên test (0.776) vì hai số đo hai việc khác nhau: mẫu âm ngẫu nhiên dễ, và F1 định vị còn tính cả ảnh không có ứng viên đúng.
 - Tập mẫu và model không đổi: X, y, hệ số SVM trùng hẳn bản trước, nên các số E3/E4/E6 không bị ảnh hưởng.
+
+### Triage trước và sau cuối kỳ (#66), 2026-12-24, Châu Anh
+
+Chạy trên tune (198 ảnh): `run_all.py --exp predict`, `--exp end_to_end`, rồi `triage_failures.py`, đều `--split tune`. Quy tắc phân loại không đổi. Một ngưỡng sai số góc 22.30 px cho mọi cấu hình. Số ảnh:
+
+| bước lỗi | CCA (gk) | projection (gk) | cuối kỳ (gk) | CCA (ck) | projection (ck) | cuối kỳ (ck) | cuối kỳ (ck): vẫn đọc đúng biển |
+|---|---|---|---|---|---|---|---|
+| `loc_no_candidate` | 34 | 34 | 9 | 34 | 34 | 9 | 2 |
+| `loc_rank` | 5 | 5 | 12 | 5 | 5 | 12 | 2 |
+| `rectify` | 43 | 43 | 11 | 43 | 44 | 13 | 1 |
+| `segment_count` | 46 | 41 | 0 | 46 | 41 | 0 | 0 |
+| `segment_position` | 20 | 23 | 50 | 50 | 53 | 50 | 26 |
+| `ok` | 50 | 52 | 116 | 20 | 21 | 114 | 102 |
+
+(gk), (ck) là khuôn chấm. Chỉ so các cột cùng khuôn.
+
+- Kiểm tra: năm bảng giữa kỳ (CCA, khuôn gk) trùng hẳn code triage cũ; `ok` của cuối kỳ (khuôn ck) khớp cột `seg_ok` của bảng E10, tức định vị đúng và khớp khuôn (114/198 = 0.576).
+- `segment_count` = 0 ở cuối kỳ là do `template` luôn ra 7 hộp, không phải vì tách luôn đúng: lỗi chuyển sang `segment_position`.
+- `segment_position` không đồng nghĩa với hỏng: 26/50 ảnh vẫn đọc đúng cả biển.
+- 65 ảnh đọc sai của cuối kỳ (khuôn ck): 17 sai định vị, 12 `rectify`, 24 `segment_position`, 12 `ok` nhưng OCR sai. Chữ Hán sai ở 16/65 ảnh, và 5 ảnh chỉ sai mỗi chữ này.
+- **`loc_rank` tăng 5 → 12:** 10/12 ảnh có biển đúng ở hạng 1, nhưng bước chọn giả thuyết lấy hạng 2 (`loc_rank` của cuối kỳ xét ứng viên của giả thuyết được chọn). Tính chung thì chọn giả thuyết vẫn có lợi (đọc đúng 0.586 → 0.672), nhưng đây là chỗ còn sửa được.
+- `ok` → không `ok` (CCA → cuối kỳ): 10 ảnh theo khuôn gk, 2 ảnh theo khuôn ck, đều thành `segment_position`.
+- **Ngưỡng chỉ là quy ước:** đổi 22.30 thành 15 / 30 px thì `rectify` (khuôn gk) là 66 / 25 ở CCA và 22 / 8 ở cuối kỳ. Chiều so sánh giữ nguyên, số tuyệt đối thì không.
+- Trong 63 ảnh cuối kỳ định vị đúng nhưng chưa `ok` (khuôn ck), 49 ảnh `ok` trên crop gt: 8 `rectify`, 41 `segment_position`. Không quy cho sai số góc: đổi crop còn đổi ảnh nhị phân và nét chạm biên.
+- Xem lưới (tối đa 12 ảnh mỗi bước): `rectify` có quad cắt mất ký tự hoặc ôm thêm nền, hay gặp ở biển nghiêng và ảnh tối; `loc_no_candidate` gồm cả ảnh thấy biển nhưng hộp ôm rộng hơn nhãn (IoU < 0.5 dù đọc đúng, `base_0317`, `base_0381`); trong 12 ảnh `ok` nhưng đọc sai có 4 ảnh sai chữ Hán đầu biển (2 ảnh chỉ sai mỗi chữ này: `base_0465`, `challenge_0039`), còn lại là ký tự dễ lẫn (Q/0, B/R) và biển mờ, tối hoặc cháy sáng. `tilt_0006` là `ok` dù sai số góc 57 px, tức khớp khuôn tình cờ.
+
+### E8 ảnh Việt Nam: phần giao, tần suất lùi `minAreaRect` (#68), 2026-12-24, Châu Anh
+
+`run_all.py --exp vn_qualitative` (ảnh VN và CCPD tune, không đụng test). E8 ghim lại nắn `approxpoly` như bản giữa kỳ: chạy lại ra `e8_vn.csv` trùng hẳn bảng cũ ở mọi cột cũ. Số ảnh, từ `e8_vn_groups.csv`:
+
+| nhóm | n | có ứng viên | định vị đúng | đạt sơ bộ, crop gt | đạt sơ bộ, crop pred | giao (định vị đúng và đạt sơ bộ pred) | hộp gt rộng/cao < 1.5 | lùi `minAreaRect` / có ứng viên | lùi / định vị đúng |
+|---|---|---|---|---|---|---|---|---|---|
+| tất cả | 139 | 109 | 40 | 33 | 22 | **21** | 72 | 102/109 | **37/40** |
+| một dòng | 44 | 36 | 28 | 30 | 22 | 21 | 2 | 35/36 | 27/28 |
+| hai dòng | 95 | 73 | 12 | 3 | 0 | 0 | 70 | 67/73 | 10/12 |
+| ô tô một dòng | 38 | 32 | 25 | 27 | 21 | 20 | 2 | 31/32 | 24/25 |
+| ô tô hai dòng | 28 | 24 | 9 | 1 | 0 | 0 | 15 | 23/24 | 8/9 |
+| xe máy (đều hai dòng) | 61 | 45 | 2 | 2 | 0 | 0 | 53 | 40/45 | 1/2 |
+| biển trắng | 131 | 104 | 40 | 30 | 22 | 21 | 67 | 97/104 | 37/40 |
+| *CCPD tune, cùng cấu hình* | 198 | 191 | 159 | | | | | 35/191 | 17/159 |
+
+"Đạt sơ bộ" = 7–10 hộp và số dòng khớp nhãn, tách bằng `projection`; không có nhãn ký tự nên không nói hộp ôm đúng chữ.
+
+- 22 ảnh đạt sơ bộ không nằm hết trong 40 ảnh định vị đúng: `vn_0049` đạt dù IoU = 0 (đếm đủ hộp trên nền). Số nên báo là 21/139.
+- Nắn 4 góc bằng màu xanh gần như không hoạt động trên biển trắng: 37/40 ảnh định vị đúng phải lùi, so với 17/159 trên biển xanh CCPD tune. Cả 21 ảnh ở phần giao đều dùng `minAreaRect`.
+- Chỉ xét ô tô, biển hai dòng vẫn kém hơn hẳn (định vị đúng 9/28 so với 25/38; đạt sơ bộ trên crop gt 1/28 so với 27/38), nên khác biệt không chỉ do loại xe. Cùng là biển hai dòng, xe máy còn kém ô tô (2/61 so với 9/28).
+- 70/95 hộp gt hai dòng có rộng/cao < 1.5 (một dòng 2/44): gợi ý cần nhánh tìm biển gần vuông, chưa chứng minh bộ lọc hình dạng loại các biển này, vì bộ lọc xét hình chữ nhật xoay của ứng viên.
+- Crop gt cắt theo hộp chữ nhật, crop pred nắn theo tứ giác, nên hai cột "đạt sơ bộ" không so trực tiếp được.
+- Chưa làm (không bắt buộc): chia dòng khi còn giữ tỉ lệ biển rồi mới chuẩn hóa từng dòng.
