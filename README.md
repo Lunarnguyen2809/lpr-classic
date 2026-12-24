@@ -296,11 +296,12 @@ python -m jupyter nbconvert --to notebook --execute --inplace notebooks/02_pipel
 ## 6. Ảnh kết quả minh họa
 
 - `notebooks/02_pipeline_demo.ipynb`: từng bước trên 4 ảnh test (tiền xử lý, bản đồ cạnh và hình thái học, ứng viên, xếp hạng bằng SVM, nắn, nhị phân hóa, hộp ký tự).
-- `report/figures/vn_success.jpg`: biển VN một dòng; hộp thật (xanh lá) và ứng viên top-1 (đỏ), biển sau nắn, ảnh nhị phân và hộp ký tự.
+- `report/figures/morph_steps.png`, `morph_open.png`: ảnh cạnh, đóng, mở, lọc trên một biển nghiêng và một biển nhỏ; phần bị phép mở 2×2 và 3×3 xóa (tune).
+- `report/figures/blur_0013.png`: đủ 7 hộp nhưng chỉ một vị trí khớp khuôn.
 - `report/figures/e5_binarize.jpg`: Otsu và adaptive trên ảnh biển, kèm hộp ký tự và khuôn 7 vị trí.
 - `report/figures/e6_segment.png`: tách ký tự bằng CCA, projection và khuôn 7 ô (tune).
 - `report/figures/grid_loc_no_candidate.jpg`, `grid_loc_rank.jpg`, `grid_rectify.jpg`, `grid_segment_count.jpg`, `grid_segment_position.jpg`: các bước xử lý của 5 ảnh test, mỗi ảnh lỗi ở một bước.
-- `report/figures/vn_two_line.jpg`, `vn_loc_fail.jpg`: lỗi trên biển VN hai dòng và các ca định vị sai.
+- `report/figures/e8_cases.jpg`: năm ca tiêu biểu trên biển VN; hộp thật (xanh lá), ứng viên top-1 (đỏ) và hộp ký tự.
 
 Sau khi chạy, ảnh mới nằm trong `figures/` và `failures/<bước lỗi>/` của thư mục kết quả (`results/`, `results/test_gk/` hoặc `results/test_ck/`, tùy config).
 

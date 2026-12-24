@@ -16,6 +16,7 @@ Cấu trúc:
 - `figures/`, `image/HUS.png`: hình và logo (`e1_hist.png`, `e5_binarize.jpg`, `e6_segment.png` là hình E1, E5, E6).
 - `make_figures.py`: sinh `tables/*.tex` và `figures/e3_subset_r1.png`.
 - `make_ck_figures.py`: sinh `figures/ck_template_profile.png` và `figures/e6_segment.png` (cần `src` và ảnh tune): `PYTHONPATH=src python report/make_ck_figures.py report`.
+- `make_step_figures.py`: sinh `figures/morph_steps.png`, `morph_open.png`, `blur_0013.png`, `e8_cases.jpg` (cần `src`, ảnh CCPD, ảnh VN và `models/svm.joblib`): `PYTHONPATH=src python report/make_step_figures.py report`; thêm `--stats` để in số đếm về hai phép mở trên tune.
 - `figures/ck_ruler.png`: sinh bởi `experiments/check_ruler.py` (thước khuôn so với hộp gán tay).
 - `data/gk_test_per_image.csv`: kết quả từng ảnh của lần chạy test giữa kỳ (462 ảnh, crop quad, Otsu, CCA và projection; định vị `edge_svm` + bilateral), sinh bởi `experiments/regrade_midterm.py`. Cột `*_e2e` đòi thêm IoU ≥ 0.5.
 - `check_tex.py`: kiểm tra nhanh (gói chỉ dành cho XeLaTeX như `fontspec`, ký tự Unicode không an toàn với T5, cân bằng `\begin`/`\end`, ngoặc, đường dẫn `\input`/`\include`/`\includegraphics`, `\ref`/`\cite` có đích, ký tự `_ # % &` chưa escape, macro cần gói).
