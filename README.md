@@ -219,7 +219,7 @@ lpr-classic/
 Tham số đọc từ `config/default.yaml`. Mọi tham số và lựa chọn phương pháp đều chọn trên tập tune; tập test chỉ dùng để báo cáo.
 
 ```bash
-# 1. Kiểm tra cài đặt (366 test, không cần dữ liệu)
+# 1. Kiểm tra cài đặt (368 test, không cần dữ liệu)
 pytest -q
 python experiments/run_all.py --list
 
@@ -260,7 +260,7 @@ Bảng E4, E6 có cột `config`: `giua_ky` là cấu hình đã báo cáo giữ
 | E5 | `binarize` | Nhị phân hóa: Otsu và adaptive | `tables/e5_binarize.csv` |
 | E6 | `segmentation` | Tách ký tự: CCA, projection và khớp khuôn (`template`) | `tables/e6_segmentation.csv` |
 | E7 | `runtime` | Thời gian từng bước của giữa kỳ và cuối kỳ, đo xen kẽ trên cùng ảnh (chạy khi máy rảnh, cắm sạc). Cuối kỳ có OCR, giữa kỳ không, nên so bằng dòng `total_no_ocr` | `tables/e7_runtime.csv`, `predictions/runtime.csv` |
-| E8 | `vn_qualitative` | Ảnh biển số VN, đánh giá định tính (cần `data/vn_custom/images/`); bảng tính trên mọi ảnh, ví dụ trong hình chỉ chọn từ nguồn ở `e8.figure_sources` (`config/default.yaml`, mặc định `kaggle_tanhphp`, Apache-2.0) | `figures/vn/*.png`, `tables/e8_vn.csv` |
+| E8 | `vn_qualitative` | Ảnh biển số VN, đánh giá định tính (cần `data/vn_custom/images/`; có thêm ảnh CCPD tune thì ghi dòng đối chiếu); bảng tính trên mọi ảnh, ví dụ trong hình chỉ chọn từ nguồn ở `e8.figure_sources` (`config/default.yaml`, mặc định `kaggle_tanhphp`, Apache-2.0) | `figures/vn/*.png`, `tables/e8_vn.csv` (từng ảnh), `tables/e8_vn_groups.csv` (số ảnh theo nhóm, phần giao, tần suất lùi về `minAreaRect`) |
 | E9 | `ocr` | (cuối kỳ) OCR: so mẫu NCC, kNN, SVM; có / không ràng buộc vị trí; crop gt và crop dự đoán | `tables/e9_ocr.csv`, `tables/e9_confusion.csv`, `predictions/ocr.csv` |
 | E10 | `end_to_end` | (cuối kỳ) Ảnh → chuỗi biển: giữa kỳ + OCR, cuối kỳ một giả thuyết, cuối kỳ đầy đủ; với `test_ck` thêm báo nhầm trên ảnh không biển | `tables/e10_end_to_end.csv`, `tables/e10_no_plate.csv`, `predictions/end_to_end.csv`, `figures/e10_examples.png` |
 | E11 | `sensitivity` | (cuối kỳ) Độ nhạy theo cỡ biển, độ nghiêng, độ sáng, độ mờ (tứ phân vị, CI 95%); chỉ đọc kết quả E10 nên phải chạy E10 cùng `--split` trước | `tables/e11_sensitivity.csv`, `tables/e11_sensitivity_diff.csv`, `figures/e11_sens_*.png` |
