@@ -170,7 +170,7 @@ def draw_boxes(ax, boxes, color, lw=1.3):
 
 def open_figure(recs: dict, cfg: dict, path: Path) -> None:
     gk = run_all._midterm_ruler(cfg)
-    fig = plt.figure(figsize=(W, 4.75), dpi=300)
+    fig = plt.figure(figsize=(W, 4.2), dpi=300)
     top, bottom = fig.subfigures(2, 1, height_ratios=[2.0, 2.65])
     ax = top.subplots(2, 3)
     for line, iid in zip(ax, OPEN_PLATES):

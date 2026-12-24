@@ -10,7 +10,7 @@ Cấu trúc:
 - `chapters/ch3b_cuoiky.tex` (cuối kỳ, B; `\input` ở cuối ch3): E10 đầu-cuối, E11 độ nhạy. Ô `\choso` (chữ đỏ "[chờ test]") điền sau Mốc 3; tìm còn sót bằng `grep -rn choso report/`.
 - `chapters/ch4_thaoluan.tex`: phân tích lỗi (triage), quan sát định tính, thảo luận, hạn chế, hướng cải thiện.
 - `chapters/ketluan.tex`: kết luận.
-- `chapters/phuluc.tex`: phụ lục A (tinh chỉnh tham số trên tune), B (đánh giá theo hộp ký tự gán tay), đặt sau tài liệu tham khảo. Giới hạn 50 trang tính từ sau trang bìa đến hết tài liệu tham khảo; vượt thì chuyển thêm phần chi tiết vào đây và trong bài ghi `Phụ lục~\ref{...}, trang~\pageref{...}`.
+- `chapters/phuluc.tex`: phụ lục A (tinh chỉnh tham số trên tune), B (đánh giá theo hộp ký tự gán tay), C (chi tiết kết quả giữa kỳ: E4 theo nhóm, ví dụ từng bước lỗi), đặt sau tài liệu tham khảo. Giới hạn 50 trang tính từ sau trang bìa đến hết tài liệu tham khảo; vượt thì chuyển thêm phần chi tiết vào đây và trong bài ghi `Phụ lục~\ref{...}, trang~\pageref{...}`.
 - Macro `\giuaky[phần sửa hoặc bổ sung]` (khai báo ở `main.tex`) đặt ở đầu mỗi phần đã có trong báo cáo giữa kỳ; dùng `\giuaky{}` khi không có gì bổ sung.
 - `tables/*.tex`: bảng sinh tự động từ CSV (mỗi file là một môi trường `table` đầy đủ: caption, label, hàng tiêu đề xanh chữ trắng đậm).
 - `figures/`, `image/HUS.png`: hình và logo (`e1_hist.png`, `e5_binarize.jpg`, `e6_segment.png` là hình E1, E5, E6).

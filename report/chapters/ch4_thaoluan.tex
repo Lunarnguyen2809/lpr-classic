@@ -89,39 +89,9 @@ Trên tập test giữa kỳ, chấm bằng khuôn cuối kỳ, số ảnh \code
 
 \section{Quan sát định tính}
 \label{sec:qual}
-\giuaky{}
+\giuaky[Hình ví dụ chuyển sang phụ lục.]
 
-Hình~\ref{fig:grids} cho một ví dụ cho mỗi bước lỗi, trích từ các lưới gỡ lỗi (ứng viên đỏ và bbox thật xanh, mặt nạ morph, crop dự đoán và crop \code{gt} cùng ảnh nhị phân và hộp ký tự). Mỗi bước chọn 12 ảnh theo seed 42 để đọc; dưới đây là các quan sát từ lưới đó và từ bảng đếm.
-
-\begin{figure}[htbp]
-\centering
-\begin{subfigure}[t]{0.48\textwidth}
-  \includegraphics[width=\textwidth,height=0.255\textheight,keepaspectratio]{figures/grid_loc_no_candidate.jpg}
-  \caption{\code{loc\_no\_candidate}}
-\end{subfigure}\hfill
-\begin{subfigure}[t]{0.48\textwidth}
-  \includegraphics[width=\textwidth,height=0.255\textheight,keepaspectratio]{figures/grid_loc_rank.jpg}
-  \caption{\code{loc\_rank}}
-\end{subfigure}
-
-\medskip
-\begin{subfigure}[t]{0.48\textwidth}
-  \includegraphics[width=\textwidth,height=0.255\textheight,keepaspectratio]{figures/grid_rectify.jpg}
-  \caption{\code{rectify}}
-\end{subfigure}\hfill
-\begin{subfigure}[t]{0.48\textwidth}
-  \includegraphics[width=\textwidth,height=0.255\textheight,keepaspectratio]{figures/grid_segment_count.jpg}
-  \caption{\code{segment\_count}}
-\end{subfigure}
-
-\medskip
-\begin{subfigure}[t]{0.48\textwidth}
-  \includegraphics[width=\textwidth,height=0.255\textheight,keepaspectratio]{figures/grid_segment_position.jpg}
-  \caption{\code{segment\_position}}
-\end{subfigure}
-\caption[Mỗi bước lỗi một ví dụ (test)]{Mỗi bước lỗi một ví dụ trên tập test (ảnh \code{base\_0116}, \code{base\_0103}, \code{base\_0028}, \code{base\_0080}, \code{base\_0001}). Hình gốc có độ phân giải cao hơn, có thể phóng to trong bản PDF.}
-\label{fig:grids}
-\end{figure}
+Hình~\ref{fig:grids} (Phụ lục~\ref{sec:griddetail}, trang~\pageref{fig:grids}) cho một ví dụ cho mỗi bước lỗi, trích từ các lưới gỡ lỗi (ứng viên đỏ và bbox thật xanh, mặt nạ morph, crop dự đoán và crop \code{gt} cùng ảnh nhị phân và hộp ký tự). Mỗi bước chọn 12 ảnh theo seed 42 để đọc; dưới đây là các quan sát từ lưới đó và từ bảng đếm. So sánh theo mức nghiêng và mờ cũng ở phụ lục này.
 
 \begin{itemize}
   \item \textbf{\code{loc\_no\_candidate}.} Ba dạng thường gặp: (1) ứng viên top-1 bao cả biển lẫn phần thân xe hoặc khung nên IoU thấp dù nhìn bằng mắt là trúng; biển nghiêng bị bbox ngang phạt nặng; (2) biển dính vào lưới tản nhiệt hoặc cản xe nên vùng sau morph không tách ra; (3) ảnh \code{challenge} nắng gắt, nhợt màu: mặt nạ morph phủ cả nền nhà và biển chỉ được điểm rất thấp (khoảng 0.01). Có 47/96 ảnh mà crop dự đoán không cho hộp ký tự nào.
@@ -129,7 +99,6 @@ Hình~\ref{fig:grids} cho một ví dụ cho mỗi bước lỗi, trích từ c�
   \item \textbf{\code{rectify}.} Warp thường cắt cụt hoặc làm lệch biển nên crop thiếu ký tự: trong 59 ảnh nhóm này, số hộp ký tự dự đoán là 0 (8 ảnh), 1 (4), 2 (1), 3 (1), 4 (5), 5 (13), 6 (9), 7 (13), 8 (4), 9 (1); chỉ 5/59 ảnh có 8--9 hộp và 41/59 có không quá 6 hộp (trung bình 4.75). Sai số góc trung bình của nhóm này là 34.9 px (so với 10.8 px của nhóm \code{ok}). Nhóm này nằm nhiều ở \code{tilt} (9/28) và \code{base}.
   \item \textbf{\code{segment\_count}.} Chủ yếu 6 hộp (54/123 ảnh) do ký tự Hán dính ký tự A (cả crop \code{gt} cũng bị), và 8 hộp (27/123) do mảnh nền hoặc khung biển ở mép; 64/123 ảnh này tách đúng trên crop \code{gt}.
   \item \textbf{\code{segment\_position}.} Đủ 7 hộp nhưng lệch khuôn vài pixel, thường ở ký tự Hán (nét rời, dính A), chữ số ``1'' hẹp và ký tự cuối chạm viền; crop dự đoán hơi lệch hoặc co làm cả dãy hộp trượt khỏi khuôn.
-  \item {\sloppy \textbf{Theo mức nghiêng và mờ.} Mã hóa CCPD cho góc nghiêng ngang/dọc và độ mờ; chỉ dùng so sánh tương đối. Trung bình, ảnh \code{ok} có giá trị nghiêng cao nhất (86 và 82) so với \code{loc\_no\_candidate} (48 và 47) và \code{rectify} (66 và 63); độ mờ trung bình 58 ở \code{ok} so với 45 ở \code{loc\_no\_candidate}. Các giá trị này theo quy ước mã hóa của CCPD nên không nên hiểu là góc thật hay độ mờ thật.\par}
 \end{itemize}
 
 \section{Thảo luận}

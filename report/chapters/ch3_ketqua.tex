@@ -136,13 +136,11 @@ Trên toàn test, top-1 của \code{edge\_svm} đạt $0.751$ so với $0.682$ c
 
 \section{Nắn biển: cắt bbox so với warp quad (E4)}
 \label{sec:e4}
-\giuaky[Cuối kỳ bổ sung số chấm toàn quy trình (Bảng~\ref{tab:e2egk}).]
+\giuaky[Cuối kỳ bổ sung số chấm toàn quy trình (Bảng~\ref{tab:e2egk}); kết quả theo nhóm chuyển sang phụ lục.]
 
-E4 chạy toàn pipeline (định vị \code{edge\_svm} + bilateral, nhị phân Otsu, tách ký tự CCA) trên test, thay đổi duy nhất là cách lấy ảnh biển $220\times 70$: cắt bbox hay warp quad. Bảng~\ref{tab:e4} báo ba nguồn crop, chấm trên crop; Bảng~\ref{tab:e4sub} tách theo nhóm cho các ảnh top-1 đúng; Bảng~\ref{tab:e2egk} chấm lại toàn quy trình.
+E4 chạy toàn pipeline (định vị \code{edge\_svm} + bilateral, nhị phân Otsu, tách ký tự CCA) trên test, thay đổi duy nhất là cách lấy ảnh biển $220\times 70$: cắt bbox hay warp quad. Bảng~\ref{tab:e4} báo ba nguồn crop, chấm trên crop; Bảng~\ref{tab:e4sub} (Phụ lục~\ref{sec:e4detail}, trang~\pageref{tab:e4sub}) tách theo nhóm cho các ảnh top-1 đúng; Bảng~\ref{tab:e2egk} chấm lại toàn quy trình.
 
 \input{tables/t_e4}
-
-\input{tables/t_e4_subset}
 
 \begin{table}[htbp]
 \centering
@@ -167,9 +165,7 @@ Có 7 ảnh (CCA) và 3 ảnh (projection) cho đủ 7 hộp dù top-1 nằm sai
 
 Warp quad thắng cắt bbox ở mọi cột trên ALL: sai số góc giảm từ $25.2$ xuống $16.3$ px (trung vị $19.4\to 13.8$; chia cho đường chéo biển, trung vị $7.6\%\to 5.1\%$), tỉ lệ đủ hộp và khớp khuôn trên các ảnh top-1 đúng tăng từ $0.124$ lên $0.259$. Khi cô lập hẳn khỏi lỗi định vị (crop \code{gt}), tỉ lệ này tăng từ $0.262$ lên $0.563$, tức phép nắn tự nó đã làm tỉ lệ này tăng hơn gấp đôi. Nhóm \code{tilt} cho thấy đúng lý do: bbox ngang không bù được độ nghiêng, sai số góc $68.0$ px so với $28.9$ px của quad và \code{count\_match} $0.000$ so với $0.429$.
 
-\textbf{Ngoại lệ ở nhóm \code{blur}} ($n=16$ ảnh top-1 đúng): bbox nhỉnh hơn quad về tỉ lệ đủ hộp và khớp khuôn ($0.125$ so với $0.000$), \code{count\_match} ($0.125$ so với $0.063$) và \code{pos1\textendash 6} ($0.240$ so với $0.229$), dù sai số góc của quad vẫn tốt hơn ($16.0$ so với $22.8$ px). Chênh lệch này là 1--2 ảnh (một ảnh bằng $0.063$) nên chưa kết luận được. Nhóm \code{tilt} hòa ở tỉ lệ đủ hộp và khớp khuôn (cùng bằng 0) vì cả hai cách đều hỏng hết.
-
-Có hai cảnh báo. Thứ nhất, lợi ích của \code{approxpoly} so với \code{minarearect} nhỏ: trên 128 ảnh tune có top-1 đúng (cấu hình định vị giai đoạn đầu), sai số góc trung bình chỉ giảm từ $19.7$ xuống $17.6$ px; theo từng ảnh có 45 ảnh tốt hơn, 48 kém hơn, 35 hòa (Wilcoxon $p=0.46$), nên khác biệt này không có ý nghĩa thống kê, và hằng số được chỉnh trên đúng tập đó. Lợi ích lớn ở E4 chủ yếu đến từ việc dùng quad nghiêng thay vì bbox ngang. Thứ hai, ở crop \code{gt} và \code{pred\_tp} có khoảng cách lớn ($0.563$ so với $0.259$ ở tỉ lệ đủ hộp và khớp khuôn của warp quad): dù IoU $\ge 0.5$, quad dự đoán vẫn lệch trung bình khoảng 16 px so với quad thật. Bảng chéo (Bảng~\ref{tab:cross}, bộ tách CCA) cho thấy trong 257 ảnh top-1 đúng nhưng vẫn lỗi, 152 ảnh đạt khi dùng crop \code{gt}. Con số này chỉ nói rằng đổi crop thì đổi kết quả; không thể quy cả 152 ảnh cho sai số góc, vì đổi crop còn đổi ảnh nhị phân và vị trí so với khuôn chấm (Phụ lục~\ref{sec:charbox}, trang~\pageref{sec:charbox}), và cũng không suy ra được cho projection. Trong 128 ảnh tune nói trên, 107 ảnh có ít nhất một góc thật nằm ngoài quad ứng viên, nên trần sai số do bước định vị quyết định, không phải bước tinh chỉnh quad.
+Có hai cảnh báo. Thứ nhất, lợi ích của \code{approxpoly} so với \code{minarearect} nhỏ và chưa có ý nghĩa thống kê (Phụ lục~\ref{sec:e4detail}, trang~\pageref{sec:e4detail}; phần này cũng nêu ngoại lệ ở nhóm \code{blur}). Lợi ích lớn ở E4 chủ yếu đến từ việc dùng quad nghiêng thay vì bbox ngang. Thứ hai, ở crop \code{gt} và \code{pred\_tp} có khoảng cách lớn ($0.563$ so với $0.259$ ở tỉ lệ đủ hộp và khớp khuôn của warp quad): dù IoU $\ge 0.5$, quad dự đoán vẫn lệch trung bình khoảng 16 px so với quad thật. Bảng chéo (Bảng~\ref{tab:cross}, bộ tách CCA) cho thấy trong 257 ảnh top-1 đúng nhưng vẫn lỗi, 152 ảnh đạt khi dùng crop \code{gt}. Con số này chỉ nói rằng đổi crop thì đổi kết quả; không thể quy cả 152 ảnh cho sai số góc, vì đổi crop còn đổi ảnh nhị phân và vị trí so với khuôn chấm (Phụ lục~\ref{sec:charbox}, trang~\pageref{sec:charbox}), và cũng không suy ra được cho projection. Trong 128 ảnh tune dùng cho phép so ở cảnh báo thứ nhất, 107 ảnh có ít nhất một góc thật nằm ngoài quad ứng viên, nên trần sai số do bước định vị quyết định, không phải bước tinh chỉnh quad.
 
 \section{Nhị phân hóa: Otsu và adaptive (E5)}
 \label{sec:e5}
