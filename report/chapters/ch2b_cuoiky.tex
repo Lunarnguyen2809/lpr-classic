@@ -132,7 +132,7 @@ $255-b$, Otsu & 0.010 & 0.056 & 0.414 \\
 \section{Nhận dạng ký tự}
 \label{sec:ocr}
 
-\textbf{Dữ liệu huấn luyện.} Ký tự được cắt tự động từ train-ck: nắn biển bằng bốn góc thật, tách bằng khuôn 7 ô, rồi gán ký tự thứ $i$ của chuỗi biển cho ô thứ $i$. Tập được chia theo \emph{ảnh}, không theo ký tự: 2577 biển để huấn luyện và 423 biển để kiểm tra (val). Mỗi biển huấn luyện có thêm một bản cắt từ bốn góc bị rung ngẫu nhiên (độ lệch chuẩn 3\% bề rộng biển), mô phỏng sai số của bước tìm góc; tổng cộng 36\,078 ký tự thuộc 58 lớp. Tập tune không dùng để huấn luyện OCR.
+\textbf{Dữ liệu huấn luyện.} Ký tự được cắt tự động từ train-ck: nắn biển bằng bốn góc thật, tách bằng khuôn 7 ô, rồi gán ký tự thứ $i$ của chuỗi biển cho ô thứ $i$. Tập được chia theo \emph{ảnh}, không theo ký tự: 2577 biển để huấn luyện và 423 biển để kiểm tra (val). Mỗi biển huấn luyện có thêm một bản cắt từ bốn góc bị rung ngẫu nhiên (độ lệch chuẩn 3\% bề rộng biển), mô phỏng sai số của bước tìm góc; tổng cộng 36\,078 mẫu (18\,039 ký tự gốc và 18\,039 bản rung) thuộc 58 lớp. Tập tune không dùng để huấn luyện OCR.
 
 \textbf{Đặc trưng.} Ảnh ký tự được đưa về chữ sáng nền tối, đệm cho đủ tỉ lệ rồi resize về $16\times 32$ (rộng $\times$ cao). HOG \cite{hog} dùng 9 hướng, ô $4\times 4$ pixel, khối $2\times 2$ ô, cho vector 756 chiều.
 
@@ -167,7 +167,7 @@ Theo Bảng~\ref{tab:ocrcmp}, SVM tốt hơn kNN khi biển được nắn bằn
 
 \textbf{Ảnh hưởng của bộ tách.} Giữ nguyên kNN và chỉ đổi bộ tách, tỉ lệ đọc đúng trọn biển trên crop \code{gt} của tune là 0.475 (CCA), 0.525 (projection) và 0.763 (\code{template}); trên crop \code{pred} là 0.439, 0.439 và 0.586. Khớp khuôn vì vậy là lựa chọn mặc định.
 
-\textbf{Mất cân bằng lớp.} Phần lớn CCPD chụp ở tỉnh An Huy: 4814 trong 5154 mẫu huấn luyện của ô 0 là chữ của tỉnh này, một số tỉnh chỉ có đúng một biển (hai mẫu, tính cả bản rung). Trên val, sáu tỉnh hiếm (Giang Tây, Phúc Kiến, Sơn Đông, Thiểm Tây, Hồ Nam, Tứ Xuyên) bị đọc sai cả 7 mẫu, nên độ chính xác ở ô 0 không đại diện cho biển ngoài An Huy.
+\textbf{Mất cân bằng lớp.} Phần lớn CCPD chụp ở tỉnh An Huy: 4814 trong 5154 mẫu huấn luyện của ô 0 là chữ của tỉnh này, một số tỉnh chỉ có đúng một biển (hai mẫu, tính cả bản rung). Trên val, kNN đọc đúng ký tự tỉnh ở 380/402 biển An Huy nhưng chỉ ở 11/21 biển tỉnh khác; sáu tỉnh (Giang Tây, Phúc Kiến, Sơn Đông, Thiểm Tây, Hồ Nam, Tứ Xuyên) sai cả 7 mẫu. Vì vậy độ chính xác ở ô 0 không đại diện cho biển ngoài An Huy.
 
 \section{Độ tin cậy, chọn giả thuyết và ngưỡng từ chối}
 \label{sec:hypotheses}

@@ -1,4 +1,4 @@
-# Báo cáo giữa kỳ (LaTeX, mẫu báo cáo HUS, pdfLaTeX)
+# Báo cáo cuối kỳ, gồm cả nội dung giữa kỳ (LaTeX, mẫu báo cáo HUS, pdfLaTeX)
 
 Cấu trúc:
 
@@ -10,10 +10,12 @@ Cấu trúc:
 - `chapters/ch3b_cuoiky.tex` (cuối kỳ, B; `\input` ở cuối ch3): E10 đầu-cuối, E11 độ nhạy. Ô `\choso` (chữ đỏ "[chờ test]") điền sau Mốc 3; tìm còn sót bằng `grep -rn choso report/`.
 - `chapters/ch4_thaoluan.tex`: phân tích lỗi (triage), quan sát định tính, thảo luận, hạn chế, hướng cải thiện.
 - `chapters/ketluan.tex`: kết luận.
+- `chapters/phuluc.tex`: phụ lục A (tinh chỉnh tham số trên tune), B (đánh giá theo hộp ký tự gán tay), đặt sau tài liệu tham khảo. Giới hạn 50 trang tính từ sau trang bìa đến hết tài liệu tham khảo; vượt thì chuyển thêm phần chi tiết vào đây và trong bài ghi `Phụ lục~\ref{...}, trang~\pageref{...}`.
+- Macro `\giuaky[phần sửa hoặc bổ sung]` (khai báo ở `main.tex`) đặt ở đầu mỗi phần đã có trong báo cáo giữa kỳ; dùng `\giuaky{}` khi không có gì bổ sung.
 - `tables/*.tex`: bảng sinh tự động từ CSV (mỗi file là một môi trường `table` đầy đủ: caption, label, hàng tiêu đề xanh chữ trắng đậm).
-- `figures/`, `image/HUS.png`: hình và logo (`e1_hist.png`, `e5_binarize.jpg`, `e6_segment.jpg` là hình E1, E5, E6).
+- `figures/`, `image/HUS.png`: hình và logo (`e1_hist.png`, `e5_binarize.jpg`, `e6_segment.png` là hình E1, E5, E6).
 - `make_figures.py`: sinh `tables/*.tex` và `figures/e3_subset_r1.png`.
-- `make_ck_figures.py`: sinh `figures/ck_template_profile.png` (cần `src` và ảnh tune): `PYTHONPATH=src python report/make_ck_figures.py report`.
+- `make_ck_figures.py`: sinh `figures/ck_template_profile.png` và `figures/e6_segment.png` (cần `src` và ảnh tune): `PYTHONPATH=src python report/make_ck_figures.py report`.
 - `figures/ck_ruler.png`: sinh bởi `experiments/check_ruler.py` (thước khuôn so với hộp gán tay).
 - `data/gk_test_per_image.csv`: kết quả từng ảnh của lần chạy test giữa kỳ (462 ảnh, crop quad, Otsu, CCA và projection; định vị `edge_svm` + bilateral), sinh bởi `experiments/regrade_midterm.py`. Cột `*_e2e` đòi thêm IoU ≥ 0.5.
 - `check_tex.py`: kiểm tra nhanh (gói chỉ dành cho XeLaTeX như `fontspec`, ký tự Unicode không an toàn với T5, cân bằng `\begin`/`\end`, ngoặc, đường dẫn `\input`/`\include`/`\includegraphics`, `\ref`/`\cite` có đích, ký tự `_ # % &` chưa escape, macro cần gói).

@@ -1089,6 +1089,12 @@ Chỉ chạy tune (n = 198). Số tune lạc quan: ranker, khuôn template và c
 - File `predictions/segmentation.csv` tạo trước thay đổi này không dùng lẫn được (có thể nắn bằng `lines`, thiếu `all_correct_gk`): E5, E6, triage gặp file cũ sẽ dừng và báo chạy lại `--exp predict`, không tự ghi đè.
 - Triage đọc `all_correct` theo khuôn cuối kỳ: trên tune, cấu hình giữa kỳ chỉ còn 20 ảnh `ok` (khuôn cũ: 50) và ngưỡng sai số góc thành 27.33 px (đã báo cáo: 22.30). Đã xử lý ở #66: chấm bằng cả hai khuôn, bảng giữa kỳ dùng khuôn cũ.
 
+### Bộ nộp cuối kỳ (#72), 2026-12-24, Bích
+
+- PDF giữa kỳ 41 trang (40 trang tính theo quy định). Mã nguồn chương tăng từ khoảng 78 lên 111 nghìn ký tự, thêm 10 bảng, 3 hình (chưa kể bảng mới ở #72), nên **ước lượng khoảng 55 trang** nếu không chuyển gì. Đã chuyển phần tinh chỉnh tham số và phần hộp ký tự gán tay sang phụ lục (khoảng 5 trang). Số trang thật phải biên dịch mới biết; sau Mốc 3 còn thêm bảng E3, E4, E6, E7, triage.
+- Bảng E7 giữa kỳ trong `results/tables/e7_runtime.csv` là lần đo lại 04/12 (144.6 ms), báo cáo ghi lần đo 11/11 (139.8 ms). Notebook ghi chú chỗ này.
+- **E9 cần `models/ocr_svm.joblib`.** File này không có trong git; thiếu thì `--exp ocr` dừng ngay từ đầu.
+
 ### E7 đo trong một lượt chạy, thêm pipeline cuối kỳ (#65), 2026-12-23, Châu Anh
 
 Chỉ chạy tune (n = 198), đây là lần đo thử; số chính thức đo trên test ở Mốc 3. Máy: Intel Core Ultra 9 185H, 22 luồng, Windows 11, cắm sạc, Power mode = Best performance. Mỗi ảnh chạy ba cấu hình liền nhau, xoay thứ tự. Đo hai lượt; lượt 2 chạy ngược thứ tự ảnh. ms/ảnh, mỗi ô là lượt 1 / lượt 2:

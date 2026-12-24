@@ -3,11 +3,13 @@
 
 \section{Thiết lập}
 \label{sec:setup}
+\giuaky{}
 
 Mọi số liệu dưới đây dùng ngưỡng IoU $\ge 0.5$. Tham số và lựa chọn phương pháp được chọn trên tập tune (198 ảnh); các bảng chính báo trên tập test (462 ảnh) và chỉ đo cho cấu hình đã chốt. Các nhóm khó (\code{blur}, \code{db}, \code{challenge}, \code{tilt}) chỉ có 12 ảnh ở tune và 28 ảnh ở test, nên một ảnh đổi kết quả làm tỉ lệ thay đổi $1/28\approx 0.036$; chênh lệch nhỏ ở các nhóm này không nên đọc là xu hướng. Thời gian chạy (ms/ảnh) trong chương này đo trên một lần chạy một tiến trình, máy ít tải hơn so với các lần chạy ghi trong sổ thí nghiệm (khi đó nhiều tiến trình khác chạy cùng lúc, số tuyệt đối cao gấp khoảng ba lần); vì vậy chỉ nên so sánh tương đối giữa các dòng của cùng một bảng. Số đo lại trên máy ít tải được ghi ở mục ``Đo lại thời gian (máy ít tải)'', ngày 2026-11-11, trong sổ thí nghiệm \code{notes.md}; bảng trong báo cáo dùng đúng các số đó.
 
 \section{Tiền xử lý: kích thước ảnh và bộ lọc nhiễu (E2)}
 \label{sec:e2}
+\giuaky{}
 
 \textbf{Kích thước ảnh.} Ở giai đoạn đầu (tập tune, cấu hình định vị cũ), thử ba chiều rộng resize cho thấy ảnh càng lớn càng tốt (Bảng~\ref{tab:resize}); giữ 800.
 
@@ -29,7 +31,7 @@ Mọi số liệu dưới đây dùng ngưỡng IoU $\ge 0.5$. Tham số và l�
 \end{tabularx}
 \end{table}
 
-\textbf{Bộ lọc nhiễu.} E2 chạy \code{localize\_edge} với bốn bộ lọc và cấu hình chốt của mục~\ref{sec:tuning}, trên cả tune và test (Bảng~\ref{tab:e2}). Bộ lọc được chọn chỉ theo F1 trên tune.
+\textbf{Bộ lọc nhiễu.} E2 chạy \code{localize\_edge} với bốn bộ lọc và cấu hình chốt của Phụ lục~\ref{sec:tuning}, trang~\pageref{sec:tuning}, trên cả tune và test (Bảng~\ref{tab:e2}). Bộ lọc được chọn chỉ theo F1 trên tune.
 
 \input{tables/t_e2}
 
@@ -37,6 +39,7 @@ Bilateral cho F1 cao hơn rõ rệt trên cả hai tập: 0.761 so với 0.584--
 
 \section{Hệ màu: độ tách biển khỏi nền (E1)}
 \label{sec:e1}
+\giuaky[Cuối kỳ bổ sung phép đo theo loại nền (Bảng~\ref{tab:e1regions}).]
 
 Cách đo ở mục~\ref{sec:color}.
 
@@ -105,78 +108,14 @@ b $-$ H [CI 95\%] & $+0.003$ [$-0.009$, 0.015] & $+0.045$ [0.032, 0.061] & $+0.0
 Màu vẫn hơn ảnh xám ngay cả với các vùng dễ nhầm, nơi ảnh xám tách kém nhất trong ba loại nền. Kênh b chỉ hơn H rõ ràng ở vành sát biển; ở hai loại nền kia chưa đủ căn cứ để chọn kênh nào. Riêng với toàn bộ nền, hai cách so còn cho hướng ngược nhau: trung bình của b nhỉnh hơn 0.003, nhưng H tách tốt hơn ở 118/198 ảnh (sign test hai phía, $p\approx 0.008$). Ở vành sát biển thì cả hai cách đều nghiêng về b (b tốt hơn ở 124/198 ảnh, $p<0.001$). H còn yếu ở chỗ không đáng tin khi bão hòa thấp: 36\% pixel của vành sát biển và 11\% pixel trong biển có $S<40$.
 
 \section{Tinh chỉnh bước định vị trên tập tune}
-\label{sec:tuning}
+\label{sec:tuningsum}
+\giuaky[Các bảng chi tiết đã chuyển sang phụ lục.]
 
-Cấu hình ban đầu (kernel close $17\times 3$, \code{fill\_ratio} tối thiểu 0.5, \code{edge\_density} tối thiểu 0.15) chỉ đạt Recall 0.348 trên tune. Quét từng tham số, mỗi lần đổi một hoặc hai tham số, cho thấy bước tăng lớn nhất là nới ngưỡng \code{fill\_ratio} và \code{edge\_density} (mặt nạ biển thật chỉ lấp khoảng 0.5 hình chữ nhật và mật độ cạnh khoảng 0.2), tiếp theo là chọn kernel close ngang rộng hơn (Bảng~\ref{tab:sweep}).
-
-\begin{table}[htbp]
-\centering
-\caption[Một số dòng của đợt quét tham số định vị (tune)]{Một số dòng của đợt quét tham số định vị (tune, $n=198$, \code{localize\_edge}, top-1; \code{area\_ratio} $[0.002,0.10]$, chưa đa tỉ lệ). Nguồn: sổ thí nghiệm, mục Định vị.}
-\label{tab:sweep}
-\small
-\rowcolors{2}{white}{tablerowalt}
-\arrayrulecolor{tableheader}
-\begin{tabularx}{\textwidth}{lCCCC}
-\hline
-\rowcolor{tableheader} \tblhd{Cấu hình} & \tblhd{P} & \tblhd{R} & \tblhd{F1} & \tblhd{R@5} \\
-\hline
-Mặc định cũ: close $[17,3]$, fill 0.5, dens 0.15 & 0.570 & 0.348 & 0.433 & 0.384 \\
-fill 0.35, dens 0.10 (close $[17,3]$) & 0.545 & 0.515 & 0.530 & 0.682 \\
-fill 0.35, dens 0.10 + close $[25,5]$ & 0.647 & 0.621 & 0.634 & 0.778 \\
-fill 0.35, dens 0.10 + close $[21,5]$ & 0.672 & 0.641 & 0.656 & 0.783 \\
-\textbf{close $[21,5]$, fill 0.40, dens 0.12 (chốt)} & \textbf{0.703} & \textbf{0.646} & \textbf{0.674} & \textbf{0.768} \\
-\hline
-\end{tabularx}
-\end{table}
-
-\textbf{Tinh chỉnh bộ lọc ứng viên (recall của ứng viên).} Sau đó chúng tôi nhận thấy biển thật thường bị bỏ sót vì vùng biển vỡ mảnh sau bước hình thái học, hoặc bị ứng viên nhỏ (logo, chữ) xếp trên. Tăng $k$ từ 5 lên 10 không đổi Recall, tức nút thắt nằm ở bộ lọc chứ không phải số ứng viên giữ lại. Top-1 sai thường là một vùng rất nhỏ (\code{area\_ratio} khoảng 0.002--0.003) trong khi biển thật có \code{area\_ratio} khoảng 0.015--0.05. Ba thay đổi được chọn trên tune: (i) thêm hai kernel close phụ và gộp bằng NMS, (ii) nâng cận dưới \code{area\_ratio} từ 0.002 lên 0.008 và cận trên từ 0.10 lên 0.16 theo phân bố bbox thật, (iii) nới \code{aspect} từ $[2,6]$ lên $[1.5,7]$ vì quad của vùng cạnh nghiêng hoặc dính viền dài/ngắn hơn biển thật. Bảng~\ref{tab:i10abl} cho thấy phần đóng góp của từng thay đổi trên tune; Bảng~\ref{tab:i10} so sánh trước và sau theo nhóm, đo trên test đúng một lần cho cấu hình chốt.
-
-\begin{table}[htbp]
-\centering
-\caption[Tinh chỉnh bộ lọc ứng viên: đóng góp của từng thay đổi (tune)]{Tinh chỉnh bộ lọc ứng viên: đóng góp của từng thay đổi (tune, $n=198$, ALL, top-1). \code{cand\_recall} là Recall@5. Nguồn: sổ thí nghiệm, mục tinh chỉnh bộ lọc ứng viên.}
-\label{tab:i10abl}
-\small
-\rowcolors{2}{white}{tablerowalt}
-\arrayrulecolor{tableheader}
-\begin{tabularx}{\textwidth}{lCCC}
-\hline
-\rowcolor{tableheader} \tblhd{Cấu hình} & \tblhd{\code{cand\_recall}} & \tblhd{Recall@1} & \tblhd{P} \\
-\hline
-Cũ (close $[21,5]$, aspect $[2,6]$, area $[0.002,0.10]$) & 0.768 & 0.646 & 0.703 \\
-Chỉ thêm hai kernel close $[13,3]$, $[33,7]$ & 0.828 & 0.652 & 0.665 \\
-Chỉ đổi area thành $[0.008,0.16]$ & 0.753 & 0.712 & 0.829 \\
-Area $[0.008,0.16]$ + hai kernel thêm & 0.818 & 0.747 & 0.787 \\
-\textbf{+ aspect $[1.5,7.0]$ (chốt)} & \textbf{0.828} & \textbf{0.747} & \textbf{0.775} \\
-\hline
-\end{tabularx}
-\end{table}
-
-\begin{table}[htbp]
-\centering
-\caption[Tinh chỉnh bộ lọc ứng viên: cấu hình cũ so với cấu hình chốt (test)]{Tinh chỉnh bộ lọc ứng viên: cấu hình cũ $\to$ cấu hình chốt, tập test ($n=462$), \code{localize\_edge} (chưa SVM). Nguồn: sổ thí nghiệm, mục tinh chỉnh bộ lọc ứng viên. Ở tune (ALL, $n=198$): \code{cand\_recall} $0.768\to 0.828$, Recall@1 $0.646\to 0.747$, P $0.703\to 0.775$.}
-\label{tab:i10}
-\small
-\rowcolors{2}{white}{tablerowalt}
-\arrayrulecolor{tableheader}
-\begin{tabularx}{\textwidth}{lCCCC}
-\hline
-\rowcolor{tableheader} \tblhd{Nhóm} & \tblhd{$n$} & \tblhd{\code{cand\_recall}} & \tblhd{Recall@1} & \tblhd{P} \\
-\hline
-base & 350 & $0.729\to 0.874$ & $0.609\to 0.751$ & $0.644\to 0.771$ \\
-blur & 28 & $0.500\to 0.643$ & $0.357\to 0.643$ & $0.400\to 0.750$ \\
-challenge & 28 & $0.571\to 0.500$ & $0.429\to 0.464$ & $0.500\to 0.619$ \\
-db & 28 & $0.464\to 0.429$ & $0.321\to 0.321$ & $0.409\to 0.409$ \\
-tilt & 28 & $0.357\to 0.571$ & $0.286\to 0.429$ & $0.348\to 0.500$ \\
-\hline
-ALL & 462 & $0.667\to 0.792$ & $0.545\to 0.682$ & $0.593\to 0.729$ \\
-\hline
-\end{tabularx}
-\end{table}
-
-Trên test, Recall@1 tăng từ 0.545 lên 0.682 và \code{cand\_recall} từ 0.667 lên 0.792, tức cải thiện không chỉ do khớp tune. Phần lớn lợi ích nằm ở nhóm \code{base} (Recall@1 $0.609\to 0.751$). Hai nhóm \code{db} và \code{challenge} gần như không đổi hoặc giảm nhẹ \code{cand\_recall} (với $n=28$ chỉ là 1--2 ảnh). Cái giá là thời gian: số ứng viên trung bình mỗi ảnh gần như không đổi nhưng thời gian tăng khoảng 40--50\% do thêm hai lượt hình thái học và tính đặc trưng (tune $309\to 426$ ms/ảnh, test $269\to 396$ ms/ảnh, đo khi máy đang tải nên chỉ mang tính tương đối). Cận diện tích không phải trần cứng: trên test có 16/462 bbox thật có \code{area\_ratio} dưới 0.008 (nhỏ nhất 0.0032) và 1 bbox lớn hơn 0.16, nhưng bộ lọc xét diện tích \code{minAreaRect} của \emph{ứng viên} chứ không phải của bbox thật, và IoU $\ge 0.5$ cho phép ứng viên lớn hơn bbox thật. Phần triage (mục~\ref{sec:triage}) cho thấy chỉ 12/16 bbox nhỏ bị mất ở bước định vị; 4 ảnh còn lại không mất ở đó. Bbox lớn duy nhất (\code{tilt\_0022}, 0.182) cũng không bị loại mà là lỗi xếp hạng (\code{loc\_rank}).
+Cấu hình định vị ban đầu chỉ đạt Recall@1 0.348 trên tune. Nới ngưỡng \code{fill\_ratio}, \code{edge\_density} và dùng kernel close rộng hơn đưa con số này lên 0.646. Thêm hai kernel close phụ, đổi dải diện tích và nới dải tỉ lệ cạnh đưa tiếp lên 0.747. Đo một lần trên test cho cấu hình chốt, Recall@1 tăng từ 0.545 lên 0.682 và \code{cand\_recall} từ 0.667 lên 0.792, nên cải thiện không chỉ do khớp tune. Bảng quét tham số, đóng góp của từng thay đổi và kết quả theo nhóm ở Phụ lục~\ref{app:tuning}, trang~\pageref{sec:tuning}.
 
 \section{Định vị: so sánh \code{edge} và \code{edge\_svm} (E3)}
 \label{sec:e3}
+\giuaky[Cuối kỳ đổi kiểm chứng chéo sang chia fold theo ảnh và tách F1 theo patch khỏi F1 định vị.]
 
 \textbf{Huấn luyện SVM: F1 theo patch.} Trên 792 patch của tune (198 dương, 594 âm), kiểm chứng chéo 5 fold chia theo ảnh cho accuracy $0.963\pm 0.020$, precision $0.912\pm 0.035$, recall $0.944\pm 0.050$, F1 $0.927\pm 0.041$ (trung bình $\pm$ độ lệch chuẩn giữa các fold). Báo cáo giữa kỳ chia fold theo patch và ghi F1 $0.919\pm 0.013$; với cách chia đó, mọi ảnh ở phần kiểm chứng đều có patch khác nằm trong phần huấn luyện. Lặp lại mỗi cách với 20 lần chia ngẫu nhiên, F1 trung bình là 0.925 khi chia theo ảnh và 0.926 khi chia theo patch, nên trên bộ mẫu này chưa thấy rò rỉ làm tăng F1. Chia theo ảnh vẫn là cách đúng và được dùng từ đây.
 
@@ -197,6 +136,7 @@ Trên toàn test, top-1 của \code{edge\_svm} đạt $0.751$ so với $0.682$ c
 
 \section{Nắn biển: cắt bbox so với warp quad (E4)}
 \label{sec:e4}
+\giuaky[Cuối kỳ bổ sung số chấm toàn quy trình (Bảng~\ref{tab:e2egk}).]
 
 E4 chạy toàn pipeline (định vị \code{edge\_svm} + bilateral, nhị phân Otsu, tách ký tự CCA) trên test, thay đổi duy nhất là cách lấy ảnh biển $220\times 70$: cắt bbox hay warp quad. Bảng~\ref{tab:e4} báo ba nguồn crop, chấm trên crop; Bảng~\ref{tab:e4sub} tách theo nhóm cho các ảnh top-1 đúng; Bảng~\ref{tab:e2egk} chấm lại toàn quy trình.
 
@@ -229,14 +169,15 @@ Warp quad thắng cắt bbox ở mọi cột trên ALL: sai số góc giảm t�
 
 \textbf{Ngoại lệ ở nhóm \code{blur}} ($n=16$ ảnh top-1 đúng): bbox nhỉnh hơn quad về tỉ lệ đủ hộp và khớp khuôn ($0.125$ so với $0.000$), \code{count\_match} ($0.125$ so với $0.063$) và \code{pos1\textendash 6} ($0.240$ so với $0.229$), dù sai số góc của quad vẫn tốt hơn ($16.0$ so với $22.8$ px). Chênh lệch này là 1--2 ảnh (một ảnh bằng $0.063$) nên chưa kết luận được. Nhóm \code{tilt} hòa ở tỉ lệ đủ hộp và khớp khuôn (cùng bằng 0) vì cả hai cách đều hỏng hết.
 
-Có hai cảnh báo. Thứ nhất, lợi ích của \code{approxpoly} so với \code{minarearect} nhỏ: trên 128 ảnh tune có top-1 đúng (cấu hình định vị giai đoạn đầu), sai số góc trung bình chỉ giảm từ $19.7$ xuống $17.6$ px; theo từng ảnh có 45 ảnh tốt hơn, 48 kém hơn, 35 hòa (Wilcoxon $p=0.46$), nên khác biệt này không có ý nghĩa thống kê, và hằng số được chỉnh trên đúng tập đó. Lợi ích lớn ở E4 chủ yếu đến từ việc dùng quad nghiêng thay vì bbox ngang. Thứ hai, ở crop \code{gt} và \code{pred\_tp} có khoảng cách lớn ($0.563$ so với $0.259$ ở tỉ lệ đủ hộp và khớp khuôn của warp quad): dù IoU $\ge 0.5$, quad dự đoán vẫn lệch trung bình khoảng 16 px so với quad thật. Bảng chéo (Bảng~\ref{tab:cross}, bộ tách CCA) cho thấy trong 257 ảnh top-1 đúng nhưng vẫn lỗi, 152 ảnh đạt khi dùng crop \code{gt}. Con số này chỉ nói rằng đổi crop thì đổi kết quả; không thể quy cả 152 ảnh cho sai số góc, vì đổi crop còn đổi ảnh nhị phân và vị trí so với khuôn chấm (mục~\ref{sec:charbox}), và cũng không suy ra được cho projection. Trong 128 ảnh tune nói trên, 107 ảnh có ít nhất một góc thật nằm ngoài quad ứng viên, nên trần sai số do bước định vị quyết định, không phải bước tinh chỉnh quad.
+Có hai cảnh báo. Thứ nhất, lợi ích của \code{approxpoly} so với \code{minarearect} nhỏ: trên 128 ảnh tune có top-1 đúng (cấu hình định vị giai đoạn đầu), sai số góc trung bình chỉ giảm từ $19.7$ xuống $17.6$ px; theo từng ảnh có 45 ảnh tốt hơn, 48 kém hơn, 35 hòa (Wilcoxon $p=0.46$), nên khác biệt này không có ý nghĩa thống kê, và hằng số được chỉnh trên đúng tập đó. Lợi ích lớn ở E4 chủ yếu đến từ việc dùng quad nghiêng thay vì bbox ngang. Thứ hai, ở crop \code{gt} và \code{pred\_tp} có khoảng cách lớn ($0.563$ so với $0.259$ ở tỉ lệ đủ hộp và khớp khuôn của warp quad): dù IoU $\ge 0.5$, quad dự đoán vẫn lệch trung bình khoảng 16 px so với quad thật. Bảng chéo (Bảng~\ref{tab:cross}, bộ tách CCA) cho thấy trong 257 ảnh top-1 đúng nhưng vẫn lỗi, 152 ảnh đạt khi dùng crop \code{gt}. Con số này chỉ nói rằng đổi crop thì đổi kết quả; không thể quy cả 152 ảnh cho sai số góc, vì đổi crop còn đổi ảnh nhị phân và vị trí so với khuôn chấm (Phụ lục~\ref{sec:charbox}, trang~\pageref{sec:charbox}), và cũng không suy ra được cho projection. Trong 128 ảnh tune nói trên, 107 ảnh có ít nhất một góc thật nằm ngoài quad ứng viên, nên trần sai số do bước định vị quyết định, không phải bước tinh chỉnh quad.
 
 \section{Nhị phân hóa: Otsu và adaptive (E5)}
 \label{sec:e5}
+\giuaky[Cuối kỳ bổ sung phép so với projection và lỗi đoán cực tính.]
 
 E5 so sánh hai cách với bộ tách cố định (\code{cca}) trên crop warp quad thật (\code{gt}), để lỗi định vị và nắn không lẫn vào. Các độ đo \code{count\_match}, \code{pos0}, \code{pos1\textendash 6} và tỉ lệ đủ hộp và khớp khuôn được định nghĩa ở mục~\ref{sec:metrics}.
 
-\textbf{Trên tune.} Sau các bản sửa tách ký tự ở E6 (xem mục~\ref{sec:segtune}, trình bày ở phần sau), hai cách gần như hòa: tỉ lệ đủ hộp và khớp khuôn (thước giữa kỳ) của Otsu là 0.540, của adaptive là 0.566 (cùng tách bằng \code{cca}). Vì chênh lệch nhỏ, cấu hình mặc định giữ \code{otsu}.
+\textbf{Trên tune.} Sau các bản sửa tách ký tự ở E6 (xem Phụ lục~\ref{sec:segtune}, trang~\pageref{sec:segtune}), hai cách gần như hòa: tỉ lệ đủ hộp và khớp khuôn (thước giữa kỳ) của Otsu là 0.540, của adaptive là 0.566 (cùng tách bằng \code{cca}). Vì chênh lệch nhỏ, cấu hình mặc định giữ \code{otsu}.
 
 \textbf{Trên test.} Bảng~\ref{tab:e5} cho kết quả.
 
@@ -281,34 +222,9 @@ ALL & 462 & \textbf{0.606} & 0.567 & \textbf{0.563} & 0.509 \\
 
 \section{Tách ký tự: CCA và projection (E6)}
 \label{sec:e6}
+\giuaky[Cuối kỳ đổi cột \code{pred} sang số toàn quy trình; thay hình ví dụ bằng bản chốt; phần tinh chỉnh và phần hộp gán tay chuyển chi tiết sang phụ lục.]
 
-\subsection{Quá trình tinh chỉnh trên tune}
-\label{sec:segtune}
-
-Bảng~\ref{tab:segtune} tóm tắt các lần sửa, tất cả đo trên tune ($n=198$), crop \code{gt} + quad. Mỗi bước đều xuất phát từ việc đọc ảnh lỗi chứ không phải quét lưới tham số.
-
-\begin{table}[htbp]
-\centering
-\caption[Tinh chỉnh tách ký tự trên tune]{Tinh chỉnh tách ký tự trên tune ($n=198$, crop \code{gt} + quad): tỉ lệ đủ hộp và khớp khuôn. Nguồn: sổ thí nghiệm, mục Tách ký tự.}
-\label{tab:segtune}
-\small
-\rowcolors{2}{white}{tablerowalt}
-\arrayrulecolor{tableheader}
-\begin{tabularx}{\textwidth}{YCCCC}
-\hline
-\rowcolor{tableheader} \tblhd{Phiên bản} & \tblhd{Otsu + CCA} & \tblhd{Otsu + proj.} & \tblhd{adapt. + CCA} & \tblhd{adapt. + proj.} \\
-\hline
-Bản đầu (xóa mọi khối rộng $>30\%$, metric IoU) & 0.338 & -- & -- & -- \\
-Giữ khối đặc rộng để cắt & 0.364 & -- & 0.369 & 0.369 \\
-Luật tâm cho hộp hẹp, tỉ lệ min 0.10 & 0.515 & 0.566 & 0.515 & 0.490 \\
-\textbf{Bản chốt} & 0.540 & \textbf{0.596} & 0.566 & 0.530 \\
-\hline
-\end{tabularx}
-\end{table}
-
-Ba thay đổi của bản chốt: (i) ngưỡng ``mảnh hẹp'' dùng hằng số riêng 0.15 thay vì dùng chung cận dưới tỉ lệ ký tự (đã hạ xuống 0.10 cho chữ số ``1''), nếu không các mảnh ký tự Hán có tỉ lệ 0.10--0.15 không còn được gộp; (ii) số phần cắt tính có khe $g$ thay vì $\operatorname{round}(w/w_{\mathrm{med}})$; (iii) chỉ bỏ mảnh dẹt sau khi đã gộp mảnh chồng, để nét ngang của ký tự Hán được gộp vào ký tự trước. Không tổ hợp nào giảm tỉ lệ đủ hộp và khớp khuôn; với adaptive + CCA là 7 biển đúng thêm, 1 biển mất. Vì các hằng số này được chọn trên chính tune, số tune hơi lạc quan. Thay đổi có tác dụng lớn nhất trong quá trình tinh chỉnh là sửa độ đo cho chữ số ``1'' (tune: 0.364 $\to$ 0.515); tiếp theo là các sửa của bản chốt và cắt tại thung lũng của projection.
-
-Theo quy tắc chọn trên tune, tổ hợp tốt nhất là \textbf{Otsu + projection} (0.596). Tập test khẳng định lựa chọn này (bên dưới). Tuy vậy, config mặc định vẫn đặt \code{segment.method: cca} và triage ở mục~\ref{sec:triage} dùng CCA; pipeline cuối kỳ không dùng hai bộ tách này mà dùng khớp khuôn 7 ô (mục~\ref{sec:template}).
+Trên tune, với crop \code{gt}, tổ hợp tốt nhất là \textbf{Otsu + projection} (tỉ lệ đủ hộp và khớp khuôn 0.596, so với 0.540 của Otsu + CCA). Các lần sửa bộ tách và tác dụng của từng lần ở Phụ lục~\ref{app:tuning}, trang~\pageref{sec:segtune}. Config mặc định vẫn đặt \code{segment.method: cca} và triage ở mục~\ref{sec:triage} dùng CCA; pipeline cuối kỳ không dùng hai bộ tách này mà dùng khớp khuôn 7 ô (mục~\ref{sec:template}).
 
 \subsection{Kết quả trên test}
 \label{sec:e6test}
@@ -342,8 +258,8 @@ ALL, \code{pos1\textendash 6} & 462 & 0.815 & 0.864 & 0.482 & 0.446 \\
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.78\textwidth]{figures/e6_segment.jpg}
-\caption[Ví dụ CCA và projection]{Ví dụ trên tune: ảnh biển (trái), CCA (giữa), projection (phải), cùng ảnh nhị phân adaptive. CCA cắt đều khối ``06'' dính chấm nhiễu thành 3 hộp (\code{base\_0042}, 9/7); projection không bị vì chấm nhiễu không đủ 10\% chiều cao cột, nhưng hay sinh hộp thừa ở mép trái/phải (\code{base\_0002}, \code{base\_0077}). Hình chụp ở giai đoạn tune (code trước bản chốt tách ký tự), chỉ để minh họa.}
+\includegraphics[width=\textwidth]{figures/e6_segment.png}
+\caption[Ví dụ CCA, projection và khuôn 7 ô (tune)]{Ví dụ tách ký tự trên tune bằng bản chốt, nhị phân Otsu, crop \code{gt}. Hộp xanh: đủ 7 hộp và khớp khuôn; hộp đỏ: không. CCA và projection chấm bằng khuôn giữa kỳ như Bảng~\ref{tab:e6}; cột cuối là cách tách của cuối kỳ, chấm bằng khuôn cuối kỳ. Mỗi trường hợp lấy ảnh đầu tiên theo tên: cả hai đạt (một ảnh), chỉ projection đạt (một), chỉ CCA đạt (một), cả hai không đạt (hai). Hộp thừa ở \code{base\_0019} (CCA), \code{base\_0072} và \code{base\_0018} (projection) đều nằm ở mép phải. Ở \code{base\_0022}, ảnh nhị phân bị đoán ngược cực tính nên cả ba cách đều hỏng.}
 \label{fig:e6}
 \end{figure}
 
@@ -351,72 +267,19 @@ ALL, \code{pos1\textendash 6} & 462 & 0.815 & 0.864 & 0.482 & 0.446 \\
 \begin{itemize}
   \item \textbf{Projection tốt hơn CCA trên crop \code{gt}}: 0.626 so với 0.563. Tính theo cặp ảnh, projection đạt mà CCA không đạt ở 47 biển, ngược lại 18 biển (sign test, $p<0.001$). Kết quả cùng chiều với tune (0.596 so với 0.540), nên khác biệt này đáng tin với tiêu chí tỉ lệ đủ hộp và khớp khuôn trên crop \code{gt}. Nó không đúng ở mọi chỗ: ở \code{db} projection thấp hơn (0.250 so với 0.393), và trên crop dự đoán projection trúng ít vị trí 1--6 hơn (0.446 so với 0.482). Xét toàn quy trình, projection đúng riêng 28 ảnh và CCA đúng riêng 18 ảnh ($p=0.18$), chưa đủ để kết luận. Lợi thế trên crop \code{gt} đến chủ yếu từ \code{count\_match} (0.680 so với 0.606): cắt tại thung lũng của profile cột chính xác hơn cắt đều, và các vệt nhiễu mảnh không đủ cao để thành cột chữ. Phân bố số hộp xác nhận điều này: số biển có $\le 6$ hộp giảm từ 148 (CCA) xuống 110 (projection), còn số biển có $\ge 8$ hộp gần như không đổi (34 và 38).
   \item Projection thua khi ký tự có cột giữa thưa: chữ ``H'' chỉ có vạch ngang mảnh ở giữa nên bị cắt thành hai nét đứng hẹp rồi bị loại; phần móc dưới của ``J'' làm hộp lệch. CCA tốt hơn ở \code{db} (0.393 so với 0.250), nơi ảnh nhị phân của biển tối có nhiều vệt dọc nối vào ký tự.
-  \item \textbf{Khoảng cách \code{gt} $\to$ \code{pred} rất lớn} (0.626 $\to$ 0.216 với projection). Khoảng 25\% ảnh định vị sai; phần còn lại gồm cả crop lệch lẫn việc thước khuôn chấm thấp khi crop lệch (mục~\ref{sec:charbox}). Triage với CCA (mục~\ref{sec:triage}): trong 123 ảnh lỗi \code{segment\_count}, 64 ảnh tách đúng nếu crop bằng quad thật.
-  \item Lỗi do chính bộ tách (đúng cả khi crop \code{gt}) tập trung ở hai chỗ: ký tự Hán dính với chữ ``A'' (thường ra 6 hộp), và mảnh viền hoặc ốc vít ở mép được giữ lại thành hộp thứ 8. Các nhóm khó gần như không có biển đúng hết ngay cả khi crop \code{gt} (0.143--0.393), do ảnh nhị phân đã hỏng từ trước (mờ thành khối đặc, tối thì vỡ nét).
+  \item \textbf{Khoảng cách \code{gt} $\to$ \code{pred} rất lớn} (0.626 $\to$ 0.216 với projection). Khoảng 25\% ảnh định vị sai; phần còn lại gồm cả crop lệch lẫn việc thước khuôn chấm thấp khi crop lệch (Phụ lục~\ref{sec:charbox}, trang~\pageref{sec:charbox}). Triage với CCA (mục~\ref{sec:triage}): trong 123 ảnh lỗi \code{segment\_count}, 64 ảnh tách đúng nếu crop bằng quad thật.
+  \item Lỗi do chính bộ tách (đúng cả khi crop \code{gt}) tập trung ở hai chỗ: ký tự Hán dính với chữ ``A'' (thường ra 6 hộp), và mảnh viền hoặc ốc vít ở mép được giữ lại thành hộp thứ 8. Các nhóm khó có rất ít biển đủ hộp và khớp khuôn ngay cả khi crop \code{gt} (0.143--0.393), do ảnh nhị phân đã hỏng từ trước (mờ thành khối đặc, tối thì vỡ nét).
   \item Thời gian tách rất nhỏ: khoảng 0.8 ms/biển với CCA và 1.5 ms/biển với projection (gồm cả nhị phân hóa).
 \end{itemize}
 
 \subsection{Đánh giá theo hộp ký tự gán tay}
-\label{sec:charbox}
+\label{sec:charboxsum}
 
-Độ đo theo vị trí khuôn không cho biết hộp có ôm sát ký tự hay không. Để bổ sung, nhóm gán tay hộp ký tự cho 30 biển test cố định (22 biển \code{base} và 2 biển mỗi nhóm khó, chọn bằng seed trong config, gán theo cùng một quy ước: mỗi ký tự một hộp ôm sát nét chữ, ký tự Hán là một hộp, không gán dấu chấm, viền, ốc vít). Công cụ gán hiện sẵn hộp do Otsu + CCA đề xuất để người gán sửa, và 147/210 hộp được giữ nguyên. Vì vậy bộ nhãn này thiên về CCA: số của CCA ở mục này lạc quan, còn lợi thế của projection thì không phải do nhãn tạo ra. Precision, recall, F1 tính theo hộp với ngưỡng IoU 0.5, ghép một-một, cộng dồn TP/FP/FN trên mọi biển (Bảng~\ref{tab:charprf}).
-
-\begin{table}[htbp]
-\centering
-\caption[P/R/F1 theo hộp ký tự gán tay (test)]{P/R/F1 theo hộp ký tự gán tay, 30 biển test (210 hộp), crop \code{gt} + quad, nhị phân Otsu. Mỗi nhóm khó chỉ 2 biển (14 hộp). Nguồn: \code{e6\_segmentation.csv}.}
-\label{tab:charprf}
-\small
-\rowcolors{2}{white}{tablerowalt}
-\arrayrulecolor{tableheader}
-\begin{tabularx}{\textwidth}{lcCCCC}
-\hline
-\rowcolor{tableheader} \tblhd{Nhóm} & \tblhd{Số biển} & \tblhd{F1 CCA} & \tblhd{F1 proj.} & \tblhd{R CCA} & \tblhd{R proj.} \\
-\hline
-base & 22 & 0.950 & \textbf{0.977} & 0.935 & \textbf{0.961} \\
-blur & 2 & \textbf{0.211} & 0.200 & 0.143 & 0.143 \\
-challenge & 2 & \textbf{0.421} & 0.316 & \textbf{0.286} & 0.214 \\
-db & 2 & 0.929 & \textbf{0.963} & 0.929 & 0.929 \\
-tilt & 2 & 0.783 & \textbf{0.833} & 0.643 & \textbf{0.714} \\
-\hline
-ALL & 30 & 0.878 & \textbf{0.896} & 0.819 & \textbf{0.838} \\
-\hline
-\end{tabularx}
-\end{table}
-
-Trên cả 30 biển, CCA đạt $P=0.945$, $R=0.819$, $F_1=0.878$; projection đạt $P=0.962$, $R=0.838$, $F_1=0.896$, cùng chiều với tỉ lệ đủ hộp và khớp khuôn ở Bảng~\ref{tab:e6}. Với 22 biển \code{base}, F1 của projection là 0.977. Precision của cả hai cao hơn recall rõ rệt: khi đã sinh ra hộp thì hộp thường ôm đúng ký tự, lỗi chủ yếu là \emph{thiếu} hộp (ký tự dính nhau hoặc bị lọc mất), khớp với nhận xét ở trên. Recall thấp nhất ở \code{blur} và \code{challenge} (0.14--0.29), nơi ảnh nhị phân đã hỏng từ trước. Vì mỗi nhóm khó chỉ có 2 biển, các số theo nhóm khó chỉ để tham khảo.
-
-\textbf{Thước khuôn có khớp với hộp hai chiều không?} Bảng~\ref{tab:ruler} chấm cùng 30 biển, cùng cấu hình, bằng hai thước: thước khuôn (đủ 7 hộp, khớp khuôn theo trục ngang) và hộp hai chiều (đủ 7 hộp, cả 7 ghép một-một với hộp gán tay, IoU đa giác $\ge 0.5$). Hộp trên crop \code{gt} và \code{pred} đều được đưa về tọa độ ảnh gốc trước khi so.
-
-\begin{table}[htbp]
-\centering
-\caption[Thước khuôn và hộp hai chiều (30 biển test)]{Số biển đạt theo thước khuôn giữa kỳ và theo hộp gán tay hai chiều, 30 biển test, nhị phân Otsu, crop quad, định vị \code{edge\_svm}. Nguồn: \code{ruler\_vs\_boxes.csv}.}
-\label{tab:ruler}
-\small
-\rowcolors{2}{white}{tablerowalt}
-\arrayrulecolor{tableheader}
-\begin{tabularx}{\textwidth}{llCCCCC}
-\hline
-\rowcolor{tableheader} \tblhd{Crop} & \tblhd{Bộ tách} & \tblhd{Đạt khuôn} & \tblhd{Đạt hộp 2D} & \tblhd{Chỉ đạt khuôn} & \tblhd{Chỉ đạt hộp 2D} & \tblhd{F1 hộp} \\
-\hline
-gt & CCA & 17 & 16 & 2 & 1 & 0.878 \\
-gt & projection & 19 & 19 & 0 & 0 & 0.896 \\
-pred & CCA & 6 & 11 & 0 & 5 & 0.764 \\
-pred & projection & 7 & 14 & 0 & 7 & 0.725 \\
-\hline
-\end{tabularx}
-\end{table}
-
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=0.62\textwidth]{figures/ck_ruler.png}
-\caption[Biển mà hai thước không thống nhất]{Ba biển mà hai thước không thống nhất. Vàng: hộp gán tay; xanh lá: hộp dự đoán (bị che khi trùng hộp gán tay); vạch đỏ: khuôn giữa kỳ. Trên: hộp chỉ ôm nửa ký tự tỉnh vẫn được thước khuôn tính đúng. Giữa: chữ M rộng nên hộp đúng lại trượt khuôn. Dưới: crop dự đoán lệch, hộp đúng ký tự nhưng trượt khuôn.}
-\label{fig:ruler}
-\end{figure}
-
-Trên crop \code{gt} hai thước gần như thống nhất. Trên crop \code{pred}, thước khuôn chỉ chấm đạt khoảng một nửa số biển thực sự tách đúng, vì khuôn giả định crop vừa khít biển (Hình~\ref{fig:ruler}). Do đó khoảng cách \code{gt} $\to$ \code{pred} ở Bảng~\ref{tab:e6} gồm cả sai số của thước, không chỉ lỗi của pipeline. Mẫu chỉ có 30 biển nên không dùng để hiệu chỉnh lại con số trên 462 ảnh. Bản thân hộp gán tay cũng chỉ trúng khuôn giữa kỳ 198/210 vị trí (26/30 biển); xem lại bốn biển trượt thì hộp gán đúng ký tự, còn khuôn lệch vì chữ M rộng (\code{base\_0359}) hoặc vì biển bị nắn lệch (\code{challenge\_0018}, \code{db\_0031}, \code{tilt\_0020}). Cuối kỳ dùng tỉ lệ đọc đúng trọn biển làm độ đo chính, nên không phụ thuộc thước này.
+Độ đo theo khuôn không cho biết hộp có ôm sát ký tự hay không, nên nhóm gán tay hộp ký tự cho 30 biển test. Trên crop \code{gt}, $F_1$ theo hộp là 0.878 với CCA và 0.896 với projection, cùng chiều với Bảng~\ref{tab:e6}. Khi chấm cùng 30 biển bằng hai thước, thước khuôn gần như thống nhất với hộp gán tay trên crop \code{gt}, nhưng trên crop \code{pred} chỉ chấm đạt khoảng một nửa số biển thực sự tách đúng (6 so với 11 biển với CCA, 7 so với 14 với projection). Vì vậy khoảng cách \code{gt} $\to$ \code{pred} ở Bảng~\ref{tab:e6} gồm cả sai số của thước, và cuối kỳ dùng tỉ lệ đọc đúng trọn biển làm độ đo chính. Bảng theo nhóm, cách gán nhãn và ví dụ ở Phụ lục~\ref{app:charbox}, trang~\pageref{app:charbox}.
 
 \section{Thời gian chạy từng bước (E7)}
 \label{sec:e7}
+\giuaky{}
 
 E7 đo thời gian từng bước của pipeline đầy đủ trên test (Bảng~\ref{tab:e7}), một tiến trình, ms/ảnh.
 
@@ -426,6 +289,7 @@ Tổng thời gian trung bình là 139.8 ms/ảnh (p95 262.2 ms). Định vị c
 
 \section{Ảnh biển số Việt Nam, đánh giá định tính (E8)}
 \label{sec:e8}
+\giuaky[Cuối kỳ bổ sung phép đếm theo từng ảnh, số lần nắn góc phải lùi về \code{minAreaRect} và tỉ lệ rộng/cao của biển hai dòng.]
 
 \textbf{Mục tiêu.} E8 chạy pipeline tốt nhất (định vị \code{edge\_svm} + bilateral, nắn quad về $220\times 70$, Otsu, projection) trên ảnh biển số Việt Nam (split \code{qual}) và xem kết quả bằng mắt, để biết pipeline xây trên CCPD tổng quát hóa tới đâu. Bộ ảnh gồm 187 ảnh (75 + 64 ảnh Kaggle và 48 ảnh lấy bằng tìm kiếm Brave, xem mục~\ref{sec:data}); mới có bbox cho 139 ảnh Kaggle nên E8 chạy trên 139 ảnh này, 48 ảnh còn lại chờ gán bbox. Mỗi ảnh chạy hai lần: trên crop quanh ứng viên top-1 của bước định vị (\code{pred}) và trên crop theo bbox thật (\code{gt}). Crop theo bbox là hình chữ nhật chứ không phải nắn quad, nên hai cách crop không hoàn toàn tương đương. Kết quả từng ảnh ghi ở \code{results/tables/e8\_vn.csv}; số theo nhóm ở \code{e8\_vn\_groups.csv}. \emph{Định vị đúng} nghĩa là ứng viên top-1 có IoU $\ge 0.5$ với bbox thật. \emph{Đạt sơ bộ} nghĩa là \code{projection} cho 7--10 hộp và số dòng khớp nhãn; ảnh Việt Nam chưa có nhãn ký tự nên phép kiểm này không cho biết hộp có ôm đúng ký tự hay không.
 

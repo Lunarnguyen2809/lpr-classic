@@ -202,12 +202,13 @@ lpr-classic/
 │   ├── triage_failures.py       # phân tích lỗi theo bước
 │   └── measure_*.py, check_*.py # script phụ dùng khi tinh chỉnh trên tune
 ├── notebooks/
-│   └── 02_pipeline_demo.ipynb   # demo từng bước trên 4 ảnh test
+│   ├── 02_pipeline_demo.ipynb   # (giữa kỳ) demo từng bước trên 4 ảnh test
+│   └── 03_ket_qua_cuoi_ky.ipynb # (cuối kỳ) mọi bảng, hình kết quả theo thứ tự báo cáo, đọc từ CSV
 ├── app/
 │   └── gradio_app.py            # (cuối kỳ) giao diện Gradio offline, xem từng bước của một ảnh
 ├── tests/                       # 26 file test (pytest)
 ├── report/                      # mã LaTeX báo cáo, hình, bảng
-├── slides/                      # mã LaTeX slide
+├── slides/                      # mã LaTeX slide: slides.tex (giữa kỳ), slides_cuoiky.tex (cuối kỳ)
 ├── models/                      # (*) svm.joblib, (cuối kỳ) ranker.joblib, ocr_knn.joblib, ocr_template.joblib, ocr_svm.joblib
 └── results/                     # (*) predictions/ tables/ figures/ failures/
 ```
@@ -280,7 +281,13 @@ python experiments/batch_read.py --dir <thư mục ảnh> --out results/batch/de
 python experiments/batch_read.py --split tune --out results/batch/tune
 ```
 
-**Notebook demo:** `notebooks/02_pipeline_demo.ipynb` minh họa từng bước trên 4 ảnh test cố định và đã lưu sẵn output. Muốn chạy lại cần có `data/ccpd_subset/`, `models/svm.joblib` và Jupyter (`pip install jupyter`):
+**Notebook kết quả cuối kỳ:** `notebooks/03_ket_qua_cuoi_ky.ipynb` đọc các bảng CSV, chạy pipeline trên 4 ảnh tune và tự so các số chính trong báo cáo với CSV. Notebook không chạy lại test. Bảng giữa kỳ đọc từ `results/tables/`, bảng cuối kỳ từ `results/tune/`, `results/test_gk/`, `results/test_ck/`; bảng chưa có thì ghi "chưa có". Kết quả test ghi vào đúng thư mục khi chạy `run_all.py` với `config/test_gk.yaml` hoặc `config/test_ck.yaml` (bước 4 ở trên). Riêng tune: tạo một file config gồm `base: <đường dẫn tới default.yaml>` và `paths: {results: results/tune}`, rồi chạy với `--split tune --config <file đó>`. Chạy lại notebook:
+
+```bash
+python -m jupyter nbconvert --to notebook --execute --inplace notebooks/03_ket_qua_cuoi_ky.ipynb
+```
+
+**Notebook demo giữa kỳ:** `notebooks/02_pipeline_demo.ipynb` minh họa từng bước trên 4 ảnh test cố định và đã lưu sẵn output. Muốn chạy lại cần có `data/ccpd_subset/`, `models/svm.joblib` và Jupyter (`pip install jupyter`):
 
 ```bash
 python -m jupyter nbconvert --to notebook --execute --inplace notebooks/02_pipeline_demo.ipynb
@@ -291,7 +298,7 @@ python -m jupyter nbconvert --to notebook --execute --inplace notebooks/02_pipel
 - `notebooks/02_pipeline_demo.ipynb`: từng bước trên 4 ảnh test (tiền xử lý, bản đồ cạnh và hình thái học, ứng viên, xếp hạng bằng SVM, nắn, nhị phân hóa, hộp ký tự).
 - `report/figures/vn_success.jpg`: biển VN một dòng; hộp thật (xanh lá) và ứng viên top-1 (đỏ), biển sau nắn, ảnh nhị phân và hộp ký tự.
 - `report/figures/e5_binarize.jpg`: Otsu và adaptive trên ảnh biển, kèm hộp ký tự và khuôn 7 vị trí.
-- `report/figures/e6_segment.jpg`: tách ký tự bằng CCA và projection.
+- `report/figures/e6_segment.png`: tách ký tự bằng CCA, projection và khuôn 7 ô (tune).
 - `report/figures/grid_loc_no_candidate.jpg`, `grid_loc_rank.jpg`, `grid_rectify.jpg`, `grid_segment_count.jpg`, `grid_segment_position.jpg`: các bước xử lý của 5 ảnh test, mỗi ảnh lỗi ở một bước.
 - `report/figures/vn_two_line.jpg`, `vn_loc_fail.jpg`: lỗi trên biển VN hai dòng và các ca định vị sai.
 

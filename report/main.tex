@@ -240,6 +240,9 @@
 \definecolor{mauve}{rgb}{0.58,0,0.82}
 \usepackage{times}
 
+% Chú thích ở đầu mỗi phần đã có trong báo cáo giữa kỳ (yêu cầu của môn học). Tham số tùy chọn: phần cuối kỳ sửa hoặc bổ sung.
+\newcommand{\giuaky}[1][]{\noindent\textit{Nội dung này đã được trình bày trong báo cáo giữa kỳ. #1}\par\smallskip}
+
 \begin{document}
 \font\chuong=t5-lmb10 at14pt%
 \def\chaptername{\chuong Chương}
@@ -270,7 +273,7 @@
     \includegraphics[width=4.3cm,height=5.1cm]{image/HUS.png}
 \end{figure}
 \vspace{1.5cm}
-\textbf{BÁO CÁO GIỮA KỲ}
+\textbf{BÁO CÁO CUỐI KỲ}
 \begin{center}
 {\fontsize{18pt}{1}\selectfont\textbf{PHÁT HIỆN BIỂN SỐ XE VÀ TÁCH KÝ TỰ BẰNG XỬ LÝ ẢNH CỔ ĐIỂN}}\\[0.5cm]
 {\fontsize{14pt}{1}\selectfont\textbf{(Dự án 9)}}
@@ -322,6 +325,8 @@
 
 \chapter*{TÓM TẮT}
 \addcontentsline{toc}{chapter}{Tóm tắt}
+
+\giuaky[Cuối kỳ bổ sung phần về pipeline cuối kỳ và sửa nhận định về nút thắt.]
 
 Báo cáo trình bày một hệ thống phát hiện biển số xe, tách và nhận dạng ký tự chỉ dùng xử lý ảnh cổ điển, đặt trong bối cảnh kiểm soát xe ra vào bãi gửi xe. Dữ liệu chính là 660 ảnh lấy từ CCPD2019 (500 ảnh thường và 160 ảnh khó: nghiêng, mờ, tối hoặc chói, điều kiện khó), chia 198 ảnh tune và 462 ảnh test; ngoài ra 139 ảnh biển số Việt Nam được dùng để đánh giá định tính. Pipeline giữa kỳ gồm: tiền xử lý (resize, ảnh xám, CLAHE, lọc song phương), sinh ứng viên bằng cạnh Sobel và hình thái học, lọc theo luật hình học và xếp hạng lại bằng HOG + SVM, nắn phối cảnh bằng homography, nhị phân hóa và tách ký tự. Mỗi bước chính so sánh ít nhất hai phương pháp. Trên tập test, xếp hạng lại bằng HOG + SVM nâng F1 định vị từ 0.705 lên 0.776 (top-1 đúng 75.1\%); khi cắt bằng bốn góc thật, tỉ lệ biển đủ hộp và khớp khuôn của bộ tách projection là 62.6\%, cao hơn CCA (56.3\%); xét toàn quy trình từ ảnh gốc, đòi cả định vị đúng, tỉ lệ này là 19.5\% (CCA) và 21.6\% (projection). Phân tích lỗi cho thấy pipeline mất nhiều ảnh ở cả ba khâu: sinh ứng viên, nắn biển và tách ký tự. Cuối kỳ bổ sung ứng viên theo màu, bộ xếp hạng mới, cách fit bốn cạnh biển, tách ký tự bằng khớp khuôn 7 ô và nhận dạng ký tự bằng kNN trên HOG. Tỉ lệ đọc đúng trọn biển từ ảnh gốc là 67.2\% trên tune, so với 27.8\% của pipeline giữa kỳ ghép cùng bộ nhận dạng; trên 1862 ảnh test mới tỉ lệ này là \choso. Pipeline giữa kỳ dùng được ở mức khá với biển ô tô một dòng, nhưng chưa dùng được với biển hai dòng và biển xe máy của Việt Nam.
 
@@ -388,5 +393,12 @@ Quốc hội nước Cộng hòa xã hội chủ nghĩa Việt Nam (2025). Luậ
 \bibitem{nd356}
 Chính phủ nước Cộng hòa xã hội chủ nghĩa Việt Nam (2025). Nghị định số 356/2025/NĐ-CP ngày 31/12/2025 quy định chi tiết một số điều và biện pháp thi hành Luật Bảo vệ dữ liệu cá nhân, có hiệu lực từ 01/01/2026, thay thế Nghị định 13/2023/NĐ-CP. Công báo số 18, 18/01/2026. \url{https://congbaocdn.chinhphu.vn/180507251028987904/2026/1/17/356signed-1768638052103952849513.pdf}
 \end{thebibliography}
+
+% =========================================================
+% PHỤ LỤC (không tính vào giới hạn 50 trang)
+% =========================================================
+\renewcommand{\appendixname}{\chuong Phụ lục}
+\appendix
+\include{chapters/phuluc}
 
 \end{document}

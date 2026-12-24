@@ -1,0 +1,458 @@
+% Slide bảo vệ cuối kỳ, bản chung của nhóm. Bản giữa kỳ: slides.tex.
+% Ô \choso (chữ đỏ "chờ test") điền sau Mốc 3, tìm bằng: grep -n choso slides/slides_cuoiky.tex
+% Biên dịch bằng XeLaTeX (Overleaf: Menu > Compiler > XeLaTeX).
+\documentclass[aspectratio=169,11pt]{beamer}
+
+\usepackage{fontspec}
+\setmainfont{texgyreheros}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]
+\setsansfont{texgyreheros}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]
+\setmonofont{texgyrecursor}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]
+\usepackage[vietnamese]{babel}
+\usepackage{appendixnumberbeamer}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage{tabularx}
+\usepackage{booktabs}
+\usepackage{colortbl}
+\usepackage{array}
+
+% ---- Màu: xanh tableheader của báo cáo làm màu nhấn ----
+\definecolor{accent}{RGB}{68,114,196}
+\definecolor{accentlight}{RGB}{234,240,250}
+\definecolor{accentdark}{RGB}{38,62,110}
+\definecolor{ink}{RGB}{38,42,52}
+\definecolor{muted}{RGB}{110,116,128}
+\definecolor{warn}{RGB}{196,80,90}
+
+\setbeamercolor{normal text}{fg=ink,bg=white}
+\setbeamercolor{structure}{fg=accent}
+\setbeamercolor{frametitle}{fg=accentdark,bg=white}
+\setbeamercolor{itemize item}{fg=accent}
+\setbeamercolor{itemize subitem}{fg=accent}
+\setbeamercolor{block title}{fg=white,bg=accent}
+\setbeamercolor{block body}{fg=ink,bg=accentlight}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize item}[square]
+\setbeamertemplate{itemize subitem}[circle]
+\setbeamerfont{itemize/enumerate body}{size=\normalsize}
+\setbeamerfont{itemize/enumerate subbody}{size=\small}
+\setbeamertemplate{blocks}[rounded][shadow=false]
+
+% Tiêu đề khung: chữ đậm xanh đậm + vạch xanh
+\setbeamertemplate{frametitle}{%
+  \vskip 3mm
+  \usebeamercolor[fg]{frametitle}\usebeamerfont{frametitle}\bfseries\Large\insertframetitle\par
+  \vskip 1.2mm
+  {\color{accent}\hrule height 1.2pt}
+}
+% Chân trang: tên + số trang
+\setbeamertemplate{footline}{%
+  \hbox to \paperwidth{%
+    \hspace{8mm}\color{muted}\scriptsize Phát hiện biển số xe và tách ký tự bằng xử lý ảnh cổ điển%
+    \hfill\insertframenumber\,/\,\inserttotalframenumber\hspace{8mm}}
+  \vskip 4mm}
+\setbeamersize{text margin left=9mm,text margin right=9mm}
+
+\newcommand{\code}[1]{{\footnotesize\ttfamily #1}}
+\newcommand{\acc}[1]{\textcolor{accent}{\textbf{#1}}}
+\newcommand{\hl}[1]{\textcolor{accentdark}{\textbf{#1}}}
+
+\renewcommand{\arraystretch}{1.18}
+\newcommand{\barrow}[4]{%
+  \node[anchor=east,align=right] at (-1.5,#1) {#2};
+  \fill[accent] (0,#1-0.26) rectangle (#3,#1+0.26);
+  \node[anchor=west] at (#3+1.5,#1) {#4};}
+\newcommand{\hd}[1]{\cellcolor{accent}\textcolor{white}{\bfseries #1}}
+\newcolumntype{C}{>{\centering\arraybackslash}X}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\newcommand{\choso}{\textcolor{red}{chờ test}}
+\newcommand{\giuaky}{{\footnotesize\color{muted}\itshape Nội dung này đã được trình bày trong báo cáo giữa kỳ.}}
+
+\title{Phát hiện biển số xe và tách ký tự\\bằng xử lý ảnh cổ điển}
+\subtitle{Báo cáo cuối kỳ}
+\author{Bùi Thuỳ Châu Anh (24001963)\and Nguyễn Ngọc Bích (24001977)}
+\date{MAT3562E Computer Vision, HK1 2026--2027}
+
+\begin{document}
+
+% ============ Tiêu đề ============
+\begin{frame}[plain]
+  \begin{tikzpicture}[remember picture,overlay]
+    \fill[accent] (current page.north west) rectangle ([yshift=-4.2cm]current page.north east);
+    \node[anchor=north west,xshift=9mm,yshift=-7mm,text=white,align=left] at (current page.north west)
+      {\fontsize{9}{11}\selectfont\bfseries TRƯỜNG ĐẠI HỌC KHOA HỌC TỰ NHIÊN, ĐHQGHN};
+    \node[anchor=north east,xshift=-9mm,yshift=-5mm,fill=white,rounded corners=3pt,inner sep=2.5mm] at (current page.north east)
+      {\includegraphics[height=2.3cm]{figures/HUS.png}};
+    \node[anchor=south west,xshift=9mm,yshift=-4.2cm+4mm,text=white,align=left,text width=0.72\paperwidth] at (current page.north west)
+      {\fontsize{22}{26}\selectfont\bfseries Phát hiện biển số xe và tách ký tự bằng xử lý ảnh cổ điển};
+  \end{tikzpicture}
+  \vspace{3.55cm}
+  \begin{flushleft}
+    {\large\bfseries\color{accentdark} Báo cáo cuối kỳ}\\[1mm]
+    {\color{muted}Từ phân tích lỗi giữa kỳ đến pipeline đọc trọn biển số}\\[5mm]
+    \small
+    \begin{tabular}{@{}l@{\hspace{6mm}}l@{}}
+      \hl{Nhóm thực hiện} & Bùi Thuỳ Châu Anh (24001963), Nguyễn Ngọc Bích (24001977)\\
+      \hl{Môn học} & MAT3562E Computer Vision, HK1 2026--2027\\
+      \hl{Giảng viên} & TS. Cao Văn Chung\\
+    \end{tabular}
+  \end{flushleft}
+\end{frame}
+
+% ============ Phần giữa kỳ: chỉ tiêu đề ============
+\begin{frame}{Phần đã trình bày ở giữa kỳ}
+  \giuaky
+  \vspace{2mm}
+  \begin{columns}[T]
+    \column{0.48\textwidth}
+    \begin{itemize}
+      \item Bài toán và dữ liệu
+      \item Tổng quan pipeline, các thí nghiệm và cách đo
+      \item Tiền xử lý và bộ lọc nhiễu (E2)
+      \item Kênh màu tách biển khỏi nền (E1)
+      \item Định vị dựa trên cạnh
+      \item Xếp hạng lại bằng HOG + SVM (E3)
+    \end{itemize}
+    \column{0.48\textwidth}
+    \begin{itemize}
+      \item Nắn phối cảnh (E4)
+      \item Nhị phân hóa: Otsu và adaptive (E5)
+      \item Tách ký tự: CCA và projection (E6)
+      \item Thời gian chạy (E7)
+      \item Biển Việt Nam, định tính (E8)
+      \item Triage lỗi theo bước
+    \end{itemize}
+  \end{columns}
+\end{frame}
+
+% ============ Từ lỗi giữa kỳ ============
+\begin{frame}{Giữa kỳ mất ảnh ở đâu, cuối kỳ sửa gì}
+  {\footnotesize\color{muted}\itshape Số lỗi giữa kỳ đã được trình bày trong báo cáo giữa kỳ, nhắc lại để so.}
+
+  Trên 462 ảnh test, chỉ 90 ảnh (19.5\%) đi hết pipeline giữa kỳ. Mỗi khâu mất nhiều ảnh đều được thay.
+  \vspace{2mm}
+
+  \small
+  \begin{tabularx}{\textwidth}{p{2.3cm}p{2.5cm}YY}
+    \hd{Khâu} & \hd{Lỗi giữa kỳ} & \hd{Giữa kỳ} & \hd{Cuối kỳ}\\
+    Định vị & 24.9\% & cạnh trên ảnh xám, SVM tuyến tính & thêm ứng viên theo màu, SVM nhân RBF\\
+    Nắn & 12.8\% & \code{approxpoly} & fit bốn cạnh trên kênh b\\
+    Tách ký tự & 42.8\% & CCA, projection & khớp khuôn 7 ô\\
+    Đọc ký tự & chưa có & -- & kNN trên HOG, chọn giả thuyết, từ chối\\
+  \end{tabularx}
+\end{frame}
+
+% ============ Dữ liệu mới ============
+\begin{frame}{Dữ liệu mới: thêm 5012 ảnh CCPD2019}
+  \small
+  \begin{tabularx}{\textwidth}{p{2.4cm}p{2.4cm}Y}
+    \hd{Tập} & \hd{Số ảnh} & \hd{Dùng để}\\
+    train-ck & 3000 & huấn luyện bộ xếp hạng và OCR, hiệu chỉnh góc\\
+    tune & 198 & chọn cấu hình (như giữa kỳ)\\
+    test-gk & 462 & so với giữa kỳ\\
+    test-ck & 1862 + 150 & số chính cuối kỳ; 150 ảnh không biển để đo báo nhầm\\
+  \end{tabularx}
+  \vspace{3mm}
+  \begin{itemize}
+    \item Không trùng với 660 ảnh giữa kỳ. Thêm ba nhóm khó: biển quá xa hoặc quá gần, xoay, thời tiết xấu.
+    \item Pipeline cuối kỳ chỉ chạy \hl{một lần} trên mỗi tập test, sau khi khóa mã nguồn và tham số. Test-gk đã dùng ở giữa kỳ, lỗi trên tập này là căn cứ chọn hướng sửa, nên \hl{test-ck mới là số chính}.
+  \end{itemize}
+\end{frame}
+
+% ============ Pipeline ============
+\begin{frame}{Pipeline cuối kỳ}
+  \centering
+  \begin{tikzpicture}[
+    node distance=6mm and 7mm,
+    box/.style={draw=accent,rounded corners=2pt,align=center,minimum height=12mm,text width=27mm,font=\scriptsize,fill=white},
+    colorbox/.style={box,fill=accentlight,very thick},
+    arr/.style={-{Stealth[length=2mm]},thick,accentdark}]
+    \node[box] (in) {Ảnh xe};
+    \node[box,right=of in] (edge) {Ứng viên theo cạnh};
+    \node[colorbox,below=of edge] (color) {Ứng viên theo màu\\(H, S, V)};
+    \node[box,right=of edge] (rank) {Xếp hạng\\SVM RBF};
+    \node[colorbox,right=of rank] (quad) {Bốn góc\\fit cạnh trên $255-b$};
+    \node[box,below=of quad] (warp) {Nắn về $220\times 70$};
+    \node[box,below=of warp] (seg) {Otsu,\\khuôn 7 ô};
+    \node[box,left=of seg] (ocr) {kNN trên HOG,\\ràng buộc vị trí};
+    \node[box,left=of ocr] (out) {Chuỗi biển\\hoặc từ chối};
+    \draw[arr] (in)--(edge); \draw[arr] (in)|-(color); \draw[arr] (edge)--(rank);
+    \draw[arr] (color)-|(rank); \draw[arr] (rank)--(quad); \draw[arr] (quad)--(warp);
+    \draw[arr] (warp)--(seg); \draw[arr] (seg)--(ocr); \draw[arr] (ocr)--(out);
+  \end{tikzpicture}
+
+  \vspace{3mm}
+  {\small Ô tô nền: bước dùng kết quả phân tích màu E1. Toàn bộ là phương pháp cổ điển.}
+\end{frame}
+
+% ============ E1 -> pipeline ============
+\begin{frame}{Dùng kết quả E1: hai chỗ có lợi, một chỗ không}
+  E1 cho thấy kênh H và b tách biển khỏi nền tốt hơn ảnh xám. Giữa kỳ chưa dùng kết quả này.
+  \vspace{2mm}
+
+  \small
+  \begin{tabularx}{\textwidth}{p{3.1cm}Yp{4.0cm}p{1.9cm}}
+    \hd{Bước} & \hd{Thử} & \hd{Trước $\to$ sau} & \hd{Kết luận}\\
+    Sinh ứng viên & thêm mặt nạ màu H, S, V & Recall@5 0.736 $\to$ 0.818 & \acc{dùng}\\
+    Tìm bốn góc & Otsu trên $255-b$ thay ngưỡng HSV & đọc đúng 0.354 $\to$ 0.586 & \acc{dùng}\\
+    Nhị phân ký tự & Otsu trên $255-b$ thay ảnh xám & khớp khuôn 0.874 $\to$ 0.414 & không dùng\\
+  \end{tabularx}
+  \vspace{2mm}
+  \begin{itemize}
+    \item E1 đo biển so với \emph{nền ảnh}. Nhị phân hóa cần tách chữ khỏi \emph{nền biển}, là câu hỏi khác.
+  \end{itemize}
+  {\footnotesize\color{muted} Dòng 1: bản đầu, giữ 5 ứng viên, 500 ảnh train-ck. Dòng 2 và 3: tune, 198 ảnh.}
+\end{frame}
+
+% ============ Định vị ============
+\begin{frame}{Định vị: màu bù chỗ cạnh yếu}
+  \begin{columns}[T]
+    \column{0.50\textwidth}
+    \begin{itemize}
+      \item Gộp ứng viên theo cạnh và theo màu, giữ tối đa 12.
+      \item Xếp hạng bằng SVM nhân RBF trên HOG và 15 đặc trưng tay, học từ ứng viên sai của chính pipeline.
+      \item Màu giúp nhiều nhất ở biển quá xa hoặc quá gần: Recall@5 0.302 $\to$ 0.721 (bản đầu, 43 ảnh train-ck).
+    \end{itemize}
+    \column{0.46\textwidth}
+    \small
+    \textbf{Top-1 đúng, tune ($n=198$)}\\[2mm]
+    \begin{tabularx}{\linewidth}{YC}
+      \hd{Phương pháp} & \hd{R@1}\\
+      \code{edge} & 0.747\\
+      \code{edge\_svm} (giữa kỳ) & 0.803\\
+      \code{ranked} (cuối kỳ) & \acc{0.924}\\
+    \end{tabularx}
+    \vspace{2mm}
+
+    Trên test-ck: \choso
+  \end{columns}
+\end{frame}
+
+% ============ Nắn ============
+\begin{frame}{Nắn: fit bốn cạnh thay vì lấy góc của contour}
+  \begin{columns}[T]
+    \column{0.44\textwidth}
+    \begin{itemize}
+      \item Dựng mặt nạ biển trên $255-b$, fit một đường thẳng cho mỗi cạnh.
+      \item Bốn góc là giao điểm các cạnh kề nhau, rồi bù phần viền trắng.
+      \item Chưa tốt hơn cách cũ ở ảnh tối hoặc chói.
+    \end{itemize}
+    \column{0.52\textwidth}
+    \small
+    \begin{tabularx}{\linewidth}{Yp{2.1cm}p{1.9cm}}
+      \hd{Cách tìm góc} & \hd{Sai số góc} & \hd{Đọc đúng}\\
+      \code{approxpoly} (giữa kỳ) & 12.9 px & 0.434\\
+      \code{lines}, mặt nạ HSV & 16.3 px & 0.354\\
+      \code{lines}, mặt nạ $255-b$ & \acc{8.4 px} & \acc{0.586}\\
+    \end{tabularx}
+    \vspace{2mm}
+
+    {\footnotesize\color{muted} Tune, một giả thuyết. Sai số góc: trung vị trên 183 ảnh định vị đúng.}
+  \end{columns}
+\end{frame}
+
+% ============ Khuôn ============
+\begin{frame}{Tách ký tự: hỏi khuôn 7 ô nằm ở đâu}
+  \begin{columns}[T]
+    \column{0.55\textwidth}
+    \includegraphics[width=\linewidth]{figures/ck_template_profile.png}
+    \column{0.42\textwidth}
+    \setbeamerfont{itemize/enumerate body}{size=\small}
+    \begin{itemize}
+      \item CCA và projection phải đoán số ký tự, nên hỏng khi chữ vỡ hoặc dính.
+      \item Khuôn dùng bố cục cố định của biển, chỉ tìm độ dịch và độ co giãn.
+      \item Điểm khớp: chữ trong ô trừ chữ trong khe.
+    \end{itemize}
+    \small
+    \begin{tabularx}{\linewidth}{YC}
+      \hd{Bộ tách} & \hd{Đủ hộp, khớp khuôn}\\
+      CCA & 0.520\\
+      projection & 0.581\\
+      khuôn 7 ô & \acc{0.874}\\
+    \end{tabularx}
+
+    {\footnotesize\color{muted} Tune, nắn bằng góc thật, thước mới.}
+  \end{columns}
+\end{frame}
+
+% ============ OCR ============
+\begin{frame}{Đọc ký tự: kNN trên HOG}
+  \begin{columns}[T]
+    \column{0.47\textwidth}
+    \setbeamerfont{itemize/enumerate body}{size=\small}
+    \begin{itemize}
+      \item 18\,039 ký tự cắt tự động từ 2577 biển train-ck, thêm một bản rung góc thành 36\,078 mẫu; 58 lớp, chia theo ảnh.
+      \item Ràng buộc vị trí: ô 0 là chữ Hán, ô 1 là chữ cái. Đọc đúng 0.551 $\to$ 0.586.
+      \item Chọn kNN vì xác suất của nó phân biệt được đọc đúng với đọc sai, và nhanh hơn SVM khoảng 20 lần.
+    \end{itemize}
+    \column{0.50\textwidth}
+    \small
+    \begin{tabularx}{\linewidth}{Yp{1.6cm}p{1.6cm}p{1.6cm}}
+      \hd{Phương pháp} & \hd{Ký tự} & \hd{Biển, góc thật} & \hd{Biển, góc dự đoán}\\
+      so mẫu & 0.693 & 0.308 & 0.242\\
+      kNN (dùng) & 0.885 & 0.763 & \acc{0.586}\\
+      SVM & \acc{0.904} & \acc{0.778} & 0.581\\
+    \end{tabularx}
+
+    {\footnotesize\color{muted} Ký tự: 423 biển val. Biển: đọc đúng cả 7 ký tự, tune.}
+  \end{columns}
+\end{frame}
+
+% ============ Giả thuyết ============
+\begin{frame}{Chọn giả thuyết và ngưỡng từ chối}
+  \begin{columns}[T]
+    \column{0.52\textwidth}
+    \begin{itemize}
+      \item Độ tin cậy của biển là xác suất nhỏ nhất trong 7 ký tự.
+      \item Thử tối đa 2 ứng viên $\times$ 3 cách nắn, giữ lần đọc tin cậy nhất, dừng sớm khi đạt 0.9.
+      \item Đọc đúng trên tune: 0.586 $\to$ \acc{0.672}.
+      \item Dưới 0.5 thì từ chối để người trực nhập tay.
+    \end{itemize}
+    \column{0.45\textwidth}
+    \small
+    \begin{tabularx}{\linewidth}{CCC}
+      \hd{Ngưỡng} & \hd{Tỉ lệ nhận} & \hd{Đúng khi nhận}\\
+      0.3 & 0.879 & 0.764\\
+      0.5 (chọn) & 0.753 & \acc{0.879}\\
+      0.6 & 0.707 & 0.921\\
+    \end{tabularx}
+    \vspace{2mm}
+
+    {\footnotesize\color{muted} Ở ngưỡng 0.5 chỉ từ chối nhầm 2 trong 133 ảnh đọc đúng (tune).}
+  \end{columns}
+\end{frame}
+
+% ============ E10 ============
+\begin{frame}{E10: đọc đúng trọn biển từ ảnh gốc}
+  \small
+  \begin{tabularx}{\textwidth}{YCCC}
+    \hd{Cấu hình} & \hd{Tune (198)} & \hd{Test-gk (462)} & \hd{Test-ck (1862)}\\
+    Giữa kỳ + OCR & 0.278 & \choso & \choso\\
+    Cuối kỳ, một giả thuyết & 0.586 & \choso & \choso\\
+    Cuối kỳ đầy đủ & \acc{0.672} & \choso & \choso\\
+  \end{tabularx}
+  \vspace{4mm}
+  \normalsize
+  \begin{itemize}
+    \item Đúng nghĩa là đúng cả 7 ký tự, tính trên mọi ảnh có biển.
+    \item Cấu hình giữa kỳ được ghép cùng bộ OCR để so công bằng.
+    \item Số tune lạc quan vì cấu hình được chọn trên tập này; kết luận dựa vào hai cột test.
+    \item Báo nhầm trên 150 ảnh không có biển: \choso.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Ví dụ: đọc đúng, từ chối, nhận nhưng sai}
+  \centering
+  \includegraphics[height=0.74\textheight]{figures/ck_e10_examples.jpg}
+\end{frame}
+
+% ============ E11 ============
+\begin{frame}{E11: ảnh mờ là chỗ yếu rõ nhất}
+  \small
+  \begin{tabularx}{\textwidth}{p{4.6cm}CCp{3.6cm}C}
+    \hd{Điều kiện (thấp, cao)} & \hd{Nhóm thấp} & \hd{Nhóm cao} & \hd{Chênh lệch, tune} & \hd{Test-ck}\\
+    Bề rộng biển (nhỏ, lớn) & 0.600 & 0.700 & $+0.100$ [$-0.080$, 0.280] & \choso\\
+    Độ nghiêng (thẳng, nghiêng) & 0.760 & 0.580 & $-0.180$ [$-0.360$, 0.000] & \choso\\
+    Độ sáng (tối, sáng) & 0.580 & 0.708 & $+0.128$ [$-0.053$, 0.315] & \choso\\
+    Độ mờ (mờ, nét) & 0.380 & 0.776 & \acc{$+0.396$ [0.215, 0.577]} & \choso\\
+  \end{tabularx}
+  \vspace{3mm}
+  \normalsize
+  \begin{itemize}
+    \item Ở nhóm mờ nhất, 42/50 biển vẫn được tìm thấy; phần lớn ảnh mất ở các bước sau.
+    \item Chưa thể nói mờ là nguyên nhân: 28/50 ảnh nhóm này thuộc các nhóm khó.
+  \end{itemize}
+\end{frame}
+
+% ============ E7 ============
+\begin{frame}{E7: cái giá về thời gian}
+  \small
+  \begin{tabularx}{\textwidth}{YCC}
+    \hd{Cấu hình} & \hd{Không OCR (ms/ảnh)} & \hd{Có OCR (ms/ảnh)}\\
+    Giữa kỳ & \choso & --\\
+    Cuối kỳ, một giả thuyết & \choso & \choso\\
+    Cuối kỳ đầy đủ & \choso & \choso\\
+  \end{tabularx}
+  \vspace{4mm}
+  \normalsize
+  \begin{itemize}
+    \item Mọi bước đo trong cùng một lượt chạy; ba cấu hình chạy xen kẽ trên cùng ảnh, cùng máy.
+    \item Phần tăng chủ yếu ở định vị (hai nguồn ứng viên) và ở OCR khi thử nhiều giả thuyết.
+  \end{itemize}
+\end{frame}
+
+% ============ Demo ============
+\begin{frame}{Giao diện minh họa}
+  \begin{itemize}
+    \item Gradio, chạy trên máy cá nhân, không gửi ảnh ra ngoài.
+    \item Hiện hộp biển, bốn góc, ảnh đã nắn, 7 ô ký tự, chuỗi đọc được, độ tin cậy và trạng thái nhận hoặc từ chối.
+    \item Đổi được phương pháp ở từng bước, kể cả phương pháp giữa kỳ, để so trên cùng ảnh.
+    \item Gọi đúng hàm pipeline đã dùng để đo E10.
+  \end{itemize}
+\end{frame}
+
+% ============ Hạn chế ============
+\begin{frame}{Hạn chế}
+  \begin{itemize}
+    \item Mặt nạ màu và khuôn 7 ô dựa vào nền xanh, một dòng, 7 ký tự: chưa dùng được cho biển Việt Nam.
+    \item Ảnh mờ, tối hoặc chói vẫn yếu; ảnh nhị phân hỏng thì các bước sau không cứu được.
+    \item Dữ liệu OCR lệch về tỉnh An Huy: trên val, ký tự tỉnh đọc đúng 380/402 biển An Huy nhưng chỉ 11/21 biển tỉnh khác.
+    \item Chọn giả thuyết đẩy độ tin cậy lên cả ở ảnh đọc sai: đúng khi nhận giảm từ 0.911 xuống 0.879.
+  \end{itemize}
+\end{frame}
+
+% ============ Kết luận ============
+\begin{frame}{Kết luận}
+  \begin{itemize}
+    \item Pipeline cổ điển đọc trọn biển từ ảnh gốc: đúng \acc{67.2\%} trên tune, so với 27.8\% của giữa kỳ ghép cùng OCR. Trên test-ck: \choso.
+    \item Ba thay đổi chính: ứng viên theo màu, fit bốn cạnh trên kênh b, khuôn 7 ô.
+    \item Phân tích màu E1 giờ có ích cho định vị và nắn, nhưng không cho nhị phân hóa.
+    \item Hướng tiếp: nắn tốt hơn ở ảnh tối hoặc chói, nhánh riêng cho biển Việt Nam hai dòng.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}[plain]
+  \centering
+  \vfill
+  {\Huge\bfseries\color{accentdark} Cảm ơn thầy và các bạn}\\[6mm]
+  {\color{muted}Nhóm sẵn sàng trả lời câu hỏi}
+  \vfill
+\end{frame}
+
+% ============ Dự phòng ============
+\appendix
+\begin{frame}{Dự phòng: kênh nhị phân và bộ tách}
+  \small
+  \begin{tabularx}{\textwidth}{YCCC}
+    \hd{Kênh, ngưỡng} & \hd{CCA} & \hd{Projection} & \hd{Khuôn 7 ô}\\
+    Xám, Otsu (dùng) & 0.520 & 0.581 & 0.874\\
+    Xám, adaptive & 0.581 & 0.591 & 0.894\\
+    S, Otsu & 0.106 & 0.136 & 0.535\\
+    $255-b$, Otsu & 0.010 & 0.056 & 0.414\\
+  \end{tabularx}
+  \vspace{3mm}
+
+  {\footnotesize\color{muted} Tỉ lệ đủ hộp và khớp khuôn, thước mới, tune, nắn bằng góc thật. Với khuôn 7 ô, adaptive chỉ hơn Otsu 4 ảnh, quá ít để kết luận.}
+\end{frame}
+
+\begin{frame}{Dự phòng: thước khuôn chấm thấp trên crop dự đoán}
+  \begin{columns}[T]
+    \column{0.40\textwidth}
+    \includegraphics[width=\linewidth,height=0.70\textheight,keepaspectratio]{figures/ck_ruler.png}
+    \column{0.57\textwidth}
+    \small
+    \begin{tabularx}{\linewidth}{p{1.2cm}YCC}
+      \hd{Crop} & \hd{Bộ tách} & \hd{Đạt khuôn} & \hd{Đạt hộp 2D}\\
+      thật & CCA & 17 & 16\\
+      thật & projection & 19 & 19\\
+      dự đoán & CCA & 6 & 11\\
+      dự đoán & projection & 7 & 14\\
+    \end{tabularx}
+    \vspace{2mm}
+
+    30 biển test gán tay. Vì vậy cuối kỳ lấy tỉ lệ đọc đúng trọn biển làm độ đo chính.
+  \end{columns}
+\end{frame}
+
+\end{document}
