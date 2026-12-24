@@ -64,7 +64,7 @@ bằng 0 khi hai phân bố trùng nhau và bằng 1 khi không chồng lấn. B
 
 \section{Định vị dựa trên cạnh (\code{edge})}
 \label{sec:edge}
-\giuaky{}
+\giuaky[Cuối kỳ thêm Hình~\ref{fig:morphsteps} (ảnh trung gian của từng bước).]
 
 Ý tưởng: vùng biển số chứa nhiều nét đứng dày đặc (cạnh các ký tự), nên đạo hàm theo trục $x$ lớn tập trung ở một vùng chữ nhật nằm ngang. Các bước:
 \begin{enumerate}
@@ -133,6 +133,15 @@ Thuật toán~\ref{alg:edge} tóm tắt toàn bộ bước định vị theo c�
 
 Các ngưỡng này được chọn bằng cách quét trên tập tune (Phụ lục~\ref{sec:tuning}, trang~\pageref{sec:tuning}). Riêng cận dưới của \code{area\_ratio} bám theo phân bố diện tích bbox thật trên tune (phân vị 5\% là 0.0116, lớn nhất 0.153), nhằm loại logo và chữ nhỏ.
 
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{figures/morph_steps.png}
+\caption[Từng bước định vị theo cạnh trên biển nghiêng và biển nhỏ (tune)]{Ảnh trung gian của bước định vị theo cạnh (kernel đóng chính $21\times 5$) ở hai ca hỏng trên tune: biển nghiêng \code{tilt\_0019} và biển nhỏ \code{challenge\_0019}. Khung xanh: bốn góc thật. Mũi tên vàng: hàng trên là chỗ nền dính vào biển, hàng dưới là khe giữa hai mảnh chữ bị rời. Khung đỏ nét đứt: \code{minAreaRect} của vùng phủ biển nhiều nhất. Cột cuối: vùng xám là vùng bị bộ lọc loại; cả hai biển đều mất ở bước này.}
+\label{fig:morphsteps}
+\end{figure}
+
+Hình~\ref{fig:morphsteps} cho thấy hai kiểu hỏng ngược nhau. Ở \code{tilt\_0019}, phép đóng nối khối chữ với dải sáng trên thân xe. Phép mở không cắt được chỗ dính vì nó dày hơn 3 px, nên hình chữ nhật bao cả hai: góc $39.6^\circ$, \code{fill\_ratio} 0.276 và \code{edge\_density} 0.110 đều vi phạm ngưỡng. Ở \code{challenge\_0019}, tương phản thấp nên nhiều ký tự gần như không có cạnh; khe còn lại rộng hơn kernel đóng nên chữ vỡ thành các mảnh, mảnh lớn nhất chỉ chiếm 0.001 diện tích ảnh so với ngưỡng 0.008. Hai kernel phụ cũng không cho ứng viên đúng ở cả hai ảnh. Kernel đóng lớn hơn nối được khe rộng hơn nhưng cũng dễ dính nền hơn, nên khó chọn một kernel hợp với cả hai ca. Nguồn ứng viên theo màu của cuối kỳ (mục~\ref{sec:e1topipe}) tìm lại được \code{tilt\_0019} (IoU 0.73), còn \code{challenge\_0019} vẫn không có ứng viên đúng (IoU cao nhất 0.44).
+
 \section{Chấm điểm lại ứng viên bằng HOG và SVM (\code{edge\_svm})}
 \label{sec:hogsvm}
 \giuaky[Cuối kỳ đổi kiểm chứng chéo sang chia fold theo ảnh.]
@@ -184,7 +193,7 @@ Với bốn góc nguồn $\mathbf{p}_i$ (sắp theo thứ tự trên-trái, trê
 
 \section{Nhị phân hóa: Otsu và adaptive}
 \label{sec:binarize}
-\giuaky{}
+\giuaky[Cuối kỳ thêm phần so sánh hai phép mở và Hình~\ref{fig:morphopen}.]
 
 Đầu vào của bước nhị phân hóa là ảnh biển đã nắn về kích thước $220\times 70$ (mục~\ref{sec:rectify}), chuyển sang ảnh xám. Hàm \code{binarize\_plate} nhận ảnh biển xám này và trả ảnh nhị phân với \emph{ký tự trắng trên nền đen}, theo một trong hai cách.
 
@@ -197,6 +206,20 @@ trong đó $\omega_k$ là tỉ lệ pixel và $\mu_k$ là độ sáng trung bìn
 \textbf{Adaptive.} Mỗi pixel có ngưỡng riêng $T(x,y)=m_G(x,y)-C$, với $m_G$ là trung bình có trọng số Gauss trong cửa sổ $25\times 25$ quanh pixel và $C=7$ (tham số \code{binarize.adaptive} trong config). Cách này chịu được biển sáng không đều (bóng đổ, chói một bên). Bản cài đặt đầu tiên dùng \code{THRESH\_BINARY} trực tiếp: với biển xanh chữ trắng, vùng nền phẳng thành trắng còn ký tự chỉ còn viền rỗng. Bản sửa dùng Otsu để đoán cực tính (nếu chữ sáng hơn nền thì đảo ảnh xám trước) rồi áp \code{THRESH\_BINARY\_INV}, nên nền phẳng luôn thành đen; một test đơn vị kiểm tra điều này.
 
 Sau đó \code{ensure\_text\_white} đảo ảnh nếu hơn một nửa số pixel là trắng (phòng trường hợp đoán sai cực tính), và \code{clean\_binary} mở hình thái học bằng kernel $2\times 2$ để xóa chấm nhiễu nhỏ.
+
+\textbf{Hai phép mở làm mất chi tiết khác nhau.} Phép mở $2\times 2$ chạy trên \emph{ảnh chữ} đã nắn, còn phép mở $3\times 3$ chạy trên \emph{ảnh cạnh} sau khi đóng (mục~\ref{sec:edge}). Hình~\ref{fig:morphopen} cho mỗi phép một ca có lợi và một ca có hại:
+\begin{itemize}
+  \item \textbf{$2\times 2$, ảnh chữ.} Xóa nét rộng 1 px. Ở \code{base\_0222}, viền mảnh nối ký tự Hán và chữ ``A'' với khung biển bị cắt, nên hai ký tự này được tách ra (5 lên 7 hộp). Ở \code{base\_0131}, chính các nét mảnh của ký tự Hán bị xóa nên mất hẳn hộp đầu (7 xuống 6 hộp). Trên 198 biển tune, crop \code{gt}, số biển đủ hộp và khớp khuôn tăng từ 94 lên 107 với CCA (cứu 21, mất 8) và từ 103 lên 118 với projection (cứu 20, mất 5).
+  \item \textbf{$3\times 3$, ảnh cạnh.} Xóa vệt mỏng hơn 3 px. Ở \code{base\_0063}, các vệt nối biển với cản xe bị cắt nên biển thành ứng viên đúng. Ở \code{blur\_0012}, biển rất nhỏ: phần rìa bị xóa làm \code{area\_ratio} giảm từ 0.0082 xuống 0.0076, dưới ngưỡng 0.008, nên mất ứng viên. Trên tune, số ảnh có ứng viên đúng trong top-5 tăng từ 150 lên 164 (cứu 17, mất 3).
+\end{itemize}
+Phần tăng của phép mở $2\times 2$ không hoàn toàn do xóa nhiễu. Với kernel kích thước chẵn, OpenCV làm ảnh sau mở lệch 1 px sang phải và xuống dưới, cùng chiều với độ lệch của khuôn giữa kỳ (mục~\ref{sec:template}). Bù lại 1 px này thì chỉ còn 102 biển với CCA và 107 với projection. Khớp khuôn 7 ô của cuối kỳ không dùng phép mở này.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{figures/morph_open.png}
+\caption[Phép mở $2\times 2$ trên ảnh chữ và $3\times 3$ trên ảnh cạnh (tune)]{Tác dụng của hai phép mở trên tune; phần bị xóa tô đỏ. Hai hàng trên: mở $2\times 2$ trên ảnh nhị phân của biển, tách bằng CCA; hộp xanh là đủ 7 hộp và khớp khuôn giữa kỳ, hộp đỏ là không. Hai hàng dưới: mở $3\times 3$ trên ảnh cạnh sau khi đóng bằng kernel ghi bên trái; khung xanh là bốn góc thật. Ở cột giữa của hai hàng trên, độ lệch 1 px đã được bù để chỉ tô phần thật sự bị xóa.}
+\label{fig:morphopen}
+\end{figure}
 
 \section{Tách ký tự: CCA và projection}
 \label{sec:segment}

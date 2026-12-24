@@ -1177,3 +1177,15 @@ Chạy trên tune (198 ảnh): `run_all.py --exp predict`, `--exp end_to_end`, r
 - 70/95 hộp gt hai dòng có rộng/cao < 1.5 (một dòng 2/44): gợi ý cần nhánh tìm biển gần vuông, chưa chứng minh bộ lọc hình dạng loại các biển này, vì bộ lọc xét hình chữ nhật xoay của ứng viên.
 - Crop gt cắt theo hộp chữ nhật, crop pred nắn theo tứ giác, nên hai cột "đạt sơ bộ" không so trực tiếp được.
 - Chưa làm (không bắt buộc): chia dòng khi còn giữ tỉ lệ biển rồi mới chuẩn hóa từng dòng.
+
+### Hai phép mở hình thái học (#69), 2026-12-25, Châu Anh
+
+`python report/make_step_figures.py --stats` (tune, n = 198). 2×2: crop gt, Otsu, khuôn giữa kỳ, đủ hộp và khớp khuôn. 3×3: `localize_edge`, có ứng viên IoU ≥ 0.5 trong top-5.
+
+| phép mở | không mở | có mở | cứu / mất | có mở, bù lệch 1 px |
+|---|---|---|---|---|
+| 2×2, CCA | 94 | 107 | 21 / 8 | 102 |
+| 2×2, projection | 103 | 118 | 20 / 5 | 107 |
+| 3×3, định vị | 150 | 164 | 17 / 3 | không lệch |
+
+- `clean_binary` làm ảnh lệch 1 px sang phải và xuống dưới (kernel chẵn, OpenCV không lật kernel khi giãn). Cùng chiều với độ lệch của khuôn giữa kỳ nên một phần mức tăng của 2×2 là do lệch, không phải do xóa nhiễu. Không sửa code, để số giữa kỳ vẫn chạy lại được; bộ tách `template` của cuối kỳ không dùng `clean_binary`.

@@ -30,10 +30,10 @@ Lập 2026-12-23, nhánh `final/b-feedback` (xếp trên PR #62). Số chi tiế
 ## Phần của Châu Anh
 
 - [x] E8: tần suất phải lùi về `minAreaRect` trên biển trắng; đếm giao "định vị đúng" và "đạt sơ bộ" theo từng ảnh; 70/95 hộp biển hai dòng có tỉ lệ < 1.5 (#68)
-- [ ] Hình cạnh / đóng / mở / lọc đặt cạnh nhau cho một biển nghiêng và một biển nhỏ; tách riêng phép mở 2×2 và 3×3
+- [x] Hình cạnh / đóng / mở / lọc đặt cạnh nhau cho một biển nghiêng và một biển nhỏ; tách riêng phép mở 2×2 và 3×3 (#69)
 - [x] SVM: chia fold theo ảnh, ghi F1 trên patch tách khỏi F1 định vị (#67; bộ xếp hạng cuối kỳ đã chia theo ảnh)
 - [x] Triage (Bảng 4.2) chạy lại cho projection và cho pipeline cuối kỳ; nói rõ ngưỡng chỉ là quy ước chẩn đoán (#66; số tune xong, số test điền ở Mốc 3)
 - [x] E7: đo thời gian trong một lần chạy, không lấy hiệu (#65; số chính thức đo ở Mốc 3)
 - [x] Hình 3.1 chữ to hơn; Hình 3.4 thay bằng bản chốt (#69, Bích)
-- [ ] Hình E8: chữ to hơn, phóng to vài ca; ví dụ `blur_0013` (#69, Châu Anh)
+- [x] Hình E8: chữ to hơn, phóng to vài ca; ví dụ `blur_0013` (#69, Châu Anh)
 - [ ] (làm được thì làm) biển hai dòng: `split_lines`, chuẩn hóa từng dòng rồi chiếu
