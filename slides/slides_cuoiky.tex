@@ -257,13 +257,8 @@
   \begin{columns}[T]
     \column{0.55\textwidth}
     \includegraphics[width=\linewidth]{figures/ck_template_profile.png}
-    \column{0.42\textwidth}
-    \setbeamerfont{itemize/enumerate body}{size=\small}
-    \begin{itemize}
-      \item CCA và projection phải đoán số ký tự, nên hỏng khi chữ vỡ hoặc dính.
-      \item Khuôn dùng bố cục cố định của biển, chỉ tìm độ dịch và độ co giãn.
-      \item Điểm khớp: chữ trong ô trừ chữ trong khe.
-    \end{itemize}
+
+    \vspace{2mm}
     \small
     \begin{tabularx}{\linewidth}{YC}
       \hd{Bộ tách} & \hd{Đủ hộp, khớp khuôn}\\
@@ -273,6 +268,13 @@
     \end{tabularx}
 
     {\footnotesize\color{muted} Tune, nắn bằng góc thật, thước mới.}
+    \column{0.42\textwidth}
+    \setbeamerfont{itemize/enumerate body}{size=\small}
+    \begin{itemize}
+      \item CCA và projection phải đoán số ký tự, nên hỏng khi chữ vỡ hoặc dính.
+      \item Khuôn dùng bố cục cố định của biển, chỉ tìm độ dịch và độ co giãn.
+      \item Điểm khớp: chữ trong ô trừ chữ trong khe.
+    \end{itemize}
   \end{columns}
 \end{frame}
 
@@ -288,8 +290,9 @@
     \end{itemize}
     \column{0.50\textwidth}
     \small
-    \begin{tabularx}{\linewidth}{Yp{1.6cm}p{1.6cm}p{1.6cm}}
-      \hd{Phương pháp} & \hd{Ký tự} & \hd{Biển, góc thật} & \hd{Biển, góc dự đoán}\\
+    \setlength{\tabcolsep}{3pt}
+    \begin{tabularx}{\linewidth}{Yp{1.0cm}p{1.45cm}p{1.6cm}}
+      \hd{Cách đọc} & \hd{Ký tự} & \hd{Biển, góc thật} & \hd{Biển, góc dự đoán}\\
       so mẫu & 0.693 & 0.308 & 0.242\\
       kNN (dùng) & 0.885 & 0.763 & \acc{0.586}\\
       SVM & \acc{0.904} & \acc{0.778} & 0.581\\

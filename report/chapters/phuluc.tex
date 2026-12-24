@@ -168,3 +168,56 @@ pred & projection & 7 & 14 & 0 & 7 & 0.725 \\
 \end{figure}
 
 Trên crop \code{gt} hai thước gần như thống nhất. Trên crop \code{pred}, thước khuôn chỉ chấm đạt khoảng một nửa số biển thực sự tách đúng, vì khuôn giả định crop vừa khít biển (Hình~\ref{fig:ruler}). Do đó khoảng cách \code{gt} $\to$ \code{pred} ở Bảng~\ref{tab:e6} gồm cả sai số của thước, không chỉ lỗi của pipeline. Mẫu chỉ có 30 biển nên không dùng để hiệu chỉnh lại con số trên 462 ảnh. Bản thân hộp gán tay cũng chỉ trúng khuôn giữa kỳ 198/210 vị trí (26/30 biển); xem lại bốn biển trượt thì hộp gán đúng ký tự, còn khuôn lệch vì chữ M rộng (\code{base\_0359}) hoặc vì biển bị nắn lệch (\code{challenge\_0018}, \code{db\_0031}, \code{tilt\_0020}). Cuối kỳ dùng tỉ lệ đọc đúng trọn biển làm độ đo chính, nên không phụ thuộc thước này.
+
+\chapter{CHI TIẾT KẾT QUẢ GIỮA KỲ}
+\label{app:gkdetail}
+
+\section{E4 theo nhóm và cách tìm bốn góc}
+\label{sec:e4detail}
+\giuaky{}
+
+Phần này bổ sung cho mục~\ref{sec:e4}. Bảng~\ref{tab:e4sub} tách kết quả E4 theo nhóm, chỉ tính ảnh top-1 đúng.
+
+\input{tables/t_e4_subset}
+
+\textbf{Ngoại lệ ở nhóm \code{blur}} ($n=16$ ảnh top-1 đúng): bbox nhỉnh hơn quad về tỉ lệ đủ hộp và khớp khuôn ($0.125$ so với $0.000$), \code{count\_match} ($0.125$ so với $0.063$) và \code{pos1\textendash 6} ($0.240$ so với $0.229$), dù sai số góc của quad vẫn tốt hơn ($16.0$ so với $22.8$ px). Chênh lệch này là 1--2 ảnh (một ảnh bằng $0.063$) nên chưa kết luận được. Nhóm \code{tilt} hòa ở tỉ lệ đủ hộp và khớp khuôn (cùng bằng 0) vì cả hai cách đều hỏng hết.
+
+\textbf{\code{approxpoly} so với \code{minarearect}.} Lợi ích của \code{approxpoly} so với \code{minarearect} nhỏ: trên 128 ảnh tune có top-1 đúng (cấu hình định vị giai đoạn đầu), sai số góc trung bình chỉ giảm từ $19.7$ xuống $17.6$ px; theo từng ảnh có 45 ảnh tốt hơn, 48 kém hơn, 35 hòa (Wilcoxon $p=0.46$), nên khác biệt này không có ý nghĩa thống kê, và hằng số được chỉnh trên đúng tập đó.
+
+\section{Ví dụ cho từng bước lỗi}
+\label{sec:griddetail}
+\giuaky{}
+
+Phần này bổ sung cho mục~\ref{sec:qual}. Hình~\ref{fig:grids} cho mỗi bước lỗi một ví dụ.
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[t]{0.48\textwidth}
+  \includegraphics[width=\textwidth,height=0.255\textheight,keepaspectratio]{figures/grid_loc_no_candidate.jpg}
+  \caption{\code{loc\_no\_candidate}}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.48\textwidth}
+  \includegraphics[width=\textwidth,height=0.255\textheight,keepaspectratio]{figures/grid_loc_rank.jpg}
+  \caption{\code{loc\_rank}}
+\end{subfigure}
+
+\medskip
+\begin{subfigure}[t]{0.48\textwidth}
+  \includegraphics[width=\textwidth,height=0.255\textheight,keepaspectratio]{figures/grid_rectify.jpg}
+  \caption{\code{rectify}}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.48\textwidth}
+  \includegraphics[width=\textwidth,height=0.255\textheight,keepaspectratio]{figures/grid_segment_count.jpg}
+  \caption{\code{segment\_count}}
+\end{subfigure}
+
+\medskip
+\begin{subfigure}[t]{0.48\textwidth}
+  \includegraphics[width=\textwidth,height=0.255\textheight,keepaspectratio]{figures/grid_segment_position.jpg}
+  \caption{\code{segment\_position}}
+\end{subfigure}
+\caption[Mỗi bước lỗi một ví dụ (test)]{Mỗi bước lỗi một ví dụ trên tập test (ảnh \code{base\_0116}, \code{base\_0103}, \code{base\_0028}, \code{base\_0080}, \code{base\_0001}). Hình gốc có độ phân giải cao hơn, có thể phóng to trong bản PDF.}
+\label{fig:grids}
+\end{figure}
+
+{\sloppy \textbf{Theo mức nghiêng và mờ.} Mã hóa CCPD cho góc nghiêng ngang/dọc và độ mờ; chỉ dùng so sánh tương đối. Trung bình, ảnh \code{ok} có giá trị nghiêng cao nhất (86 và 82) so với \code{loc\_no\_candidate} (48 và 47) và \code{rectify} (66 và 63); độ mờ trung bình 58 ở \code{ok} so với 45 ở \code{loc\_no\_candidate}. Các giá trị này theo quy ước mã hóa của CCPD nên không nên hiểu là góc thật hay độ mờ thật.\par}

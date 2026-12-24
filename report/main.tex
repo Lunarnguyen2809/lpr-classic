@@ -221,6 +221,11 @@
 \lhead{\bf{\emph{Phát hiện biển số xe và tách ký tự bằng xử lý ảnh cổ điển}}}
 \cfoot{\thepage}
 \numberwithin{subsection}{section}
+% Cho hình lớn nằm chung trang với chữ thay vì chiếm riêng một trang
+\renewcommand{\topfraction}{0.85}
+\renewcommand{\bottomfraction}{0.6}
+\renewcommand{\textfraction}{0.1}
+\renewcommand{\floatpagefraction}{0.8}
 %------------------------------------------------------------
 \theoremstyle{plain}
 \newtheorem{theorem}{Định lý}[section]
@@ -337,17 +342,20 @@ Báo cáo trình bày một hệ thống phát hiện biển số xe, tách và 
 % =========================================================
 % MỤC LỤC, DANH MỤC HÌNH, DANH MỤC BẢNG
 % =========================================================
+\setlength{\cftsecnumwidth}{2.8em}   % đủ chỗ cho số mục hai chữ số (2.10)
 \setcounter{tocdepth}{1} % Mục lục hiển thị đến cấp section
 \baselineskip 0.6cm
 \tableofcontents
 \newpage
-\setlength{\cftfignumwidth}{1.8cm}
-\setlength{\cfttabnumwidth}{1.8cm}
+\setlength{\cftfignumwidth}{2.1cm}
+\setlength{\cfttabnumwidth}{2.1cm}
 \renewcommand{\cftfigpresnum}{Hình~}
 \renewcommand{\cfttabpresnum}{Bảng~}
 \listoffigures
-\newpage
+\begingroup                             % danh mục bảng nối tiếp, không sang trang
+\let\clearpage\relax\let\cleardoublepage\relax
 \listoftables
+\endgroup
 \newpage
 
 % =========================================================
@@ -359,7 +367,8 @@ Báo cáo trình bày một hệ thống phát hiện biển số xe, tách và 
 \include{chapters/ch4_thaoluan}
 \include{chapters/ketluan}
 
-\chapter*{TÀI LIỆU THAM KHẢO}
+% thebibliography tự in tiêu đề, không thêm \chapter* ở đây
+\clearpage\phantomsection
 \addcontentsline{toc}{chapter}{Tài liệu tham khảo}
 \begin{thebibliography}{99}
 
