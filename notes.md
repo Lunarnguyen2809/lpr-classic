@@ -1189,3 +1189,9 @@ Chạy trên tune (198 ảnh): `run_all.py --exp predict`, `--exp end_to_end`, r
 | 3×3, định vị | 150 | 164 | 17 / 3 | không lệch |
 
 - `clean_binary` làm ảnh lệch 1 px sang phải và xuống dưới (kernel chẵn, OpenCV không lật kernel khi giãn). Cùng chiều với độ lệch của khuôn giữa kỳ nên một phần mức tăng của 2×2 là do lệch, không phải do xóa nhiễu. Không sửa code, để số giữa kỳ vẫn chạy lại được; bộ tách `template` của cuối kỳ không dùng `clean_binary`.
+
+### File rác trong nhóm không biển của test-ck (#71), 2026-12-25, Châu Anh
+
+- `ccpd_np/5830.jpg` của CCPD2019 không phải ảnh mà là metadata macOS (AppleDouble, 4096 byte), nằm trong test-ck với mã `ckte_np_0043`. `read_image` báo lỗi ở file này, nên E10 trên test-ck sẽ dừng giữa chừng. Phát hiện trước Mốc 3, khi chưa chạy gì trên test-ck.
+- Thay bằng `5235.jpg`, đúng ảnh mà quy tắc chọn theo băm sẽ lấy nếu pool không có file hỏng. Giữ mã `ckte_np_0043`; 5011 ảnh còn lại không đổi (dựng lại từ pool và so từng byte). `build_extra.py` tự làm bước này.
+- Trong 7193 file của pool chỉ còn `ccpd_np/5125.jpg` cùng loại, không được chọn. 462 ảnh test giữa kỳ đều đọc được.
