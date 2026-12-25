@@ -56,6 +56,8 @@ Nhị phân hóa ký tự & Otsu trên S hoặc $255-b$ thay cho ảnh xám & đ
 
 \textbf{Sinh ứng viên.} Nền xanh của biển nằm gọn trong một dải hẹp của H, nên một mặt nạ theo H (kèm điều kiện S và V đủ lớn, vì H không ổn định ở pixel gần xám) khoanh được vùng biển mà không cần cạnh rõ. Ở bản đầu, chỉ giữ 5 ứng viên, đo trên 500 ảnh lấy ngẫu nhiên từ train-ck, gộp hai nguồn nâng Recall@5 từ 0.736 lên 0.818. Mức tăng tập trung ở nhóm mà cạnh yếu: \code{fn} (biển quá xa hoặc quá gần) từ 0.302 lên 0.721, \code{blur} từ 0.447 lên 0.711. Ngược lại, \code{challenge} giảm từ 0.640 xuống 0.560 khi chỉ giữ 5 ứng viên theo điểm heuristic, vì hai nguồn chấm điểm không cùng thang; lỗi xếp hạng này do bộ xếp hạng mới xử lý. Bản hiện tại giữ tối đa 12 ứng viên, thêm bước cân bằng trắng, tìm màu ở hai tỉ lệ ảnh, tìm cạnh trên ảnh chỉnh gamma khi ảnh sáng, và nới cận dưới của H. Trên cả 3000 ảnh train-ck, tỉ lệ ảnh có ít nhất một ứng viên đúng tăng từ 0.886 (bản đầu, giữ mọi ứng viên) lên 0.926.
 
+\textbf{Xếp hạng ứng viên (\code{ranked}).} Điểm heuristic của hai nguồn không cùng thang, còn SVM giữa kỳ chỉ học từ ảnh xám của 198 ảnh tune. Bộ xếp hạng mới chấm mọi ứng viên bằng một SVM nhân RBF ($C=1$, đặc trưng được chuẩn hóa, hai lớp có trọng số cân bằng). Đặc trưng gồm HOG như mục~\ref{sec:hogsvm} và 15 đặc trưng tay: bảy về màu (tỉ lệ pixel xanh ở ngưỡng chặt và lỏng, tỉ lệ pixel trắng, tỉ lệ chuyển tiếp xanh--trắng, trung bình S và V, độ lệch chuẩn của V), sáu về hình học (tỉ lệ cạnh, log diện tích, góc nghiêng, tọa độ tâm $x$ và $y$, bề rộng so với ảnh) và hai về nguồn (ứng viên từ màu hay từ cạnh, điểm heuristic). Mẫu huấn luyện là chính các ứng viên mà pipeline sinh ra trên 3000 ảnh train-ck (20\,983 ứng viên): IoU $\ge 0.5$ là dương, IoU $<0.3$ là âm, phần ở giữa bỏ đi, còn 19\,520 mẫu. Mẫu âm vì vậy là những vùng dễ nhầm thật, không phải vùng ngẫu nhiên. Kiểm chứng chéo 5 fold chia theo ảnh trên train-ck cho Recall@1 0.904, so với 0.887 của SVM tuyến tính trên cùng đặc trưng; trần do bước sinh ứng viên là 0.926. Trên tune, không dùng để huấn luyện, Recall@1 là 0.924 (\code{edge\_svm}: 0.803, dù SVM này huấn luyện trên chính tune).
+
 \textbf{Tìm bốn góc.} Cách \code{lines} dựng mặt nạ biển rồi fit một đường thẳng cho mỗi cạnh; bốn góc là giao điểm của các đường kề nhau, sau đó được bù một độ lệch cố định vì mặt nạ xanh nằm bên trong viền trắng. Để đo tác dụng của mặt nạ, chúng tôi giữ nguyên mọi bước khác và chỉ đổi mặt nạ (Bảng~\ref{tab:quadmask}). Với mặt nạ Otsu trên $255-b$ (giao với một dải H rộng), tỉ lệ ảnh fit được bốn cạnh là 0.863 so với 0.590 của ngưỡng HSV cố định, và số biển đọc đúng là 116 so với 70 trong 198 ảnh. Độ bù viền được hiệu chỉnh cho mặt nạ $255-b$ nên có thể thiên vị nó; khi tắt độ bù ở cả hai, khoảng cách vẫn còn (105 so với 75). So với \code{approxpoly} của giữa kỳ, sai số góc trung vị giảm từ 12.9 xuống 8.4 px và số biển đọc đúng tăng từ 86 lên 116.
 
 \begin{table}[htbp]
@@ -106,11 +108,11 @@ trong đó $w_{s,\delta}$ là tổng của 7 hàm tam giác có đỉnh ở tâm
 
 \textbf{Co ô.} Mỗi ô được co về phần có pixel chữ bên trong, nới 2 px mỗi bên để không cắt mép chữ. Nếu phần chữ tìm được thấp hơn 70\% dải hàng chữ (chỉ bắt được vệt nhiễu hoặc chữ đứt) thì giữ nguyên chiều cao của khuôn. Kết quả luôn là đúng 7 hộp, sắp từ trái sang phải.
 
-\textbf{Sửa thước chấm.} Khuôn dùng để \emph{chấm} ở giữa kỳ lấy từ kích thước biển theo chuẩn và lệch phải so với chữ thật (mục~\ref{sec:metrics}). Tâm ô của thước được đo lại trên 3000 ảnh train-ck, độc lập với tập tune dùng để đo khuôn tách; hai phép đo khớp nhau trong 1 px ở ô 1 đến 6. Ô 0 chạm mép trái ảnh nên giữ thước cũ. Thước mới làm cả ba bộ tách tăng điểm (CCA 0.475 $\to$ 0.520, projection 0.520 $\to$ 0.581, \code{template} 0.778 $\to$ 0.874), nên số giữa kỳ và cuối kỳ chỉ được so khi dùng chung một thước.
+\textbf{Sửa thước chấm.} Khuôn dùng để \emph{chấm} ở giữa kỳ lấy từ kích thước biển theo chuẩn và lệch phải so với chữ thật (mục~\ref{sec:metrics}). Tâm ô của thước được đo lại trên 3000 ảnh train-ck, độc lập với tập tune dùng để đo khuôn tách; hai phép đo khớp nhau trong 1 px ở ô 1 đến 6. Ô 0 chạm mép trái ảnh nên giữ thước cũ. Thước mới làm cả ba bộ tách tăng điểm (CCA 0.475 $\to$ 0.520, projection 0.520 $\to$ 0.581, \code{template} 0.778 $\to$ 0.874), nên số giữa kỳ và cuối kỳ chỉ được so khi dùng chung một thước. Các số này đo khi không có bước mở $2\times 2$; mục~\ref{sec:e6} có bước mở nên theo thước cũ CCA là 0.540 và projection là 0.596.
 
 \begin{table}[htbp]
 \centering
-\caption[Kênh nhị phân và bộ tách (tune)]{Tỉ lệ đủ hộp và khớp khuôn (thước mới) theo kênh nhị phân và bộ tách, tune $n=198$, crop từ bốn góc thật.}
+\caption[Kênh nhị phân và bộ tách (tune)]{Tỉ lệ đủ hộp và khớp khuôn (thước mới) theo kênh nhị phân và bộ tách, tune $n=198$, crop từ bốn góc thật, không có bước mở $2\times 2$.}
 \label{tab:channels}
 \small
 \rowcolors{2}{white}{tablerowalt}
@@ -163,7 +165,7 @@ $255-b$, Otsu & 0.010 & 0.056 & 0.414 \\
 \end{tabularx}
 \end{table}
 
-Theo Bảng~\ref{tab:ocrcmp}, SVM tốt hơn kNN khi biển được nắn bằng góc thật, rõ nhất ở chữ Hán, nhưng không hơn khi dùng góc dự đoán. Ở đó lỗi chính là ô bị cắt lệch, và mọi bộ phân lớp cùng sai. Pipeline giữ kNN vì hai lý do: xác suất của kNN phân biệt được ảnh đọc đúng với ảnh đọc sai (cần cho mục~\ref{sec:hypotheses}), còn điểm của SVM thì gần như không; và SVM chậm hơn khoảng 20 lần (23 so với 1.2 ms/ký tự). Không phương pháp nào đạt mục tiêu 0.95 về độ chính xác ký tự trên val.
+Hai cột tune của Bảng~\ref{tab:ocrcmp} là thí nghiệm E9. SVM tốt hơn kNN khi biển được nắn bằng góc thật, rõ nhất ở chữ Hán, nhưng không hơn khi dùng góc dự đoán. Ở đó lỗi chính là ô bị cắt lệch, và mọi bộ phân lớp cùng sai. Pipeline giữ kNN vì hai lý do: xác suất của kNN phân biệt được ảnh đọc đúng với ảnh đọc sai (cần cho mục~\ref{sec:hypotheses}), còn điểm của SVM thì gần như không; và SVM chậm hơn khoảng 20 lần (23 so với 1.2 ms/ký tự). Không phương pháp nào đạt mục tiêu 0.95 về độ chính xác ký tự trên val.
 
 \textbf{Ảnh hưởng của bộ tách.} Giữ nguyên kNN và chỉ đổi bộ tách, tỉ lệ đọc đúng trọn biển trên crop \code{gt} của tune là 0.475 (CCA), 0.525 (projection) và 0.763 (\code{template}); trên crop \code{pred} là 0.439, 0.439 và 0.586. Khớp khuôn vì vậy là lựa chọn mặc định.
 

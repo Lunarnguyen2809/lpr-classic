@@ -26,7 +26,7 @@ Cuối kỳ đầy đủ & 0.672 [0.606, 0.737] & 0.753 & 0.879 & 0.613 [0.567, 
 
 Trên cả hai tập test, pipeline cuối kỳ đầy đủ đọc đúng nhiều hơn hẳn giữa kỳ + OCR: 283 so với 116 ảnh trên test-gk, 1002 so với 398 ảnh trên test-ck, và các khoảng tin cậy không chồng nhau. Test-ck thấp hơn test-gk chủ yếu vì có nhiều ảnh khó hơn (57\% so với 24\%); riêng nhóm \code{base}, tỉ lệ đọc đúng là 0.800 trên test-ck và 0.769 trên test-gk. Các nhóm khác của test-ck: \code{weather} 0.773, \code{rotate} 0.511, \code{fn} 0.270, \code{tilt} 0.222, \code{challenge} 0.168, \code{db} 0.114, \code{blur} 0.054 (ảnh thuộc nhiều nhóm được tính ở mọi nhóm đó).
 
-Số trên tune lạc quan vì khuôn 7 ô, ngưỡng từ chối và cấu hình chọn giả thuyết đều được chọn trên tập này; kết luận chính dựa vào hai cột test. Chọn giả thuyết làm tăng số biển đọc đúng nhưng giảm nhẹ tỉ lệ đúng trên các ảnh được nhận (0.911 xuống 0.879), vì lấy độ tin cậy lớn nhất trong nhiều lần đọc đẩy độ tin cậy lên cả ở những ảnh đọc sai. Trên test cũng vậy: số biển đọc đúng tăng từ 255 lên 283 (test-gk) và từ 874 lên 1002 (test-ck), còn tỉ lệ đúng khi nhận giảm từ 0.873 xuống 0.826 và từ 0.844 xuống 0.798.
+Số trên tune lạc quan vì khuôn 7 ô, ngưỡng từ chối và cấu hình chọn giả thuyết đều được chọn trên tập này; kết luận chính dựa vào hai cột test. Chọn giả thuyết làm tăng số biển đọc đúng nhưng giảm nhẹ tỉ lệ đúng trên các ảnh được nhận (0.911 xuống 0.879), vì lấy độ tin cậy lớn nhất trong nhiều lần đọc đẩy độ tin cậy lên cả ở những ảnh đọc sai. Trên test cũng vậy: số biển đọc đúng tăng từ 255 lên 283 (test-gk) và từ 874 lên 1002 (test-ck), còn tỉ lệ đúng khi nhận giảm từ 0.873 xuống 0.826 và từ 0.844 xuống 0.798; tỉ lệ nhận tăng từ 0.615 lên 0.734 và từ 0.539 lên 0.667.
 
 Tỉ lệ đọc đúng không đòi IoU. Trên tune, nếu đòi thêm IoU $\ge 0.5$ thì ba cấu hình còn 0.268, 0.576 và 0.652. Phần chênh là 2 đến 4 ảnh mà ứng viên có bbox ngang khớp kém với bbox thật, nhưng bốn góc tìm được chỉ lệch 7 đến 11 px nên vẫn đọc đúng cả 7 ký tự. Trên test, đòi thêm IoU thì ba cấu hình còn 0.247, 0.541, 0.584 (test-gk) và 0.211, 0.462, 0.518 (test-ck).
 
@@ -37,11 +37,11 @@ Tỉ lệ đọc đúng không đòi IoU. Trên tune, nếu đòi thêm IoU $\ge
 \section{Từng khâu và thời gian trên hai tập test (E3, E4, E6, E7)}
 \label{sec:stagetest}
 
-Bảng~\ref{tab:stagetest} đo lại từng khâu trên test, mỗi dòng ghi rõ phương pháp giữa kỳ và phương pháp thay thế. Sai số góc của hai cách nắn tính trên cùng những ảnh mà \code{ranked} định vị đúng (422 ảnh test-gk, 1675 ảnh test-ck). Tỉ lệ tách ký tự dùng thước cuối kỳ.
+Bảng~\ref{tab:stagetest} đo lại từng khâu trên test, mỗi dòng ghi rõ phương pháp giữa kỳ và phương pháp thay thế. Sai số góc của hai cách nắn tính trên cùng những ảnh mà \code{ranked} định vị đúng (422 ảnh test-gk, 1675 ảnh test-ck). Tỉ lệ tách ký tự dùng thước cuối kỳ; riêng số toàn quy trình được chấm bằng cả hai thước.
 
 \begin{table}[htbp]
 \centering
-\caption[Từng khâu trên hai tập test]{Từng khâu trên hai tập test, phương pháp giữa kỳ (GK) và cuối kỳ (CK), một giả thuyết. ``Khớp khuôn'' là đủ hộp và khớp khuôn; ``toàn quy trình'' đòi thêm định vị đúng (IoU $\ge 0.5$).}
+\caption[Từng khâu trên hai tập test]{Từng khâu trên hai tập test, phương pháp giữa kỳ (GK) và cuối kỳ (CK), một giả thuyết. ``Khớp khuôn'' là đủ hộp và khớp khuôn; ``toàn quy trình'' là khớp khuôn và định vị đúng (IoU $\ge 0.5$).}
 \label{tab:stagetest}
 \small
 \rowcolors{3}{white}{tablerowalt}
@@ -55,13 +55,15 @@ Top-1 đúng (E3) & \code{edge\_svm} $\to$ \code{ranked} & 0.751 & 0.913 & 0.672
 Sai số góc trung vị, px (E4) & \code{approxpoly} $\to$ \code{lines} & 13.6 & 8.6 & 14.3 & 9.8 \\
 Khớp khuôn, crop \code{gt} (E6) & CCA $\to$ \code{template} & 0.571 & 0.857 & 0.488 & 0.794 \\
 Khớp khuôn, crop \code{gt} (E6) & projection $\to$ \code{template} & 0.632 & 0.857 & 0.504 & 0.794 \\
-Khớp khuôn, toàn quy trình (E6) & CCA $\to$ \code{template} & 0.100 & 0.519 & 0.093 & 0.497 \\
-Khớp khuôn, toàn quy trình (E6) & projection $\to$ \code{template} & 0.113 & 0.519 & 0.091 & 0.497 \\
+Toàn quy trình, thước cuối kỳ (E6) & CCA $\to$ \code{template} & 0.100 & 0.519 & 0.093 & 0.497 \\
+Toàn quy trình, thước cuối kỳ (E6) & projection $\to$ \code{template} & 0.113 & 0.519 & 0.091 & 0.497 \\
+Toàn quy trình, thước giữa kỳ (E6) & CCA $\to$ \code{template} & 0.195 & 0.483 & 0.192 & 0.438 \\
+Toàn quy trình, thước giữa kỳ (E6) & projection $\to$ \code{template} & 0.216 & 0.483 & 0.208 & 0.438 \\
 \hline
 \end{tabularx}
 \end{table}
 
-Cả ba khâu đều tốt hơn giữa kỳ trên hai tập test, cùng chiều với tune. Hai dòng toàn quy trình cộng dồn tác dụng của cả ba khâu, không phải của riêng bộ tách.
+Cả ba khâu đều tốt hơn giữa kỳ trên hai tập test, cùng chiều với tune. Các dòng toàn quy trình cộng dồn tác dụng của cả ba khâu, không phải của riêng bộ tách. Mức tăng này phụ thuộc thước: trên crop dự đoán, thước cuối kỳ chấm cấu hình giữa kỳ thấp hơn hẳn thước giữa kỳ (0.100 so với 0.195 trên test-gk, CCA). Nếu chỉ nhìn thước cuối kỳ thì mức tăng trông lớn hơn, nên bảng ghi cả hai; theo thước nào pipeline cuối kỳ cũng cao hơn. Tỉ lệ đọc đúng trọn biển ở Bảng~\ref{tab:e10} không phụ thuộc thước và là căn cứ chính.
 
 \begin{table}[htbp]
 \centering

@@ -3,7 +3,7 @@
 
 \section{Bài toán}
 \label{sec:problem}
-\giuaky{}
+\giuaky[Cuối kỳ làm thêm bước nhận dạng ký tự, mục~\ref{sec:ocr}.]
 
 Bài toán được đặt trong ngữ cảnh một hệ thống kiểm soát xe ra vào bãi gửi xe. Camera cố định chụp xe; hệ thống cần định vị biển số, nắn biển về hình chữ nhật chuẩn, rồi tách từng ký tự để chuẩn bị cho bước nhận dạng ký tự (OCR) về sau. Với mỗi ảnh đầu vào, đầu ra giữa kỳ gồm hộp biển số, ảnh biển đã nắn và danh sách hộp ký tự.
 
@@ -54,7 +54,7 @@ Ngoài ra có 187 ảnh biển số Việt Nam, chỉ dùng cho đánh giá đ�
 
 \section{Pháp lý và quyền riêng tư trong xử lý dữ liệu}
 \label{sec:privacy}
-\giuaky{}
+\giuaky[Cuối kỳ cập nhật ý về nhận dạng ký tự.]
 
 \textbf{Giấy phép và điều khoản của từng nguồn.} Kho mã CCPD \cite{ccpd} được GitHub nhận diện giấy phép MIT; README của kho không nêu thêm điều khoản riêng cho ảnh (chúng tôi không tìm thấy mục điều kiện sử dụng dữ liệu). Vì giấy phép của kho mã chưa chắc bao trùm ảnh, chúng tôi chỉ dùng CCPD cho mục đích học tập và nghiên cứu, không phân phối lại. Bộ Kaggle \code{tanhphp/vietnamese-license-plates} \cite{kaggle_tanh} khai báo giấy phép Apache 2.0, mô tả là ảnh thu thập thủ công từ Google Images rồi tự gán nhãn bằng Roboflow. Bộ \code{duydieunguyen/licenseplates} \cite{kaggle_duy} khai báo giấy phép ``Unknown'' và mô tả là dữ liệu thu từ internet và chụp thực tế; vì không rõ giấy phép nên chúng tôi coi đây là dữ liệu chỉ dùng nội bộ. Lưu ý Apache 2.0 ở bộ thứ nhất do người đăng khai báo, còn quyền của chủ sở hữu các ảnh gốc trên Google Images thì không được xác nhận. Các ảnh tìm bằng Brave Image Search lấy từ nhiều trang web khác nhau, mỗi ảnh được gắn nhãn \code{internal\_only} và giữ URL gốc trong \code{data/vn\_custom/sources.csv}.
 
@@ -65,7 +65,7 @@ Ngoài ra có 187 ảnh biển số Việt Nam, chỉ dùng cho đánh giá đ�
   \item Chỉ dùng các bộ dữ liệu công khai ở trên. Dự án không tự chụp ảnh xe hay người ở nơi công cộng.
   \item Ảnh CCPD (\code{data/raw/}, \code{data/ccpd\_subset/}), ảnh biển Việt Nam (\code{data/vn\_custom/images/}) và ảnh ứng viên (\code{data/vn\_custom/candidates/}) nằm trong \code{.gitignore}, ảnh gốc không đưa lên GitHub; các hình minh họa biển số Việt Nam trong báo cáo chỉ dùng ảnh của bộ tanhphp (Apache 2.0), còn các hình khác dùng ảnh CCPD; các tệp nhãn và metadata dạng CSV vẫn nằm trong kho. Ảnh được chia sẻ qua Google Drive để kiểm tra bài, chỉ người trong tên miền HUS có đường dẫn mới mở được (gồm giảng viên), không công bố rộng rãi.
   \item Ảnh lấy bằng Brave không dùng để chỉnh tham số, không dùng để huấn luyện và chưa có hộp biển, nên chưa tham gia kết quả nào (mục~\ref{sec:data}).
-  \item Pipeline dừng ở bước tách ký tự, chưa có OCR (mục~\ref{sec:problem}), nên không sinh ra chuỗi biển cho ảnh Việt Nam. Với ảnh Việt Nam, nhãn lưu chỉ là hộp biển. Riêng CCPD, \code{data/annotations.csv} có chuỗi biển (đọc từ tên file gốc của bộ dữ liệu) để đo độ đúng; đây là dữ liệu của bộ công khai và chỉ dùng trong nghiên cứu.
+  \item Pipeline giữa kỳ dừng ở bước tách ký tự. Cuối kỳ có thêm OCR (mục~\ref{sec:ocr}), nhưng các thí nghiệm chỉ đọc biển trên ảnh CCPD; E8 không chạy OCR nên không sinh ra chuỗi biển cho ảnh Việt Nam. Với ảnh Việt Nam, nhãn lưu chỉ là hộp biển. Riêng CCPD, \code{data/annotations.csv} có chuỗi biển (đọc từ tên file gốc của bộ dữ liệu) để đo độ đúng; đây là dữ liệu của bộ công khai và chỉ dùng trong nghiên cứu.
 \end{itemize}
 
 \textbf{Khuyến nghị nếu triển khai thật.} Hệ thống kiểm soát xe ra vào bãi gửi xe sẽ thu thập thường xuyên ảnh biển số và có thể cả mặt người, nên cần: (1) thông báo rõ cho người dùng, ví dụ biển báo ở cổng ra vào, nêu mục đích và thời gian lưu, đồng thời xác định căn cứ xử lý hợp pháp theo Luật 91/2025/QH15 và Nghị định 356/2025/NĐ-CP: khi cần sự đồng ý của chủ thể thì sự đồng ý phải tự nguyện, biết rõ loại dữ liệu và mục đích, tách theo từng mục đích (Điều 9 của Luật), còn các trường hợp được xử lý không cần đồng ý (Điều 19) phải đối chiếu riêng; (2) chỉ thu thập và lưu mức cần thiết cho mục đích kiểm soát ra vào, đặt thời hạn lưu và xóa tự động khi hết hạn; (3) che hoặc làm mờ biển số và khuôn mặt trong ảnh dùng để gỡ lỗi hay chia sẻ nội bộ, ưu tiên lưu chuỗi biển đã mã hóa hoặc băm khi chỉ cần đối chiếu; (4) phân quyền truy cập, ghi nhật ký truy cập và mã hóa dữ liệu khi lưu trữ và truyền; (5) không dùng dữ liệu cho mục đích khác (ví dụ theo dõi vị trí cá nhân) và không công bố lại bộ ảnh thu được.
@@ -140,6 +140,6 @@ Vì mỗi ảnh có đúng một biển nên $R$ chính là Recall@1. \textbf{Re
 \section{Bố cục báo cáo}
 \giuaky[Cuối kỳ cập nhật theo các chương và phụ lục mới.]
 
-Báo cáo đi theo thứ tự của pipeline. Chương~\ref{chap:method} mô tả phương pháp ở từng bước: tiền xử lý, phân tích hệ màu, định vị biển, nắn phối cảnh, nhị phân hóa và tách ký tự. Phần cuối của chương này là các phương pháp bổ sung ở cuối kỳ. Chương~\ref{chap:results} báo cáo các thí nghiệm E1 đến E8 của giữa kỳ, rồi E10 và E11 của cuối kỳ. Chương~\ref{chap:discussion} phân tích lỗi theo bước pipeline, thảo luận, nêu các hạn chế và hướng cải thiện. Chương cuối là kết luận. Phụ lục~\ref{app:tuning} (trang~\pageref{app:tuning}) ghi chi tiết quá trình tinh chỉnh, Phụ lục~\ref{app:charbox} (trang~\pageref{app:charbox}) ghi phần đánh giá theo hộp ký tự gán tay, Phụ lục~\ref{app:gkdetail} (trang~\pageref{app:gkdetail}) ghi thêm chi tiết của E4 và ví dụ cho từng bước lỗi.
+Báo cáo đi theo thứ tự của pipeline. Chương~\ref{chap:method} mô tả phương pháp ở từng bước: tiền xử lý, phân tích hệ màu, định vị biển, nắn phối cảnh, nhị phân hóa và tách ký tự. Phần cuối của chương này là các phương pháp bổ sung ở cuối kỳ. Chương~\ref{chap:results} báo cáo các thí nghiệm E1 đến E8 của giữa kỳ, rồi E10 và E11 của cuối kỳ; E9 (so ba bộ nhận dạng ký tự) nằm ở mục~\ref{sec:ocr}. Chương~\ref{chap:discussion} phân tích lỗi theo bước pipeline, thảo luận, nêu các hạn chế và hướng cải thiện. Chương cuối là kết luận. Phụ lục~\ref{app:tuning} (trang~\pageref{app:tuning}) ghi chi tiết quá trình tinh chỉnh, Phụ lục~\ref{app:charbox} (trang~\pageref{app:charbox}) ghi phần đánh giá theo hộp ký tự gán tay, Phụ lục~\ref{app:gkdetail} (trang~\pageref{app:gkdetail}) ghi thêm chi tiết của E4 và ví dụ cho từng bước lỗi.
 
 Mỗi phần đã có trong báo cáo giữa kỳ được chú thích ngay ở đầu phần, kèm chỗ sửa hoặc bổ sung nếu có. Mục không có chú thích là nội dung mới của cuối kỳ.

@@ -85,7 +85,7 @@ Số ảnh \code{ok} tăng từ 50 lên 116 theo khuôn giữa kỳ, từ 20 lê
   \item Ngưỡng 22.30 px chỉ là quy ước. Thay bằng 15 hoặc 30 px, \code{rectify} (khuôn giữa kỳ) thành 66 hoặc 25 ảnh với CCA, và 22 hoặc 8 ảnh với pipeline cuối kỳ: chiều so sánh giữ nguyên, số ảnh thì không.
 \end{itemize}
 
-Trên tập test giữa kỳ, chấm bằng khuôn cuối kỳ, số ảnh \code{ok} là 46/462 với cấu hình giữa kỳ (CCA) và 258/462 với pipeline cuối kỳ; trên tập test cuối kỳ là 173/1862 và 910/1862. Cái giá của chọn giả thuyết cũng lặp lại: \code{loc\_rank} tăng từ 19 lên 41 ảnh và từ 110 lên 168 ảnh, trong đó 36 và 141 ảnh có biển đúng ở hạng 1 nhưng bước chọn giả thuyết lấy ứng viên khác.
+Trên tập test giữa kỳ, số ảnh \code{ok} của cấu hình giữa kỳ (CCA) và của pipeline cuối kỳ là 90 và 230 trong 462 ảnh theo khuôn giữa kỳ, 46 và 258 theo khuôn cuối kỳ. Trên tập test cuối kỳ là 358 và 860 trong 1862 ảnh theo khuôn giữa kỳ, 173 và 910 theo khuôn cuối kỳ. Khuôn cuối kỳ chấm cấu hình giữa kỳ thấp hơn hẳn, nên mức tăng theo khuôn này trông lớn hơn; chiều so sánh thì giống nhau. Cái giá của chọn giả thuyết cũng lặp lại: \code{loc\_rank} tăng từ 19 lên 41 ảnh và từ 110 lên 168 ảnh, trong đó 36 và 141 ảnh có biển đúng ở hạng 1 nhưng bước chọn giả thuyết lấy ứng viên khác.
 
 \section{Quan sát định tính}
 \label{sec:qual}
@@ -111,14 +111,14 @@ Mọi bước được xây và chọn tham số trên CCPD nền xanh, một d�
 
 \section{Hạn chế}
 \label{sec:limits}
-\giuaky[Cuối kỳ bổ sung ba hạn chế về thước chấm, nhãn hộp ký tự và báo nhầm, sửa mục về số của SVM.]
+\giuaky[Cuối kỳ bổ sung ba hạn chế về thước chấm, nhãn hộp ký tự và báo nhầm, sửa mục về số của SVM và mục về các nhóm khó.]
 
 \begin{itemize}
   \item \textbf{Cận diện tích của bộ lọc.} Trên test, 16/462 bbox thật nhỏ hơn cận dưới \code{area\_ratio} 0.008 (và 1 bbox lớn hơn 0.16). Đây không phải trần cứng: bộ lọc xét diện tích \code{minAreaRect} của ứng viên và IoU $\ge 0.5$ cho phép ứng viên lớn hơn bbox thật. Triage cho thấy chỉ 12/16 bbox nhỏ bị mất ở định vị (4 ảnh còn lại không mất ở đó), còn bbox lớn duy nhất (0.182) là lỗi xếp hạng \code{loc\_rank}.
   \item \textbf{IoU trục ngang phạt biển nghiêng.} Độ đo IoU dùng bbox ngang, nên biển nghiêng bị chấm thấp dù ứng viên bám đúng biển; điều này góp phần vào \code{loc\_no\_candidate}. Chưa dùng IoU của đa giác nghiêng.
   \item \textbf{Thời gian đo trên máy không rảnh.} Lần chạy dùng trong báo cáo (khoảng 140 ms/ảnh) đo trên máy ít tải hơn lần ghi trong sổ (416 ms/ảnh) nhưng vẫn không phải máy chuyên dụng. Tỉ lệ giữa các bước cũng dịch theo tải máy (tiền xử lý 44\% $\to$ 50\%, Sobel cùng morph 51\% $\to$ 45\%), nên chỉ xem là gần đúng; số đo lại ghi ở mục ``Đo lại thời gian (máy ít tải)'' trong \code{notes.md}.
   \item \textbf{Số của SVM trên tune.} Kiểm chứng chéo giờ chia theo ảnh (mục~\ref{sec:e3}), nên rò rỉ giữa các patch cùng ảnh đã được loại bỏ. F1 theo patch (0.927) vẫn không nói lên chất lượng định vị, vì mẫu âm dễ hơn ứng viên thật. Số định vị của \code{edge\_svm} trên tune vẫn lạc quan vì mô hình cuối huấn luyện trên chính tune; số trên test mới phản ánh chất lượng thực.
-  \item \textbf{Các nhóm khó rất nhỏ.} Mỗi nhóm \code{blur}, \code{db}, \code{challenge}, \code{tilt} chỉ 28 ảnh test (12 ảnh tune); một ảnh là 0.036, nên các so sánh (kể cả ngoại lệ \code{blur} ở E4) có độ bất định lớn. Chúng tôi chưa tính khoảng tin cậy và chỉ có một lần chia tune/test. Đánh giá theo hộp ký tự gán tay chỉ có 30 biển, mỗi nhóm khó 2 biển, nên số theo nhóm khó chỉ để tham khảo.
+  \item \textbf{Các nhóm khó của tập giữa kỳ rất nhỏ.} Mỗi nhóm \code{blur}, \code{db}, \code{challenge}, \code{tilt} chỉ 28 ảnh test (12 ảnh tune); một ảnh là 0.036, nên các so sánh (kể cả ngoại lệ \code{blur} ở E4) có độ bất định lớn. Các bảng theo nhóm của giữa kỳ không có khoảng tin cậy. Ở cuối kỳ, test-ck có 122--185 ảnh mỗi nhóm khó (đếm theo nhóm chính); kết quả chung của E10 và các chênh lệch của E11 có khoảng tin cậy 95\%, còn số E10 theo nhóm ở mục~\ref{sec:e10} thì chưa ghi; tuy vậy mỗi bộ dữ liệu vẫn chỉ có một lần chia. Đánh giá theo hộp ký tự gán tay chỉ có 30 biển, mỗi nhóm khó 2 biển, nên số theo nhóm khó chỉ để tham khảo.
   \item \textbf{Một số lựa chọn dựa trên tune nhỏ.} Việc chọn \code{approxpoly} dựa trên 128 ảnh tune và khác biệt không có ý nghĩa thống kê; ngưỡng triage 22.3 px dựa trên 50 ảnh; các hằng số hình học của bộ tách ký tự cũng được chọn trên tune.
   \item \textbf{Thước theo khuôn.} Khuôn giữa kỳ lệch so với chữ thật khoảng 3 px, chỉ xét trục ngang và giả định crop vừa khít biển. Trên 30 biển gán tay, nó gần đúng ở crop \code{gt} nhưng chấm thấp khoảng một nửa ở crop dự đoán (Bảng~\ref{tab:ruler}, Phụ lục~\ref{app:charbox}, trang~\pageref{tab:ruler}).
   \item \textbf{Nhãn hộp ký tự thiên về CCA.} 147/210 hộp gán tay là hộp do Otsu + CCA đề xuất được giữ nguyên, nên số đo của CCA trên bộ nhãn này lạc quan.
