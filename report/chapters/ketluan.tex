@@ -1,32 +1,27 @@
 \chapter{KẾT LUẬN}
 \label{chap:conclusion}
-\giuaky[Cuối kỳ bổ sung kết quả của pipeline cuối kỳ, sửa nhận định về nút thắt và về E5, cập nhật hạn chế và hướng tiếp theo.]
+\giuaky[Cuối kỳ thêm kết quả của pipeline cuối kỳ, rút gọn kết quả giữa kỳ, cập nhật hạn chế và hướng tiếp theo.]
 
-Báo cáo trình bày một pipeline xử lý ảnh cổ điển cho biển số, làm qua hai giai đoạn. Pipeline giữa kỳ gồm: tiền xử lý, định vị biển bằng cạnh và hình thái học (có xếp hạng lại bằng HOG và SVM tuyến tính), nắn phối cảnh, nhị phân hóa và tách ký tự, cùng phân tích hệ màu và triage lỗi theo bước pipeline. Pipeline này được xây và đánh giá trên tập con 660 ảnh CCPD2019 chia thành tune (198 ảnh) và test (462 ảnh), kèm một lần chạy định tính trên ảnh biển số Việt Nam. Pipeline cuối kỳ thay hoặc bổ sung từng bước dựa trên lỗi đã phân tích, và đọc thêm chuỗi ký tự.
+Báo cáo trình bày một pipeline xử lý ảnh cổ điển đi từ ảnh xe đến chuỗi biển số. Từ phân tích lỗi của pipeline giữa kỳ, cuối kỳ sửa lần lượt các khâu mất nhiều ảnh nhất (định vị, nắn, tách ký tự), rồi thêm bước đọc ký tự và ngưỡng từ chối. Dữ liệu tăng từ 660 lên 5672 ảnh CCPD2019, và kết quả chính đo trên một tập test mới, chỉ chạy một lần sau khi đã khóa mã nguồn và tham số.
 
-Các kết quả chính của giữa kỳ trên tập test, ngưỡng IoU $\geq 0.5$:
+\textbf{Kết quả cuối kỳ.} Các số dưới đây đo trên test-ck (1862 ảnh mới có biển), trừ chỗ ghi khác; chi tiết ở mục~\ref{sec:e10} và~\ref{sec:stagetest}.
 \begin{itemize}
-  \item Phân tích hệ màu (E1, trên tune): kênh b (Lab) và H (HSV) tách biển nền xanh khỏi nền tốt nhất ($D\approx 0.65$), hơn hẳn ảnh xám ($0.47$) mà bước định vị giữa kỳ dùng; kết luận này chỉ đúng với biển nền xanh.
-  \item Bộ lọc bilateral được chọn trên tune và cho F1 định vị cao hơn rõ rệt so với ba bộ lọc còn lại (0.705 so với 0.592--0.630 trên test).
-  \item Sau khi tinh chỉnh bước định vị (tinh chỉnh bộ lọc ứng viên), Recall@1 của \code{edge} tăng từ 0.545 lên 0.682 và \code{cand\_recall} từ 0.667 lên 0.792. Xếp hạng lại bằng SVM nâng Recall@1 lên 0.751 (315 $\to$ 347 ảnh trúng); Recall@5 giữ nguyên 0.792, nên còn khoảng 21\% ảnh không có ứng viên đúng trong top-5.
-  \item Nắn bằng warp quad tốt hơn cắt bbox ở mọi cột trên ALL: sai số góc giảm từ 25.2 xuống 16.3 px, và tỉ lệ đủ hộp và khớp khuôn trên các ảnh top-1 đúng tăng từ 0.124 lên 0.259 (crop \code{gt}: 0.262 lên 0.563).
-  \item Nhị phân hóa (E5, crop \code{gt}): với CCA, chưa đủ bằng chứng để nói Otsu và adaptive khác nhau (test: tỉ lệ đủ hộp và khớp khuôn 0.563 so với 0.509, $p\approx 0.054$; tune ngược chiều); với projection, Otsu tốt hơn trên test (0.626 so với 0.524). Otsu hay làm dính ký tự, adaptive hay sinh hộp thừa.
-  \item Tách ký tự (E6): projection tốt hơn CCA về tỉ lệ đủ hộp và khớp khuôn trên crop \code{gt}, ở cả tune và test (test: 0.626 so với 0.563, $p<0.001$), trừ nhóm \code{db}, nhờ cắt tại thung lũng của profile cột; theo hộp ký tự gán tay trên 30 biển, $F_1$ là 0.896 so với 0.878. Xét toàn quy trình (đòi IoU $\ge 0.5$), projection đạt 0.216 và CCA 0.195, chưa đủ để kết luận khác nhau.
-  \item Triage (chạy với CCA): chỉ 19.5\% ảnh test đi hết pipeline đúng (90/462). Lỗi lớn nhất là tách ký tự (42.8\%), kế đến là định vị (24.9\%) và nắn (12.8\%).
-  \item Thời gian trung bình 139.8 ms/ảnh (cấu hình CCA), trong đó định vị chiếm gần như toàn bộ.
-  \item Ảnh biển Việt Nam (E8, chỉ định tính, 139 ảnh, tách bằng projection): định vị đúng 40/139 ảnh, 21/139 ảnh vừa định vị đúng vừa đủ số hộp và số dòng; khá với biển ô tô một dòng, gần như không dùng được với biển hai dòng và biển xe máy (số theo nhóm ở mục~\ref{sec:e8}).
+  \item Đọc biển: kNN trên HOG có ràng buộc vị trí, kèm chọn giả thuyết. Tỉ lệ đọc đúng trọn biển từ ảnh gốc, dùng \code{template}, là 0.538 [0.515, 0.562] trên test-ck và 0.613 [0.567, 0.654] trên test-gk. Pipeline giữa kỳ (CCA) ghép cùng bộ nhận dạng chỉ đạt 0.214 và 0.251 (tune: 0.672 so với 0.278).
+  \item Định vị: gộp ứng viên theo cạnh với ứng viên theo màu (dùng kết quả E1) rồi xếp hạng bằng SVM nhân RBF. Ứng viên đứng đầu đúng ở 0.900 số ảnh, so với 0.672 của giữa kỳ.
+  \item Nắn: cách \code{lines} fit bốn cạnh trên mặt nạ kênh b. Trên cùng những ảnh định vị đúng, sai số góc trung vị giảm từ 14.3 xuống 9.8 px so với \code{approxpoly}.
+  \item Tách ký tự: khớp khuôn 7 ô (\code{template}) đạt tỉ lệ đủ hộp và khớp khuôn 0.794 trên crop \code{gt}, so với 0.504 của projection và 0.488 của CCA (cùng thước mới).
+  \item Cái giá: pipeline cuối kỳ nhận nhầm 11/150 ảnh không có biển (giữa kỳ: 0) và chạy tổng cộng 210 ms/ảnh trên test-ck, tính cả OCR (giữa kỳ: 49 ms, chưa có OCR).
 \end{itemize}
 
-Pipeline cuối kỳ sửa lần lượt các khâu mất nhiều ảnh nhất. Các số dưới đây đo trên tune ($n=198$) nên lạc quan, vì một phần cấu hình được chọn trên chính tập này; số test ở mục~\ref{sec:e10}.
+\textbf{Kết quả giữa kỳ} (462 ảnh test, trừ chỗ ghi khác) cho biết cần sửa ở đâu và còn thiếu gì:
 \begin{itemize}
-  \item Định vị: gộp ứng viên theo cạnh với ứng viên theo màu (dùng kết quả E1) rồi xếp hạng bằng SVM nhân RBF. Tỉ lệ ảnh định vị đúng của ứng viên đứng đầu là 0.924, so với 0.803 của giữa kỳ.
-  \item Nắn: cách \code{lines} fit bốn cạnh trên mặt nạ kênh b. Trên cùng 183 ảnh định vị đúng, sai số góc trung vị giảm từ 12.9 xuống 8.4 px so với \code{approxpoly}.
-  \item Tách ký tự: khớp khuôn 7 ô đạt tỉ lệ đủ hộp và khớp khuôn 0.874 trên crop \code{gt}, so với 0.581 của projection và 0.520 của CCA (cùng thước mới, Bảng~\ref{tab:channels}).
-  \item Đọc biển: kNN trên HOG có ràng buộc vị trí, kèm chọn giả thuyết. Tỉ lệ đọc đúng trọn biển từ ảnh gốc là 0.672, so với 0.278 của pipeline giữa kỳ ghép cùng bộ nhận dạng. Trên test-ck (1862 ảnh mới), tỉ lệ này là \choso.
+  \item Hệ màu (E1, trên tune): kênh b (Lab) và H (HSV) tách biển nền xanh khỏi nền tốt hơn hẳn ảnh xám ($D\approx 0.65$ so với $0.47$). Từ đó có ứng viên theo màu và mặt nạ tìm bốn góc.
+  \item Định vị (E3): xếp hạng lại bằng HOG và SVM nâng Recall@1 từ 0.682 lên 0.751, nhưng khoảng 21\% ảnh không có ứng viên đúng trong top-5, tức thiếu ở khâu sinh ứng viên.
+  \item Nắn và tách (E4, E6): warp quad tốt hơn cắt bbox; projection tốt hơn CCA trên crop \code{gt} (0.626 so với 0.563, thước giữa kỳ) nhưng chưa rõ khi xét toàn quy trình (0.216 so với 0.195).
+  \item Phân tích lỗi (với CCA): chỉ 19.5\% ảnh test đi hết pipeline đúng; mất 42.8\% ở tách ký tự, 24.9\% ở định vị và 12.8\% ở nắn.
+  \item Biển Việt Nam (E8, định tính, 139 ảnh): khá với biển ô tô một dòng, gần như không dùng được với biển hai dòng và biển xe máy (mục~\ref{sec:e8}).
 \end{itemize}
 
-Khoảng cách giữa crop thật và crop dự đoán (tỉ lệ đủ hộp và khớp khuôn 0.626 $\to$ 0.216 với projection) cho thấy pipeline giữa kỳ mất nhiều ảnh ở định vị và nắn, trước cả bước tách: 1/4 ảnh test định vị sai, và với CCA, 152/257 ảnh định vị đúng nhưng lỗi sẽ đạt nếu dùng crop thật. Một phần khoảng cách này là do thước khuôn chấm thấp trên crop lệch (Phụ lục~\ref{sec:charbox}, trang~\pageref{sec:charbox}). Mọi bước đều được xây và chọn tham số trên CCPD nền xanh, một dòng, 7 ký tự nên không dùng trực tiếp được cho biển hai dòng và biển xe máy.
+\textbf{Hạn chế.} Ảnh mờ, ảnh tối hoặc chói vẫn yếu: trên test-ck, tỉ lệ đọc đúng là 0.054 ở nhóm \code{blur} và 0.114 ở nhóm \code{db}, so với 0.800 ở nhóm \code{base}. Mọi bước đều được xây trên biển CCPD nền xanh, một dòng, 7 ký tự nên không dùng trực tiếp được cho biển hai dòng và biển xe máy. Khuôn 7 ô và ngưỡng từ chối được chọn trên tune, tập chỉ có 198 ảnh và không có ảnh thiếu biển. Thời gian đo trên máy không chuyên dụng, và E8 chỉ định tính trên bộ ảnh nhỏ (mục~\ref{sec:limits}).
 
-Các hạn chế chính: các nhóm khó chỉ có 28 ảnh test nên so sánh giữa các nhóm có độ bất định lớn; số tune của SVM lạc quan; lợi ích của \code{approxpoly} so với \code{minarearect} không có ý nghĩa thống kê; các hằng số của bộ tách chọn trên tune; thời gian đo trên máy không chuyên dụng; E8 chỉ định tính trên bộ ảnh nhỏ (mục~\ref{sec:limits}).
-
-Trong các ưu tiên nêu ở giữa kỳ, ứng viên theo màu, bộ xếp hạng học từ ứng viên sai, cách nắn chính xác hơn và bộ tách không phụ thuộc số mảnh đã được làm ở cuối kỳ. Các việc còn lại là: (1) bù nghiêng trước bước morph (chưa thử); (2) nắn tốt hơn ở ảnh tối hoặc chói, và dùng IoU đa giác để chấm biển nghiêng công bằng hơn; (3) một nhánh riêng cho biển nền trắng, biển hai dòng và biển xe máy của Việt Nam, vì mặt nạ màu và khuôn 7 ô dựa vào nền xanh và bố cục của biển CCPD (mục~\ref{sec:future}).
+\textbf{Hướng tiếp theo.} Các việc còn lại là: (1) bù nghiêng trước bước morph (chưa thử); (2) nắn tốt hơn ở ảnh tối hoặc chói, và dùng IoU đa giác để chấm biển nghiêng công bằng hơn; (3) một nhánh riêng cho biển nền trắng, biển hai dòng và biển xe máy của Việt Nam, vì mặt nạ màu và khuôn 7 ô dựa vào nền xanh và bố cục của biển CCPD; (4) siết điều kiện nhận để giảm báo nhầm, đo trên một tập test mới (mục~\ref{sec:future}).

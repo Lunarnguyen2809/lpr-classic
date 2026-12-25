@@ -2,7 +2,9 @@
 
 ## Cuối kỳ: `slides_cuoiky.tex`
 
-Phần giữa kỳ chỉ còn một slide tiêu đề kèm chú thích; phần cuối kỳ gồm 16 slide (cộng bìa, slide cảm ơn) và 2 slide dự phòng. Ô `\choso` (chữ đỏ "chờ test") điền sau Mốc 3, tìm bằng `grep -n choso slides/slides_cuoiky.tex`. Số lấy từ báo cáo. Hình thêm: `ck_template_profile.png`, `ck_ruler.png` (chép từ `report/figures/`), `ck_e10_examples.jpg` (từ `results/figures/e10_examples.png`, hiện là ví dụ trên tune). Biên dịch như bản giữa kỳ, đặt `slides_cuoiky.tex` làm file chính. Chưa biên dịch thử trên máy phát triển.
+Mạch chính 17 slide (cả bìa và slide cảm ơn), mỗi slide một hình và một con số: lỗi giữa kỳ, pipeline, năm khâu, kết quả, hạn chế, kết luận. Ảnh tune `tilt_0016` là ví dụ xuyên suốt; phần giữa kỳ chỉ còn tiêu đề kèm chú thích. Công thức và bảng chi tiết nằm ở 13 slide phụ lục sau `\appendix`. Số test lấy từ lượt chạy 25/12 (tag `v-final-run`), số tune lấy từ báo cáo; số của riêng ảnh `tilt_0016` (5 và 7 hộp, 51%) do script hình tính ra.
+
+Hình `story_*` do `PYTHONPATH=src python scripts/make_story_figures.py` vẽ (cần font Microsoft YaHei cho chữ Hán). Hình khác: `ck_template_profile.png`, `ck_ruler.png` (chép từ `report/figures/`), `ck_e10_examples.jpg` (từ `results/figures/e10_examples.png`, hiện là ví dụ trên tune). Biên dịch như bản giữa kỳ, đặt `slides_cuoiky.tex` làm file chính. Đã biên dịch thử bằng MiKTeX (XeLaTeX), 30 trang; chưa thử trên Overleaf.
 
 ## Giữa kỳ: `slides.tex`
 
