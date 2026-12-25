@@ -183,6 +183,7 @@ lpr-classic/
 │   ├── fetch_extra.py           # (cuối kỳ) dựng lại ảnh ccpd_extra từ CCPD2019.tar.xz theo annotations_extra.csv
 │   ├── build_chars.py           # (cuối kỳ) cắt ký tự có nhãn từ quad gt → data/chars
 │   ├── label_chars.py           # công cụ gán tay hộp ký tự
+│   ├── make_story_figures.py    # (cuối kỳ) hình story_* của slide: ảnh tune tilt_0016 qua từng khâu
 │   ├── crawl_vn_brave.py        # tìm ảnh VN qua Brave
 │   └── build_vn_set.py          # dựng bộ ảnh VN từ selection.csv
 ├── experiments/
@@ -191,6 +192,7 @@ lpr-classic/
 │   ├── train_ranker.py          # (cuối kỳ) huấn luyện bộ xếp hạng ứng viên trên train-ck
 │   ├── calibrate_quad.py        # (cuối kỳ) hiệu chỉnh lệch góc quad lines trên train-ck
 │   ├── ablate_quad_mask.py      # (cuối kỳ) đo riêng mặt nạ kênh b khi tìm 4 góc, tune
+│   ├── ablate_steps.py          # (cuối kỳ) sửa lần lượt từng khâu, đếm biển đọc đúng, tune
 │   ├── color_regions.py         # (cuối kỳ) E1 với tứ giác biển thật và 3 loại nền, b so với H, tune
 │   ├── regrade_midterm.py       # (cuối kỳ) chấm lại số giữa kỳ có đòi định vị đúng, từ dự đoán đã lưu
 │   ├── check_ruler.py           # (cuối kỳ) thước khuôn so với hộp gán tay 2D trên 30 biển
@@ -245,7 +247,7 @@ python experiments/triage_failures.py --config config/test_gk.yaml
 python experiments/triage_failures.py --config config/test_ck.yaml --split test_ck
 ```
 
-Chạy riêng một thí nghiệm: `python experiments/run_all.py --exp <tên> --split tune`, thêm `--limit N` nếu chỉ muốn thử vài ảnh. `--split` mặc định là `test`; hai tập test chỉ chạy được với config riêng (`config/test_gk.yaml`, `config/test_ck.yaml`: kế thừa `default.yaml`, chỉ đổi thư mục kết quả), ghép sai thì script dừng trước khi chạy. Thiếu file model nào mà thí nghiệm cần thì script cũng dừng ngay từ đầu và in lệnh dựng. Đường dẫn `tables/`, `predictions/`, `figures/` trong bảng dưới tính từ thư mục kết quả của config. `--split test_ck` chạy trên tập test cuối kỳ (2012 ảnh, bỏ 150 ảnh không biển); theo plan chỉ chạy **một lần** ở Mốc 3. Bảng định vị có thêm CI 95% của R@1 và R@1 theo IoU đa giác; bảng tách ký tự có CI của all_correct.
+Chạy riêng một thí nghiệm: `python experiments/run_all.py --exp <tên> --split tune`, thêm `--limit N` nếu chỉ muốn thử vài ảnh. `--split` mặc định là `test`; hai tập test chỉ chạy được với config riêng (`config/test_gk.yaml`, `config/test_ck.yaml`: kế thừa `default.yaml`, chỉ đổi thư mục kết quả), ghép sai thì script dừng trước khi chạy. Thiếu file model nào mà thí nghiệm cần thì script cũng dừng ngay từ đầu và in lệnh dựng. Đường dẫn `tables/`, `predictions/`, `figures/` trong bảng dưới tính từ thư mục kết quả của config. `--split test_ck` chạy trên tập test cuối kỳ (2012 ảnh, bỏ 150 ảnh không biển). Hai tập test đã chạy **một lần duy nhất** ngày 25/12/2026, mã nguồn và config ở tag `v-final-run`; không chỉnh tham số theo kết quả này. Bảng định vị có thêm CI 95% của R@1 và R@1 theo IoU đa giác; bảng tách ký tự có CI của all_correct.
 
 Bảng E4, E5, E6 có hai loại số: `count_match`, `pos*`, `all_correct` chỉ chấm trên crop (để chẩn đoán từng khâu); `e2e_*` tính cả quy trình, ảnh định vị sai (IoU < 0.5) là hỏng. E10 có `plate_acc` (đọc đúng cả biển) và `plate_loc_acc` (đọc đúng và định vị đúng). Dự đoán từng ảnh của lần chạy test giữa kỳ, đã rút gọn: `report/data/gk_test_per_image.csv`.
 
@@ -312,4 +314,4 @@ Chi tiết ở mục "Pháp lý và quyền riêng tư trong xử lý dữ liệ
 - Giấy phép nguồn: kho mã CCPD dùng giấy phép MIT, ảnh chỉ dùng cho học tập và nghiên cứu. Bộ Kaggle `tanhphp/vietnamese-license-plates` khai báo Apache 2.0. Bộ `duydieunguyen/licenseplates` khai báo giấy phép "Unknown" và ảnh crawl Brave gắn nhãn `internal_only`, nên hai nguồn này chỉ dùng nội bộ. Nguồn và giấy phép từng ảnh VN ghi trong `data/vn_custom/sources.csv`.
 - Biển số và hình ảnh cá nhân được coi là dữ liệu cá nhân theo Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15 và Nghị định 356/2025/NĐ-CP (hiệu lực từ 01/01/2026). Dự án xử lý ảnh biển số như dữ liệu có thể nhận dạng được.
 - Ảnh gốc (`data/raw/`, `data/ccpd_subset/`, `data/vn_custom/images/`, `data/vn_custom/candidates/`) nằm trong `.gitignore`, không đưa lên GitHub. Repo chỉ giữ mã nguồn, nhãn CSV và metadata. Link Drive ở mục 3.1 chỉ người trong tên miền HUS mở được (gồm giảng viên), dùng để kiểm tra bài.
-- Pipeline dừng ở bước tách ký tự, không có OCR, nên không sinh chuỗi biển số cho ảnh VN.
+- Thí nghiệm trên ảnh VN (E8) dừng ở bước tách ký tự, không chạy OCR, nên không sinh chuỗi biển số cho ảnh VN.

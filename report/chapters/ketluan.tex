@@ -17,12 +17,13 @@ Các kết quả chính của giữa kỳ trên tập test, ngưỡng IoU $\geq 
   \item Ảnh biển Việt Nam (E8, chỉ định tính, 139 ảnh, tách bằng projection): định vị đúng 40/139 ảnh, 21/139 ảnh vừa định vị đúng vừa đủ số hộp và số dòng; khá với biển ô tô một dòng, gần như không dùng được với biển hai dòng và biển xe máy (số theo nhóm ở mục~\ref{sec:e8}).
 \end{itemize}
 
-Pipeline cuối kỳ sửa lần lượt các khâu mất nhiều ảnh nhất. Các số dưới đây đo trên tune ($n=198$) nên lạc quan, vì một phần cấu hình được chọn trên chính tập này; số test ở mục~\ref{sec:e10}.
+Pipeline cuối kỳ sửa lần lượt các khâu mất nhiều ảnh nhất. Các số dưới đây đo trên test-ck (1862 ảnh mới có biển), trừ chỗ ghi khác; chi tiết ở mục~\ref{sec:e10} và~\ref{sec:stagetest}.
 \begin{itemize}
-  \item Định vị: gộp ứng viên theo cạnh với ứng viên theo màu (dùng kết quả E1) rồi xếp hạng bằng SVM nhân RBF. Tỉ lệ ảnh định vị đúng của ứng viên đứng đầu là 0.924, so với 0.803 của giữa kỳ.
-  \item Nắn: cách \code{lines} fit bốn cạnh trên mặt nạ kênh b. Trên cùng 183 ảnh định vị đúng, sai số góc trung vị giảm từ 12.9 xuống 8.4 px so với \code{approxpoly}.
-  \item Tách ký tự: khớp khuôn 7 ô đạt tỉ lệ đủ hộp và khớp khuôn 0.874 trên crop \code{gt}, so với 0.581 của projection và 0.520 của CCA (cùng thước mới, Bảng~\ref{tab:channels}).
-  \item Đọc biển: kNN trên HOG có ràng buộc vị trí, kèm chọn giả thuyết. Tỉ lệ đọc đúng trọn biển từ ảnh gốc là 0.672, so với 0.278 của pipeline giữa kỳ ghép cùng bộ nhận dạng. Trên test-ck (1862 ảnh mới), tỉ lệ này là \choso.
+  \item Định vị: gộp ứng viên theo cạnh với ứng viên theo màu (dùng kết quả E1) rồi xếp hạng bằng SVM nhân RBF. Ứng viên đứng đầu đúng ở 0.900 số ảnh, so với 0.672 của giữa kỳ.
+  \item Nắn: cách \code{lines} fit bốn cạnh trên mặt nạ kênh b. Trên cùng những ảnh định vị đúng, sai số góc trung vị giảm từ 14.3 xuống 9.8 px so với \code{approxpoly}.
+  \item Tách ký tự: khớp khuôn 7 ô (\code{template}) đạt tỉ lệ đủ hộp và khớp khuôn 0.794 trên crop \code{gt}, so với 0.504 của projection và 0.488 của CCA (cùng thước mới).
+  \item Đọc biển: kNN trên HOG có ràng buộc vị trí, kèm chọn giả thuyết. Tỉ lệ đọc đúng trọn biển từ ảnh gốc, dùng \code{template}, là 0.538 [0.515, 0.562] trên test-ck và 0.613 [0.567, 0.654] trên test-gk. Pipeline giữa kỳ (CCA) ghép cùng bộ nhận dạng chỉ đạt 0.214 và 0.251 (tune: 0.672 so với 0.278).
+  \item Cái giá: pipeline cuối kỳ nhận nhầm 11/150 ảnh không có biển (giữa kỳ: 0) và chạy tổng cộng 210 ms/ảnh trên test-ck, tính cả OCR (giữa kỳ: 49 ms, chưa có OCR).
 \end{itemize}
 
 Khoảng cách giữa crop thật và crop dự đoán (tỉ lệ đủ hộp và khớp khuôn 0.626 $\to$ 0.216 với projection) cho thấy pipeline giữa kỳ mất nhiều ảnh ở định vị và nắn, trước cả bước tách: 1/4 ảnh test định vị sai, và với CCA, 152/257 ảnh định vị đúng nhưng lỗi sẽ đạt nếu dùng crop thật. Một phần khoảng cách này là do thước khuôn chấm thấp trên crop lệch (Phụ lục~\ref{sec:charbox}, trang~\pageref{sec:charbox}). Mọi bước đều được xây và chọn tham số trên CCPD nền xanh, một dòng, 7 ký tự nên không dùng trực tiếp được cho biển hai dòng và biển xe máy.

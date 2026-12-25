@@ -381,8 +381,42 @@ Nhầm nhiều nhất của kNN trên crop pred: 皖 → 京 (26 lần), 6 → 5
 - Khớp các bảng trước: chuỗi và confidence của cấu hình mặc định trùng `run_pipeline` trước tối ưu trên cả 198 ảnh; E9 crop pred / kNN trùng chuỗi với E10 một giả thuyết.
 - "Định vị" ở cấu hình mặc định là của giả thuyết được chọn, có thể là ứng viên 2, nên thấp hơn top-1. R@1 để báo cáo lấy ở dòng một giả thuyết.
 - `giua_ky` dùng định vị, nắn, tách của giữa kỳ nhưng OCR, ngưỡng từ chối và thước chấm (`char_template_mm`) của cuối kỳ, và bỏ bước `clean_binary`. Vì vậy cột `seg_ok` không so trực tiếp với số `ok` đã báo cáo giữa kỳ.
-- Nhóm khó trên tune chỉ có 12 ảnh mỗi nhóm; mọi so sánh theo nhóm phải chờ test-ck.
+- Nhóm khó trên tune chỉ có 12 ảnh mỗi nhóm; so sánh theo nhóm phải lấy số test-ck (mục Mốc 3).
 - Hình `e10_examples.png` hiện rõ biển số thật: che trước khi đưa vào báo cáo hoặc repo công khai.
+
+### Cuối kỳ: sửa lần lượt từng khâu, 2026-12-25, Châu Anh
+
+`python experiments/ablate_steps.py` (tune, n = 198, `results/tables/steps_tune.csv`). Mỗi dòng đổi thêm một khâu so với dòng trên, OCR kNN giữ nguyên. Dòng 1, 4, 5 trùng ba cấu hình của E10.
+
+| cấu hình | đọc đúng | plate acc [CI 95%] |
+|---|---|---|
+| giữa kỳ + OCR | 55 | 0.278 [0.217, 0.343] |
+| + định vị `ranked` | 67 | 0.338 [0.273, 0.404] |
+| + nắn `lines` | 87 | 0.439 [0.374, 0.510] |
+| + khuôn 7 ô | 116 | 0.586 [0.510, 0.652] |
+| + chọn giả thuyết | 133 | 0.672 [0.606, 0.737] |
+
+Mức tăng phụ thuộc thứ tự sửa, không phải đóng góp độc lập của từng khâu. Dùng cho slide cuối kỳ và mục E10 của báo cáo.
+
+### Mốc 3: chạy một lần trên hai tập test, 2026-12-25, Châu Anh
+
+Mã nguồn và config ở `bc8fc97` (tag `v-final-run`), máy Intel Core Ultra 9 185H, cắm sạc. `run_all.py --exp all` và `triage_failures.py` trên test-gk (462 ảnh) và test-ck (1862 ảnh có biển, 150 ảnh không biển), rồi `check_ruler.py --final`; không lượt nào lỗi. Không chỉnh gì theo các số này.
+
+E10, đọc đúng trọn biển [CI 95%], và số ảnh báo nhầm trên 150 ảnh không biển:
+
+| cấu hình | test-gk | test-ck | báo nhầm |
+|---|---|---|---|
+| giữa kỳ + OCR | 0.251 [0.210, 0.292] | 0.214 [0.195, 0.234] | 0 |
+| cuối kỳ, một giả thuyết | 0.552 [0.506, 0.597] | 0.469 [0.447, 0.492] | 2 |
+| cuối kỳ đầy đủ | 0.613 [0.567, 0.654] | 0.538 [0.515, 0.562] | 11 |
+
+- Top-1 đúng, `edge_svm` → `ranked`: test-gk 0.751 → 0.913, test-ck 0.672 → 0.900.
+- Thời gian trên test-ck, chưa tính OCR: 49.1 → 125.2 ms/ảnh; cuối kỳ có OCR là 210.2 ms. Trên test-gk cả ba cấu hình đều chậm hơn, có thể do tải máy, nên lấy số test-ck.
+- Test-ck thấp hơn tune (0.672) và test-gk một phần vì nhiều ảnh khó hơn; riêng `base` là 0.800 (tune 0.847, test-gk 0.769).
+- E11 trên test-ck: cả bốn điều kiện đều có CI của chênh lệch không chứa 0, độ mờ vẫn chênh nhiều nhất (0.255 ở nhóm mờ nhất, 0.597 ở nhóm nét nhất).
+- Báo nhầm tăng vì khuôn 7 ô luôn cho đủ 7 hộp, chỉ còn ngưỡng tin cậy để chặn, mà chọn giả thuyết lại đẩy độ tin cậy lên.
+
+Kiểm lại từ dự đoán từng ảnh: E10 và R@1 của E3 khớp bảng; phần giữa kỳ trên test-gk trùng dự đoán đã lưu từ giữa kỳ. Bảng đầy đủ ở mục E10, E11 và "Từng khâu và thời gian trên hai tập test" của báo cáo.
 
 ### Cuối kỳ C6a: E11 độ nhạy theo điều kiện ảnh, 2026-12-23, Bích
 
@@ -405,7 +439,7 @@ Nhận xét:
 - Cỡ biển và độ sáng: chưa thấy khác biệt rõ với ~50 ảnh / nhóm.
 - Các điều kiện đi cùng nhau, nên thử thêm hồi quy logistic plate acc theo cả 4 (chuẩn hoá, log mã mờ, CI bootstrap; script tạm, không trong repo): mã mờ 1.20 [0.79, 1.74], độ nghiêng −0.67 [−1.15, −0.33]; cỡ biển và độ sáng có CI chứa 0. Tức mờ và nghiêng vẫn liên quan khi tính chung.
 - ⚠ **Mã mờ lẫn với nhóm ảnh khó, chưa kết luận được mờ là nguyên nhân.** Nhóm mờ nhất gồm 22 ảnh base và 28 ảnh nhóm khó (blur, challenge, db, tilt). Tách riêng: ảnh base mờ 0.773 (n = 22), base rõ 0.859 (n = 128); ảnh nhóm khó mờ 0.071 (n = 28), nhóm khó rõ hơn cũng chỉ 0.200 (n = 20). Trong mỗi loại, ảnh mờ đều thấp hơn nhưng chênh nhỏ hơn nhiều so với 0.396; hồi quy ở trên không tính nhóm ảnh.
-- So 12 cặp (4 điều kiện × 3 độ đo) mà không hiệu chỉnh; kết luận chính thức chờ test-ck (1862 ảnh có biển, ~465 / nhóm).
+- So 12 cặp (4 điều kiện × 3 độ đo) mà không hiệu chỉnh; kết luận chính thức lấy từ test-ck (1862 ảnh có biển, ~465 / nhóm), xem mục Mốc 3 ở trên.
 
 ## Nắn
 

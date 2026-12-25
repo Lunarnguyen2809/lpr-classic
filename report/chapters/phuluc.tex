@@ -167,7 +167,7 @@ pred & projection & 7 & 14 & 0 & 7 & 0.725 \\
 \label{fig:ruler}
 \end{figure}
 
-Trên crop \code{gt} hai thước gần như thống nhất. Trên crop \code{pred}, thước khuôn chỉ chấm đạt khoảng một nửa số biển thực sự tách đúng, vì khuôn giả định crop vừa khít biển (Hình~\ref{fig:ruler}). Do đó khoảng cách \code{gt} $\to$ \code{pred} ở Bảng~\ref{tab:e6} gồm cả sai số của thước, không chỉ lỗi của pipeline. Mẫu chỉ có 30 biển nên không dùng để hiệu chỉnh lại con số trên 462 ảnh. Bản thân hộp gán tay cũng chỉ trúng khuôn giữa kỳ 198/210 vị trí (26/30 biển); xem lại bốn biển trượt thì hộp gán đúng ký tự, còn khuôn lệch vì chữ M rộng (\code{base\_0359}) hoặc vì biển bị nắn lệch (\code{challenge\_0018}, \code{db\_0031}, \code{tilt\_0020}). Cuối kỳ dùng tỉ lệ đọc đúng trọn biển làm độ đo chính, nên không phụ thuộc thước này.
+Trên crop \code{gt} hai thước gần như thống nhất. Trên crop \code{pred}, thước khuôn chỉ chấm đạt khoảng một nửa số biển thực sự tách đúng, vì khuôn giả định crop vừa khít biển (Hình~\ref{fig:ruler}). Do đó khoảng cách \code{gt} $\to$ \code{pred} ở Bảng~\ref{tab:e6} gồm cả sai số của thước, không chỉ lỗi của pipeline. Với pipeline cuối kỳ đầy đủ trên cùng 30 biển, 18 biển đạt hộp 2D, còn thước khuôn giữa kỳ và cuối kỳ chấm đạt 14 và 16 biển. Mẫu chỉ có 30 biển nên không dùng để hiệu chỉnh lại con số trên 462 ảnh. Bản thân hộp gán tay cũng chỉ trúng khuôn giữa kỳ 198/210 vị trí (26/30 biển); xem lại bốn biển trượt thì hộp gán đúng ký tự, còn khuôn lệch vì chữ M rộng (\code{base\_0359}) hoặc vì biển bị nắn lệch (\code{challenge\_0018}, \code{db\_0031}, \code{tilt\_0020}). Cuối kỳ dùng tỉ lệ đọc đúng trọn biển làm độ đo chính, nên không phụ thuộc thước này.
 
 \chapter{CHI TIẾT KẾT QUẢ GIỮA KỲ}
 \label{app:gkdetail}

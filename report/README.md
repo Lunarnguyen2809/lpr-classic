@@ -7,7 +7,7 @@ Cấu trúc:
 - `chapters/ch2_phuongphap.tex`: phương pháp theo thứ tự pipeline (tiền xử lý, phân tích hệ màu, định vị, HOG + SVM, nắn phối cảnh, nhị phân hóa, tách ký tự).
 - `chapters/ch2b_cuoiky.tex` (cuối kỳ, B; `\input` ở cuối ch2): từ E1 đến pipeline, khuôn 7 ô, OCR, chọn giả thuyết và ngưỡng từ chối, giao diện.
 - `chapters/ch3_ketqua.tex`: kết quả thực nghiệm E1 đến E8 (E8 chỉ định tính).
-- `chapters/ch3b_cuoiky.tex` (cuối kỳ, B; `\input` ở cuối ch3): E10 đầu-cuối, E11 độ nhạy. Ô `\choso` (chữ đỏ "[chờ test]") điền sau Mốc 3; tìm còn sót bằng `grep -rn choso report/`.
+- `chapters/ch3b_cuoiky.tex` (cuối kỳ, B; `\input` ở cuối ch3): E10 đầu-cuối, từng khâu và thời gian trên hai tập test, E11 độ nhạy. Số test lấy từ `results/test_gk/tables/` và `results/test_ck/tables/` của lượt chạy 25/12 (tag `v-final-run`).
 - `chapters/ch4_thaoluan.tex`: phân tích lỗi (triage), quan sát định tính, thảo luận, hạn chế, hướng cải thiện.
 - `chapters/ketluan.tex`: kết luận.
 - `chapters/phuluc.tex`: phụ lục A (tinh chỉnh tham số trên tune), B (đánh giá theo hộp ký tự gán tay), C (chi tiết kết quả giữa kỳ: E4 theo nhóm, ví dụ từng bước lỗi), đặt sau tài liệu tham khảo. Giới hạn 50 trang tính từ sau trang bìa đến hết tài liệu tham khảo; vượt thì chuyển thêm phần chi tiết vào đây và trong bài ghi `Phụ lục~\ref{...}, trang~\pageref{...}`.
