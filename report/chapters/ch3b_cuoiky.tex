@@ -34,6 +34,8 @@ Tỉ lệ đọc đúng không đòi IoU. Trên tune, nếu đòi thêm IoU $\ge
 
 \textbf{Báo nhầm.} Test-ck có thêm 150 ảnh không có biển. Pipeline cuối kỳ đầy đủ vẫn trả một chuỗi được nhận ở 11 ảnh (0.073 [0.033, 0.120]), bản một giả thuyết ở 2 ảnh (0.013 [0.000, 0.033]), còn giữa kỳ + OCR không báo nhầm ảnh nào. Giữa kỳ gần như luôn dừng sớm vì không có ứng viên (46 ảnh) hoặc không tách đủ 7 hộp (103 ảnh). Khuôn 7 ô thì luôn cho đủ 7 hộp, nên chỉ còn ngưỡng tin cậy chặn báo nhầm; chọn giả thuyết đẩy độ tin cậy lên nên báo nhầm nhiều hơn.
 
+\textbf{Đổi phương pháp ở bước nhị phân, tách và đọc.} Có ảnh đọc sai nhưng lại đọc đúng khi đổi cách tách ký tự, nên từng cách được thử trong pipeline đầy đủ, trên tune và 423 ảnh val của OCR, không chạy trên test (Phụ lục~\ref{app:trymethods}, trang~\pageref{app:trymethods}). Không cách cố định nào đọc đúng nhiều hơn cách đang dùng. Để máy tự chọn kết quả tin cậy nhất trong 6 cách thì đọc đúng thêm 9 ảnh val (241 lên 250), nhưng số ảnh sai mà vẫn nhận tăng từ 62 lên 84 và báo nhầm tăng gấp đôi, nên không được đưa vào. Ở bước đọc, thay kNN bằng SVM thì kém hơn (226 ảnh); chỉ nhận khi kNN và SVM đọc trùng nhau thì số ảnh sai mà vẫn nhận giảm còn 24.
+
 \section{Từng khâu và thời gian trên hai tập test (E3, E4, E6, E7)}
 \label{sec:stagetest}
 
