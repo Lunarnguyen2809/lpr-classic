@@ -8,6 +8,8 @@ CCPD2019 có ảnh trùng giữa các nhóm khó (cùng tên file, cùng byte �
      (một ảnh có nhãn blur|challenge được đếm ở cả hai nhóm), rồi base, rồi np;
   4. phần còn lại cho train-ck theo cùng quy tắc, rồi bù cho đủ `--train-total`.
 Thứ tự trong mỗi nhóm theo băm md5 (tên file + muối của tập), nên chạy lại ra cùng kết quả.
+CCPD2019 có vài file .jpg không phải ảnh (metadata macOS, vd. ccpd_np/5830.jpg): file np như vậy được thay bằng
+ảnh np kế tiếp theo cùng thứ tự và giữ nguyên image_id, nên các ảnh khác không đổi mã.
 
 Ví dụ:
     python scripts/build_extra.py --pool C:/Users/chous/datasets/ccpd2019_pool
@@ -88,6 +90,22 @@ def select_splits(tags: dict[str, frozenset[str]], test_per_group: int, test_bas
     return {**{n: "test_ck" for n in test}, **{n: "train_ck" for n in train}}
 
 
+def is_jpeg(path: str) -> bool:
+    """File có chữ ký JPEG (FF D8 FF) hay không."""
+    with open(path, "rb") as f:
+        return f.read(3) == b"\xff\xd8\xff"
+
+
+def replace_junk_np(split: dict[str, str], tags: dict[str, frozenset[str]], junk: set[str]) -> dict[str, str]:
+    """Output: tên file np hỏng đã được chọn -> ảnh np chưa dùng, kế tiếp theo thứ tự chọn của test-ck."""
+    bad = sorted((n for n in split if n in junk), key=lambda n: _key(n, "test"))
+    spare = sorted((n for n, t in tags.items() if "np" in t and n not in split and n not in junk),
+                   key=lambda n: _key(n, "test"))
+    if any("np" not in tags[n] for n in bad) or len(spare) < len(bad):
+        raise ValueError(f"không thay được file hỏng: {bad}")
+    return dict(zip(bad, spare))
+
+
 def primary_group(t: frozenset[str], order: list[str]) -> str:
     """Nhóm chính để đặt thư mục và image_id: nhóm hiếm nhất trong tập nhãn."""
     for g in order:
@@ -140,6 +158,10 @@ def main() -> None:
 
     split = select_splits(tags, args.test_per_group, args.test_base, args.test_np,
                           args.train_per_group, args.train_base, args.train_total)
+    junk = {n for g, names in listing.items() for n in names if not is_jpeg(os.path.join(args.pool, f"ccpd_{g}", n))}
+    swap = replace_junk_np(split, tags, junk)
+    if swap:
+        print(f"thay file không phải ảnh: {swap}")
 
     if os.path.isdir(args.out):
         if not args.force:
@@ -156,9 +178,9 @@ def main() -> None:
         image_id = f"ck{'te' if sp == 'test_ck' else 'tr'}_{g}_{i:04d}"
         src_dir = os.path.join(args.pool, f"ccpd_{g}")
         dst = os.path.join(ensure_dir(os.path.join(args.out, sp, g)), f"{image_id}.jpg")
-        shutil.copy2(os.path.join(src_dir, n), dst)
+        shutil.copy2(os.path.join(src_dir, swap.get(n, n)), dst)
         row = {"image_id": image_id, "source": "ccpd", "subset": g, "tags": "|".join(sorted(t)),
-               "file": os.path.relpath(dst).replace("\\", "/"), "orig_name": n, "n_lines": 1}
+               "file": os.path.relpath(dst).replace("\\", "/"), "orig_name": swap.get(n, n), "n_lines": 1}
         info = parsed[n]
         if info is not None:
             q = info["quad"].astype(int)

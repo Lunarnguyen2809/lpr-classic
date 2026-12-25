@@ -52,3 +52,24 @@ def test_select_splits_deterministic():
     tags = m.group_pool(_listing())
     args = dict(test_per_group=10, test_base=30, test_np=5, train_per_group=12, train_base=40, train_total=150)
     assert m.select_splits(tags, **args) == m.select_splits(dict(reversed(list(tags.items()))), **args)
+
+
+def test_replace_junk_np_keeps_other_images():
+    m = _mod()
+    tags = m.group_pool(_listing())
+    args = dict(test_per_group=10, test_base=30, test_np=5, train_per_group=12, train_base=40, train_total=150)
+    split = m.select_splits(tags, **args)
+    chosen = sorted((n for n in split if "np" in tags[n]), key=lambda n: m._key(n, "test"))
+    # ảnh thay đúng là ảnh sẽ được chọn nếu file hỏng không có trong pool; ảnh dự phòng hỏng thì bỏ qua
+    clean = {n: t for n, t in tags.items() if n != chosen[1]}
+    added = set(m.select_splits(clean, **args)) - set(split)
+    assert m.replace_junk_np(split, tags, {chosen[1]}) == {chosen[1]: added.pop()}
+    first = m.replace_junk_np(split, tags, {chosen[1]})[chosen[1]]
+    assert m.replace_junk_np(split, tags, {chosen[1], first})[chosen[1]] not in {first, *split}
+    assert m.replace_junk_np(split, tags, set()) == {}
+
+
+def test_is_jpeg(tmp_path):
+    (tmp_path / "a.jpg").write_bytes(b"\xff\xd8\xff\xe0rest")
+    (tmp_path / "b.jpg").write_bytes(b"\x00\x05\x16\x07Mac OS X")
+    assert _mod().is_jpeg(str(tmp_path / "a.jpg")) and not _mod().is_jpeg(str(tmp_path / "b.jpg"))
