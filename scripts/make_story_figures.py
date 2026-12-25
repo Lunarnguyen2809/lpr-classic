@@ -8,7 +8,7 @@
   story_end.jpg   ảnh xe, hộp cuối kỳ chọn
 
 q2 và q3 đổi đúng một khâu, các khâu trước đó đã là bản cuối kỳ (thứ tự của experiments/ablate_steps.py), nên nhãn là
-"cách cũ / cách mới" của khâu đó, không phải cả pipeline giữa kỳ. Hàng "Khuôn 7 ô" của q3 chạy
+tên phương pháp của khâu đó, không phải cả pipeline giữa kỳ. Hàng "Khuôn 7 ô" của q3 chạy
 bản đầy đủ (có chọn giả thuyết), nhưng với ảnh này giả thuyết được chọn vẫn dùng đúng bốn góc của hàng trên. Script dừng nếu ảnh không còn
 đúng như lời kể (giữa kỳ định vị sai, CCA đọc sai, cuối kỳ đọc đúng). Chỉ dùng ảnh tune.
 
@@ -89,7 +89,7 @@ def main() -> None:
     color = cfg["localize_color"]
     mask = blue_mask(cv2.cvtColor(img, cv2.COLOR_BGR2HSV), color["h_range"], *color["sv_levels"][0])
     fig, axes = plt.subplots(1, 3, figsize=(11, 11 / 3 * ratio + 0.35))
-    for ax, im, t, c in zip(axes, [img, mask, img], ["Giữa kỳ: nhìn cạnh", "Thêm: chỗ nào xanh như biển?", "Cuối kỳ: chọn lại"],
+    for ax, im, t, c in zip(axes, [img, mask, img], ["Giữa kỳ: cạnh + SVM", "Mặt nạ màu (H, S, V)", "Cuối kỳ: cạnh ∪ màu, SVM RBF"],
                             [RED, INK, GREEN]):
         show(ax, im, VIEW)
         ax.set_title(t, fontsize=14, color=c, fontweight="bold")
@@ -101,23 +101,23 @@ def main() -> None:
     x1, y1, x2, y2 = rec.bbox
     zoom = (x1 - 25, y1 - 20, x2 + 25, y2 + 20)
     fig, axes = plt.subplots(2, 2, figsize=(7.6, 4.1), gridspec_kw={"width_ratios": [1, 1.9]})
-    for line, o, c, t in zip(axes, [loc, rect], [RED, GREEN], ["Cách cũ", "Cách mới"]):
+    for line, o, c, t in zip(axes, [loc, rect], [RED, GREEN], ["approxpoly", "lines"]):
         show(line[0], img, zoom)
         line[0].add_patch(plt.Polygon(o["quad"], closed=True, fill=False, ec=c, lw=3))
         line[0].set_ylabel(t, fontsize=15, color=c, fontweight="bold")
         show(line[1], o["plate"])
         for b in o["boxes"]:
             box(line[1], (b.x1, b.y1, b.x2, b.y2), c, 2.4)
-        line[1].set_title(f"cắt được {len(o['boxes'])} mảnh", fontsize=14, color=c, fontweight="bold", pad=4)
+        line[1].set_title(f"CCA tách được {len(o['boxes'])} hộp", fontsize=14, color=c, fontweight="bold", pad=4)
     fig.subplots_adjust(hspace=0.22, wspace=0.04)
     save(fig, "story_q2.png")
 
     fig, axes = plt.subplots(2, 1, figsize=(5.4, 4.6))
-    for ax, o, c, t in zip(axes, [rect, end], [RED, GREEN], ["Cách cũ", "Khuôn 7 ô"]):
+    for ax, o, c, t in zip(axes, [rect, end], [RED, GREEN], ["CCA", "Khuôn 7 ô"]):
         show(ax, o["plate"])
         for b in o["boxes"]:
             box(ax, (b.x1, b.y1, b.x2, b.y2), c, 2.6)
-        ax.set_title(f"{t}: đọc ra {o['text']}", fontsize=16, color=c, fontweight="bold")
+        ax.set_title(f"{t}: {o['text']}", fontsize=16, color=c, fontweight="bold")
     fig.subplots_adjust(hspace=0.3)
     save(fig, "story_q3.png")
 

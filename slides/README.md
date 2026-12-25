@@ -2,9 +2,9 @@
 
 ## Cuối kỳ: `slides_cuoiky.tex`
 
-Mạch chính 17 slide (cả bìa và slide cảm ơn) đi theo một ảnh tune, `tilt_0016`: giữa kỳ chọn nhầm lưới tản nhiệt, rồi năm câu hỏi (biển ở đâu, bốn góc, bảy ký tự, chữ gì, có nên tin không), kết quả, giới hạn và bài học. Mỗi slide một ý và ít số; phần giữa kỳ chỉ còn tiêu đề kèm chú thích. Bảng chi tiết nằm ở 17 slide dự phòng sau `\appendix`. Số test lấy từ lượt chạy 25/12 (tag `v-final-run`). Số trên cả tập lấy từ báo cáo; số của riêng ảnh `tilt_0016` (5 và 7 mảnh, 51%) do script hình tính ra.
+Mạch chính 17 slide (cả bìa và slide cảm ơn), mỗi slide một hình và một con số: lỗi giữa kỳ, pipeline, năm khâu, kết quả, hạn chế, kết luận. Ảnh tune `tilt_0016` là ví dụ xuyên suốt; phần giữa kỳ chỉ còn tiêu đề kèm chú thích. Công thức và bảng chi tiết nằm ở 13 slide phụ lục sau `\appendix`. Số test lấy từ lượt chạy 25/12 (tag `v-final-run`), số tune lấy từ báo cáo; số của riêng ảnh `tilt_0016` (5 và 7 hộp, 51%) do script hình tính ra.
 
-Hình `story_*` do `PYTHONPATH=src python scripts/make_story_figures.py` vẽ (cần font Microsoft YaHei cho chữ Hán). Hình khác: `ck_template_profile.png`, `ck_ruler.png` (chép từ `report/figures/`), `ck_e10_examples.jpg` (từ `results/figures/e10_examples.png`, hiện là ví dụ trên tune). Biên dịch như bản giữa kỳ, đặt `slides_cuoiky.tex` làm file chính. Đã biên dịch thử bằng MiKTeX (XeLaTeX), 34 trang; chưa thử trên Overleaf.
+Hình `story_*` do `PYTHONPATH=src python scripts/make_story_figures.py` vẽ (cần font Microsoft YaHei cho chữ Hán). Hình khác: `ck_template_profile.png`, `ck_ruler.png` (chép từ `report/figures/`), `ck_e10_examples.jpg` (từ `results/figures/e10_examples.png`, hiện là ví dụ trên tune). Biên dịch như bản giữa kỳ, đặt `slides_cuoiky.tex` làm file chính. Đã biên dịch thử bằng MiKTeX (XeLaTeX), 30 trang; chưa thử trên Overleaf.
 
 ## Giữa kỳ: `slides.tex`
 
