@@ -5,9 +5,9 @@ Chương này mô tả toàn bộ pipeline theo thứ tự xử lý: tiền xử
 
 \section{Luồng xử lý}
 \label{sec:flow}
-\giuaky{}
+\giuaky[Cuối kỳ thay pipeline này bằng Hình~\ref{fig:pipeline-ck}, mục~\ref{sec:e1topipe}.]
 
-Dự án chỉ dùng xử lý ảnh cổ điển, không dùng học sâu. Luồng xử lý một ảnh được tóm tắt ở Hình~\ref{fig:pipeline}. Phương pháp \code{edge} dùng trực tiếp ứng viên có điểm heuristic cao nhất; phương pháp \code{edge\_svm} xếp lại tối đa 5 ứng viên theo điểm của SVM rồi lấy ứng viên đầu. Biển được nắn về ảnh $220\times 70$, sau đó nhị phân hóa và tách ký tự.
+Dự án chỉ dùng xử lý ảnh cổ điển, không dùng học sâu. Luồng xử lý một ảnh ở giữa kỳ được tóm tắt ở Hình~\ref{fig:pipeline}; các mục đến hết~\ref{sec:segment} mô tả từng bước của luồng này, cũng là mốc so sánh cho pipeline cuối kỳ. Phương pháp \code{edge} dùng trực tiếp ứng viên có điểm heuristic cao nhất; phương pháp \code{edge\_svm} xếp lại tối đa 5 ứng viên theo điểm của SVM rồi lấy ứng viên đầu. Biển được nắn về ảnh $220\times 70$, sau đó nhị phân hóa và tách ký tự.
 
 \begin{figure}[htbp]
 \centering
@@ -33,7 +33,7 @@ Dự án chỉ dùng xử lý ảnh cổ điển, không dùng học sâu. Luồ
   \draw[arr] (warp) -- (binz);
   \draw[arr] (binz) -- (seg);
 \end{tikzpicture}
-\caption[Pipeline]{Pipeline. Phương pháp \code{edge} đi thẳng từ khối định vị sang chọn top-1, bỏ qua khối HOG + SVM.}
+\caption[Pipeline giữa kỳ]{Pipeline giữa kỳ. Phương pháp \code{edge} đi thẳng từ khối định vị sang chọn top-1, bỏ qua khối HOG + SVM.}
 \label{fig:pipeline}
 \end{figure}
 
@@ -187,7 +187,7 @@ SVM chỉ xếp lại tối đa 5 ứng viên mà bước cạnh đã sinh ra, n
 Ứng viên top-1 cho một bbox ngang và một quad. Biển nghiêng hoặc chụp xiên có quad không phải hình chữ nhật ngang, nên cắt bbox giữ lại nền và làm ký tự méo. Phép nắn đưa biển về ảnh chuẩn $220\times 70$ (tỉ lệ $\approx 3.14$, khớp biển xanh $440\times 140$ mm). Có hai cách lấy quad:
 \begin{itemize}
   \item \code{minarearect}: dùng luôn bốn đỉnh \code{minAreaRect} của ứng viên;
-  \item \code{approxpoly} (mặc định): tinh chỉnh bốn góc từ màu biển. Trong bbox nới thêm 15\%, tạo mặt nạ màu xanh dương trong HSV ($H\in[95,135]$, $S\ge 70$, $V\ge 40$), đóng và mở hình thái, giới hạn mặt nạ trong quad ứng viên (tránh rò sang nền xanh), lấy contour lớn nhất chứa tâm bbox, bao lồi, rồi \code{approxPolyDP} với $\varepsilon$ tăng từ 1\% đến 15\% chu vi (bước 0.5\%) tới khi còn đúng 4 đỉnh (dừng sớm nếu số đỉnh đã tụt xuống dưới 4). Nếu không ra 4 đỉnh, quad không lồi hoặc diện tích ngoài khoảng $30\%$--$300\%$ diện tích bbox thì lùi về quad \code{minAreaRect}.
+  \item \code{approxpoly} (mặc định ở giữa kỳ): tinh chỉnh bốn góc từ màu biển. Trong bbox nới thêm 15\%, tạo mặt nạ màu xanh dương trong HSV ($H\in[95,135]$, $S\ge 70$, $V\ge 40$), đóng và mở hình thái, giới hạn mặt nạ trong quad ứng viên (tránh rò sang nền xanh), lấy contour lớn nhất chứa tâm bbox, bao lồi, rồi \code{approxPolyDP} với $\varepsilon$ tăng từ 1\% đến 15\% chu vi (bước 0.5\%) tới khi còn đúng 4 đỉnh (dừng sớm nếu số đỉnh đã tụt xuống dưới 4). Nếu không ra 4 đỉnh, quad không lồi hoặc diện tích ngoài khoảng $30\%$--$300\%$ diện tích bbox thì lùi về quad \code{minAreaRect}.
 \end{itemize}
 Với bốn góc nguồn $\mathbf{p}_i$ (sắp theo thứ tự trên-trái, trên-phải, dưới-phải, dưới-trái) và bốn góc đích $(0,0)$, $(219,0)$, $(219,69)$, $(0,69)$, ma trận homography $H\in\mathbb{R}^{3\times 3}$ thỏa $\tilde{\mathbf{x}}'\sim H\tilde{\mathbf{x}}$ (tọa độ thuần nhất) được giải từ bốn cặp điểm, rồi áp dụng nội suy tuyến tính, viền lặp pixel biên. Phương án đối chứng là cắt bbox ngang rồi resize về $220\times 70$ (\code{bbox}), không bù được độ nghiêng.
 

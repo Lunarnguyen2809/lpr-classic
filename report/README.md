@@ -29,7 +29,7 @@ Cấu trúc:
 
 Không dùng `fontspec`/XeLaTeX. Văn bản chỉ chứa chữ Latin và dấu tiếng Việt (UTF-8, T5); ký hiệu đặc biệt viết bằng lệnh LaTeX (`$\geq$`, `$\rightarrow$`, `\textendash`). Chữ Hán chỉ nằm trong ảnh.
 
-Lưu ý: bản này chưa được biên dịch bằng pdfLaTeX trong môi trường phát triển (máy không có đủ gói TeX); đã kiểm tra tĩnh bằng `check_tex.py`. Cần Recompile trên Overleaf để xác nhận, rồi sửa nếu có cảnh báo.
+Lưu ý: bản này đã biên dịch được bằng pdfLaTeX của MiKTeX (49 trang từ sau bìa đến hết tài liệu tham khảo). Số trang có thể lệch trên Overleaf, nên cần Recompile và đếm lại trước khi nộp.
 
 ## Sinh lại bảng và hình
 
