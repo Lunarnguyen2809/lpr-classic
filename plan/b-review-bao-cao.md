@@ -22,7 +22,7 @@ Lập 2026-12-25, nhánh `final/b-review-bao-cao`, tách từ `final/slide-bai-h
 - [x] `check_tex.py`, toàn bộ test (376 qua), đối chiếu số với CSV
 - [x] Gate độc lập: PASS; hai góp ý không chặn đã sửa (số mẫu huấn luyện `ranked`, phạm vi khoảng tin cậy)
 - [ ] Biên dịch trên Overleaf, đếm lại trang (tối đa 50, tính từ sau bìa tới hết tài liệu tham khảo)
-- [ ] Đối chiếu "18 biển đạt hộp 2D, 14 và 16 biển" ở phụ lục B khi có `ruler_*.csv`
+- [x] Đối chiếu "18 biển đạt hộp 2D, 14 và 16 biển" ở phụ lục B: khớp `ruler_vs_boxes.csv` Châu Anh gửi 26/12
 
 ## Gộp với bản mới của #85 (2026-12-26)
 - [x] Gộp `final/slide-bai-hoc` (6c68ef5); ba file xung đột (`main.tex`, `ch1_gioithieu.tex`, `ketluan.tex`) lấy bố cục mới của Châu Anh, thêm lại chỗ nằm của E9 và đường dẫn tới mục OCR

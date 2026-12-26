@@ -33,5 +33,5 @@ Nhánh `final/b-submission`, tách từ `main`. Hạn nộp 12:00 ngày 27/12/20
 - [x] Điền `\choso` trong báo cáo và slide (`grep -rn choso report slides`)
 - [x] Thêm bảng cuối kỳ của E3, E4, E6, E7 vào báo cáo; điền số test của triage (bảng tune đã có)
 - [x] Notebook có số `results/test_gk`, `results/test_ck` và ô đối chiếu 30 số test (chạy lại mục 4, 5 và ô cuối trên máy Châu Anh; ô mục 1–3 giữ output cũ vì máy này thiếu CSV giữa kỳ)
-- [ ] Chạy lại trọn notebook trên máy Bích (đủ CSV giữa kỳ, cần thêm `ruler_vs_boxes.csv` mới)
+- [x] Chạy lại trọn notebook trên máy Bích (26/12): 20 ô chạy liền một lượt, đọc CSV test của lượt `v-final-run` và `ruler_vs_boxes.csv` mới, 29 + 30 số khớp. E7 tune đo trên máy Bích nên khác bản cũ; E7 test vẫn là số đo trên máy Châu Anh
 - [ ] Thay `slides/figures/ck_e10_examples.jpg` bằng ví dụ trên test
