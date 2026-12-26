@@ -17,7 +17,7 @@ Nhánh `final/b-submission`, tách từ `main`. Hạn nộp 12:00 ngày 27/12/20
 - [x] Hình 3.4 (`e6_segment.png`): bản chốt, Otsu, thêm cột khuôn 7 ô; chọn ảnh theo quy tắc cố định
 
 ## Chờ người khác
-- [ ] Biên dịch trên Overleaf để biết số trang (Bích). Quá 50 trang thì chuyển thêm sang phụ lục
+- [x] Biên dịch bản gộp để biết số trang (MiKTeX trên máy Bích, 26/12): 50 trang, đúng giới hạn; slide 30 trang, không tràn
 - [x] Sau khi #76 merge: ở mục HOG + SVM và E3 ghi thêm "cuối kỳ chia fold theo ảnh"
 
 ## Góp ý của Châu Anh ở #78

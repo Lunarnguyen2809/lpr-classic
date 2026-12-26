@@ -29,7 +29,7 @@ Cấu trúc:
 
 Không dùng `fontspec`/XeLaTeX. Văn bản chỉ chứa chữ Latin và dấu tiếng Việt (UTF-8, T5); ký hiệu đặc biệt viết bằng lệnh LaTeX (`$\geq$`, `$\rightarrow$`, `\textendash`). Chữ Hán chỉ nằm trong ảnh.
 
-Lưu ý: bản của #85 đã biên dịch được bằng pdfLaTeX của MiKTeX (49 trang từ sau bìa đến hết tài liệu tham khảo). Bản gộp với #86 dài hơn một chút, chưa đếm lại, nên cần Recompile và đếm lại trước khi nộp.
+Lưu ý: bản gộp #85 và #86 biên dịch được bằng pdfLaTeX của MiKTeX (26/12), đúng 50 trang từ sau bìa đến hết tài liệu tham khảo (trang 2 đến 51). Đây là mức tối đa cho phép, nên thêm chữ vào phần chính thì phải đếm lại.
 
 ## Sinh lại bảng và hình
 

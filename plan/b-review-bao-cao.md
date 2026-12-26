@@ -21,7 +21,7 @@ Lập 2026-12-25, nhánh `final/b-review-bao-cao`, tách từ `final/slide-bai-h
 ## Kiểm
 - [x] `check_tex.py`, toàn bộ test (376 qua), đối chiếu số với CSV
 - [x] Gate độc lập: PASS; hai góp ý không chặn đã sửa (số mẫu huấn luyện `ranked`, phạm vi khoảng tin cậy)
-- [ ] Biên dịch trên Overleaf, đếm lại trang (tối đa 50, tính từ sau bìa tới hết tài liệu tham khảo)
+- [x] Biên dịch và đếm lại trang (MiKTeX, 26/12): 50 trang, tính từ sau bìa tới hết tài liệu tham khảo
 - [x] Đối chiếu "18 biển đạt hộp 2D, 14 và 16 biển" ở phụ lục B: khớp `ruler_vs_boxes.csv` Châu Anh gửi 26/12
 
 ## Gộp với bản mới của #85 (2026-12-26)
