@@ -4,6 +4,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import re
 
 import numpy as np
 import pytest
@@ -203,3 +204,32 @@ def test_sample_labels_match_the_real_pipeline(cfg):
         for image_id, kind in samples:
             img, truth = app.load_case(image_id, cfg)
             assert kinds[app.verdict(app.analyze(img, cfg), truth)[0]] == kind, image_id
+
+
+def _config_rows(html_text: str) -> list[list[tuple[bool, str]]]:
+    """Mỗi dòng của bảng cấu hình: [(có tô màu, chữ trong ô)]."""
+    return [[(bool(diff), body) for diff, body in re.findall(r'<td( class="diff")?>(.*?)</td>', row)]
+            for row in re.findall(r"<tr>(<td.*?)</tr>", html_text)]
+
+
+def test_settings_match_what_analyze_runs_by_default(cfg):
+    import inspect
+    defaults = {k: p.default for k, p in inspect.signature(app.analyze).parameters.items() if k not in ("img", "cfg")}
+    defaults["threshold"] = cfg["ocr"]["reject_threshold"]        # None trong analyze nghĩa là lấy từ config
+    assert app.settings(cfg) == defaults
+
+
+def test_config_table_marks_only_what_differs_from_final(cfg):
+    page = app.config_html([("Giữa kỳ", app.settings(cfg, **app.MIDTERM)), ("Cuối kỳ", app.settings(cfg))], cfg)
+    midterm, final = _config_rows(page)
+    assert [d for d, _ in midterm] == [False, True, True, False, True, False, False]
+    assert not any(d for d, _ in final) and "tối đa 6 lần" in final[2][1] and "chưa có bước đọc" in page
+    alone = app.config_html([("Cuối kỳ", app.settings(cfg))], cfg)
+    assert "diff" not in alone and "chưa có bước đọc" not in alone and "Ô tô màu" not in alone
+
+
+def test_config_table_says_what_was_changed(cfg):
+    page = app.config_html([(app.CUSTOM, app.settings(cfg, binarizer="adaptive", threshold=0.65))], cfg)
+    (row,) = _config_rows(page)
+    assert [i for i, (d, _) in enumerate(row) if d] == [3, 6]
+    assert row[3][1] == "Adaptive<small>Cuối kỳ: Otsu</small>" and "65%" in row[6][1] and "Cuối kỳ: Tin cậy ≥ 50%" in row[6][1]

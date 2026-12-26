@@ -223,7 +223,7 @@ lpr-classic/
 Tham số đọc từ `config/default.yaml`. Mọi tham số và lựa chọn phương pháp đều chọn trên tập tune; tập test chỉ dùng để báo cáo.
 
 ```bash
-# 1. Kiểm tra cài đặt (397 test, không cần dữ liệu)
+# 1. Kiểm tra cài đặt (400 test, không cần dữ liệu)
 pytest -q
 python experiments/run_all.py --list
 
@@ -280,7 +280,7 @@ python experiments/try_methods.py --split val --mask 423     # thêm 423 ảnh �
 
 Mỗi tiến trình cần khoảng 650 MB RAM; máy ít RAM thì thêm `--workers 2`.
 
-**Giao diện demo (cuối kỳ):** ba nút tình huống (ảnh tune) đặt giữa kỳ cạnh cuối kỳ, hoặc đọc một lần cạnh có thử lại, rồi xem 4 góc biển trên ảnh, biển đã nắn, 7 ô ký tự, chuỗi đọc được kèm độ tin cậy và log JSON. Bên dưới có 43 ảnh mẫu chia sáu nhóm (ảnh thường, nghiêng, mờ, tối hoặc chói, cảnh khó, biển Việt Nam), mỗi ảnh ghi sẵn đọc đúng, từ chối hay đọc sai; bấm là đọc. Mục "Thử ảnh khác hoặc đổi phương pháp" để tải ảnh lên, đổi phương pháp từng khâu (khâu nắn mặc định "Tự động": thử nhiều cách, giữ kết quả tin cậy nhất; chọn một cách thì chỉ chạy cách đó). Chạy trên máy, không cần mạng. Cần `models/ranker.joblib`, `ocr_knn.joblib`, `ocr_template.joblib` (lệnh dựng ở trên), thêm `svm.joblib` để hiện cột giữa kỳ (thiếu thì trang chỉ hiện cuối kỳ):
+**Giao diện demo (cuối kỳ):** ba nút tình huống (ảnh tune) đặt giữa kỳ cạnh cuối kỳ, hoặc đọc một lần cạnh có thử lại, rồi xem 4 góc biển trên ảnh, biển đã nắn, 7 ô ký tự, chuỗi đọc được kèm độ tin cậy và log JSON. Dưới kết quả là bảng cấu hình của từng cột (định vị, nắn, nhị phân, tách, đọc, ngưỡng), ô khác bộ cuối kỳ được tô màu. Bên dưới có 43 ảnh mẫu chia sáu nhóm (ảnh thường, nghiêng, mờ, tối hoặc chói, cảnh khó, biển Việt Nam), mỗi ảnh ghi sẵn đọc đúng, từ chối hay đọc sai; bấm là đọc. Mục "Thử ảnh khác hoặc đổi phương pháp" để tải ảnh lên, đổi phương pháp từng khâu (khâu nắn mặc định "Tự động": thử nhiều cách, giữ kết quả tin cậy nhất; chọn một cách thì chỉ chạy cách đó). Chạy trên máy, không cần mạng. Cần `models/ranker.joblib`, `ocr_knn.joblib`, `ocr_template.joblib` (lệnh dựng ở trên), thêm `svm.joblib` để hiện cột giữa kỳ (thiếu thì trang chỉ hiện cuối kỳ):
 
 ```bash
 python app/gradio_app.py    # mở http://127.0.0.1:7860
