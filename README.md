@@ -5,9 +5,21 @@
 - **Nhóm:** 5 · Đề tài: Dự án 9 (License Plate Detection and Character Segmentation)
 - **Mã nguồn:** https://github.com/Lunarnguyen2809/lpr-classic
 
-Bài toán: kiểm soát xe ra vào bãi gửi xe. Từ ảnh xe chụp bằng camera cố định, hệ thống tìm biển số, nắn biển về hình chữ nhật chuẩn 220×70 rồi tách từng ký tự để chuẩn bị cho bước nhận dạng (OCR). Chỉ dùng xử lý ảnh cổ điển, không dùng học sâu.
+Bài toán: kiểm soát xe ra vào bãi gửi xe. Từ ảnh xe chụp bằng camera cố định, hệ thống tìm biển số, nắn biển về hình chữ nhật chuẩn 220×70, tách từng ký tự rồi đọc chuỗi biển số. Chỉ dùng xử lý ảnh cổ điển, không dùng học sâu.
 
-Pipeline: tiền xử lý → sinh ứng viên bằng cạnh Sobel và hình thái học → lọc ứng viên theo hình học, xếp hạng lại bằng HOG + SVM → nắn phối cảnh → nhị phân hóa (Otsu, adaptive) → tách ký tự (CCA, projection).
+**Pipeline cuối kỳ:** tiền xử lý → sinh ứng viên từ cạnh Sobel và màu nền xanh → xếp hạng ứng viên bằng SVM nhân RBF (HOG, màu, hình học) → nắn phối cảnh bằng fit bốn cạnh → nhị phân hóa Otsu → tách ký tự bằng khuôn 7 ô → đọc bằng kNN trên HOG. Pipeline đọc tối đa 2 ứng viên × 3 cách nắn, giữ lần đọc tin cậy nhất và từ chối khi độ tin cậy dưới 0.5.
+
+**Pipeline giữa kỳ:** ứng viên từ cạnh Sobel, xếp hạng bằng HOG + SVM tuyến tính, nắn bằng `approxPolyDP`, tách ký tự bằng CCA hoặc projection; chưa đọc ký tự.
+
+**Tỉ lệ đọc đúng cả 7 ký tự, tính từ ảnh gốc (E10):**
+
+| Cấu hình | test giữa kỳ (462 ảnh) | test cuối kỳ (1862 ảnh) |
+|---|---|---|
+| Giữa kỳ, ghép thêm bộ đọc ký tự cuối kỳ | 0.251 | 0.214 |
+| Cuối kỳ, một lần đọc | 0.552 | 0.469 |
+| Cuối kỳ đầy đủ | **0.613** | **0.538** |
+
+Trên 150 ảnh không có biển, bản đầy đủ nhận nhầm 11 ảnh. Pipeline cuối kỳ chỉ chạy một lần trên hai tập test, ngày 25/12/2026 (tag `v-final-run`). Mọi bảng kết quả: `notebooks/03_ket_qua_cuoi_ky.ipynb`.
 
 ## 1. Thành viên và phân công
 
@@ -15,6 +27,26 @@ Pipeline: tiền xử lý → sinh ứng viên bằng cạnh Sobel và hình th�
 |---|---|---|
 | Nguyễn Ngọc Bích | 24001977 | Trưởng nhóm |
 | Bùi Thuỳ Châu Anh | 24001963 | Thành viên |
+
+### Cuối kỳ
+
+**Nguyễn Ngọc Bích**
+- Tách ký tự bằng khuôn 7 ô; so kênh nhị phân (`segment.py`, `check_channels.py`).
+- Dữ liệu ký tự; nhận dạng bằng so mẫu và kNN trên HOG; ngưỡng từ chối (`build_chars.py`, `ocr.py`, `train_ocr.py`, `eval_plate_ocr.py`).
+- Giao diện Gradio bản đầu; thí nghiệm E11 (độ nhạy theo điều kiện ảnh).
+- Sửa theo nhận xét giữa kỳ: chấm toàn quy trình, kiểm tra thước chấm bằng hộp gán tay, E1 theo loại nền (`regrade_midterm.py`, `check_ruler.py`, `color_regions.py`).
+- Báo cáo phần từ E1 đến pipeline, tách và nhận dạng ký tự, chọn giả thuyết; slide bản đầu; notebook kết quả cuối kỳ.
+
+**Bùi Thuỳ Châu Anh**
+- Dữ liệu cuối kỳ (3000 ảnh huấn luyện, 2012 ảnh test); độ đo nhận dạng, IoU đa giác, khoảng tin cậy; đo lại thước chấm.
+- Ứng viên theo màu, bộ xếp hạng ứng viên, nắn bằng fit bốn cạnh (`localize/color.py`, `localize/ranker.py`, `rectify.py`).
+- Nhận dạng bằng SVM; `run_pipeline`, chọn giả thuyết, chế độ đọc cả lô, tăng tốc (`pipeline.py`, `batch_read.py`).
+- Thí nghiệm E3, E4, E6 (dòng cuối kỳ), E7, E8, E9, E10; phân tích lỗi trước và sau; thử đổi phương pháp (`try_methods.py`); lượt chạy test 25/12/2026.
+- Hình từng bước và bố cục cuối của báo cáo; slide và giao diện Gradio bản cuối.
+
+**Cùng làm:** kế hoạch cuối kỳ, review chéo mã nguồn, soát số trong báo cáo và slide.
+
+### Giữa kỳ
 
 **Nguyễn Ngọc Bích**
 - Phân tích hệ màu, nhị phân hóa, tách ký tự (`color_analysis.py`, `binarize.py`, `segment.py`).
@@ -67,8 +99,11 @@ Tải thư mục `data/` trên Drive và chép vào thư mục gốc repo (gộp
 
 ```
 data/ccpd_subset/{base,tilt,blur,db,challenge}/   660 ảnh CCPD đã lấy mẫu
+data/ccpd_extra/{train_ck,test_ck}/               5012 ảnh CCPD cuối kỳ
 data/vn_custom/images/                            ảnh biển số VN cho E8
 ```
+
+Nếu trên Drive chưa có `ccpd_extra/` thì dựng lại bằng `scripts/fetch_extra.py` (mục 3.2).
 
 Các file nhãn đã có sẵn trong repo (mục 3.3), nên không cần chạy lại các bước ở mục 3.2.
 
@@ -94,7 +129,7 @@ python scripts/make_splits.py --annotations data/annotations.csv --vn data/vn_cu
 
 Tiêu chí lấy mẫu: nhóm base 500 ảnh, mỗi nhóm khó (tilt, blur, db, challenge) 40 ảnh; chỉ lấy ảnh có chuỗi biển hợp lệ đủ 7 ký tự. Ảnh được đổi tên thành `<nhóm>_<số thứ tự>.jpg` (ví dụ `base_0000.jpg`), tên gốc giữ ở cột `orig_name`.
 
-**Dữ liệu cuối kỳ (đang dựng, xem `plan/cuoi-ki.md` mục 0).** Trích thêm một pool ảnh từ 9 nhóm CCPD2019 (base, challenge, tilt, fn, blur, db, rotate, weather, np), loại 660 ảnh trên; chọn theo băm md5 tên file nên chạy lại ra cùng bộ ảnh. Pool để ngoài repo, sau đó chia thành train-ck (3000) và test-ck (2012).
+**Dữ liệu cuối kỳ (5012 ảnh, cách chọn ở `plan/cuoi-ki.md` mục 0).** Trích thêm một pool ảnh từ 9 nhóm CCPD2019 (base, challenge, tilt, fn, blur, db, rotate, weather, np), loại 660 ảnh trên; chọn theo băm md5 tên file nên chạy lại ra cùng bộ ảnh. Pool để ngoài repo, sau đó chia thành train-ck (3000) và test-ck (2012).
 
 ```bash
 python scripts/extract_pool.py --archive <đường dẫn>/CCPD2019.tar.xz --out <thư mục pool> --exclude data/annotations.csv
@@ -108,7 +143,7 @@ Máy khác đã có `annotations_extra.csv` (trong repo) thì không cần pool:
 
 ```bash
 python scripts/fetch_extra.py --archive <đường dẫn>/CCPD2019.tar.xz
-python experiments/train_ranker.py --models linear rbf   # models/ranker.joblib (định vị cuối kỳ)
+python experiments/train_ranker.py --models rbf:1        # models/ranker.joblib (định vị cuối kỳ)
 python scripts/build_chars.py                            # data/chars/chars_{train,val,tune}.npz
 python experiments/train_ocr.py                          # models/ocr_knn.joblib, ocr_template.joblib, ocr_svm.joblib (~10 phút) + bảng c4_ocr.csv
 python experiments/eval_plate_ocr.py                     # đầu-cuối trên tune: c4_plate_tune*.csv
@@ -323,5 +358,5 @@ Chi tiết ở mục "Pháp lý và quyền riêng tư trong xử lý dữ liệ
 
 - Giấy phép nguồn: kho mã CCPD dùng giấy phép MIT, ảnh chỉ dùng cho học tập và nghiên cứu. Bộ Kaggle `tanhphp/vietnamese-license-plates` khai báo Apache 2.0. Bộ `duydieunguyen/licenseplates` khai báo giấy phép "Unknown" và ảnh crawl Brave gắn nhãn `internal_only`, nên hai nguồn này chỉ dùng nội bộ. Nguồn và giấy phép từng ảnh VN ghi trong `data/vn_custom/sources.csv`.
 - Biển số và hình ảnh cá nhân được coi là dữ liệu cá nhân theo Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15 và Nghị định 356/2025/NĐ-CP (hiệu lực từ 01/01/2026). Dự án xử lý ảnh biển số như dữ liệu có thể nhận dạng được.
-- Ảnh gốc (`data/raw/`, `data/ccpd_subset/`, `data/vn_custom/images/`, `data/vn_custom/candidates/`) nằm trong `.gitignore`, không đưa lên GitHub. Repo chỉ giữ mã nguồn, nhãn CSV và metadata. Link Drive ở mục 3.1 chỉ người trong tên miền HUS mở được (gồm giảng viên), dùng để kiểm tra bài.
+- Ảnh gốc (`data/raw/`, `data/ccpd_subset/`, `data/ccpd_extra/`, `data/vn_custom/images/`, `data/vn_custom/candidates/`) nằm trong `.gitignore`, không đưa lên GitHub. Repo chỉ giữ mã nguồn, nhãn CSV và metadata, cùng một số ảnh minh họa trong báo cáo, slide và notebook. Link Drive ở mục 3.1 chỉ người trong tên miền HUS mở được (gồm giảng viên), dùng để kiểm tra bài.
 - Thí nghiệm trên ảnh VN (E8) dừng ở bước tách ký tự, không chạy OCR, nên không sinh chuỗi biển số cho ảnh VN.
