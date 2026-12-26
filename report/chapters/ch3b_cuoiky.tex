@@ -1,5 +1,5 @@
 % Cuối kỳ, phần của Bích (B). Được \input ở cuối ch3_ketqua.tex.
-% \choso = ô chờ số test ở Mốc 3 (25/12). Điền từ results/tables/e10_*.csv và e11_*.csv, rồi xóa macro ở main.tex.
+% Số test lấy từ lượt chạy 25/12 (tag v-final-run): results/test_gk/tables và results/test_ck/tables.
 
 \section{Kết quả cuối kỳ: đọc biển đầu-cuối (E10)}
 \label{sec:e10}
@@ -17,18 +17,76 @@ E10 chạy ba cấu hình trên cùng một hàm pipeline: \emph{giữa kỳ + O
 \hline
 \rowcolor{tableheader} \tblhd{Cấu hình} & \tblhd{Tune ($n=198$)} & \tblhd{Nhận} & \tblhd{Đúng khi nhận} & \tblhd{Test-gk ($n=462$)} & \tblhd{Test-ck ($n=1862$)} \\
 \hline
-Giữa kỳ + OCR & 0.278 [0.217, 0.343] & 0.328 & 0.831 & \choso & \choso \\
-Cuối kỳ, một giả thuyết & 0.586 [0.510, 0.652] & 0.626 & 0.911 & \choso & \choso \\
-Cuối kỳ đầy đủ & 0.672 [0.606, 0.737] & 0.753 & 0.879 & \choso & \choso \\
+Giữa kỳ + OCR & 0.278 [0.217, 0.343] & 0.328 & 0.831 & 0.251 [0.210, 0.292] & 0.214 [0.195, 0.234] \\
+Cuối kỳ, một giả thuyết & 0.586 [0.510, 0.652] & 0.626 & 0.911 & 0.552 [0.506, 0.597] & 0.469 [0.447, 0.492] \\
+Cuối kỳ đầy đủ & 0.672 [0.606, 0.737] & 0.753 & 0.879 & 0.613 [0.567, 0.654] & 0.538 [0.515, 0.562] \\
 \hline
 \end{tabularx}
 \end{table}
 
-Số trên tune lạc quan vì khuôn 7 ô, ngưỡng từ chối và cấu hình chọn giả thuyết đều được chọn trên tập này; kết luận chính dựa vào hai cột test. Chọn giả thuyết làm tăng số biển đọc đúng nhưng giảm nhẹ tỉ lệ đúng trên các ảnh được nhận (0.911 xuống 0.879), vì lấy độ tin cậy lớn nhất trong nhiều lần đọc đẩy độ tin cậy lên cả ở những ảnh đọc sai.
+Trên cả hai tập test, pipeline cuối kỳ đầy đủ đọc đúng nhiều hơn hẳn giữa kỳ + OCR: 283 so với 116 ảnh trên test-gk, 1002 so với 398 ảnh trên test-ck, và các khoảng tin cậy không chồng nhau. Test-ck thấp hơn test-gk chủ yếu vì có nhiều ảnh khó hơn (57\% so với 24\%); riêng nhóm \code{base}, tỉ lệ đọc đúng là 0.800 trên test-ck và 0.769 trên test-gk. Các nhóm khác của test-ck: \code{weather} 0.773, \code{rotate} 0.511, \code{fn} 0.270, \code{tilt} 0.222, \code{challenge} 0.168, \code{db} 0.114, \code{blur} 0.054 (ảnh thuộc nhiều nhóm được tính ở mọi nhóm đó).
 
-Tỉ lệ đọc đúng không đòi IoU. Trên tune, nếu đòi thêm IoU $\ge 0.5$ thì ba cấu hình còn 0.268, 0.576 và 0.652. Phần chênh là 2 đến 4 ảnh mà ứng viên có bbox ngang khớp kém với bbox thật, nhưng bốn góc tìm được chỉ lệch 7 đến 11 px nên vẫn đọc đúng cả 7 ký tự.
+Số trên tune lạc quan vì khuôn 7 ô, ngưỡng từ chối và cấu hình chọn giả thuyết đều được chọn trên tập này; kết luận chính dựa vào hai cột test. Chọn giả thuyết làm tăng số biển đọc đúng nhưng giảm nhẹ tỉ lệ đúng trên các ảnh được nhận (0.911 xuống 0.879), vì lấy độ tin cậy lớn nhất trong nhiều lần đọc đẩy độ tin cậy lên cả ở những ảnh đọc sai. Trên test cũng vậy: số biển đọc đúng tăng từ 255 lên 283 (test-gk) và từ 874 lên 1002 (test-ck), còn tỉ lệ đúng khi nhận giảm từ 0.873 xuống 0.826 và từ 0.844 xuống 0.798; tỉ lệ nhận tăng từ 0.615 lên 0.734 và từ 0.539 lên 0.667.
 
-\textbf{Báo nhầm.} Test-ck có thêm 150 ảnh không có biển. Tỉ lệ ảnh mà pipeline vẫn trả một chuỗi được nhận là \choso.
+Tỉ lệ đọc đúng không đòi IoU. Trên tune, nếu đòi thêm IoU $\ge 0.5$ thì ba cấu hình còn 0.268, 0.576 và 0.652. Phần chênh là 2 đến 4 ảnh mà ứng viên có bbox ngang khớp kém với bbox thật, nhưng bốn góc tìm được chỉ lệch 7 đến 11 px nên vẫn đọc đúng cả 7 ký tự. Trên test, đòi thêm IoU thì ba cấu hình còn 0.247, 0.541, 0.584 (test-gk) và 0.211, 0.462, 0.518 (test-ck).
+
+\textbf{Sửa lần lượt từng khâu.} Trên tune, bắt đầu từ giữa kỳ + OCR rồi đổi thêm từng khâu, số biển đọc đúng trong 198 ảnh là 55 (giữa kỳ + OCR), 67 (thêm định vị \code{ranked}), 87 (thêm nắn \code{lines}), 116 (thêm khuôn 7 ô) và 133 (thêm chọn giả thuyết), tức 0.278, 0.338, 0.439, 0.586 và 0.672. Bốn thay đổi đều làm tăng số biển đọc đúng. Mức tăng của mỗi khâu phụ thuộc thứ tự sửa nên không phải đóng góp độc lập của khâu đó.
+
+\textbf{Báo nhầm.} Test-ck có thêm 150 ảnh không có biển. Pipeline cuối kỳ đầy đủ vẫn trả một chuỗi được nhận ở 11 ảnh (0.073 [0.033, 0.120]), bản một giả thuyết ở 2 ảnh (0.013 [0.000, 0.033]), còn giữa kỳ + OCR không báo nhầm ảnh nào. Giữa kỳ gần như luôn dừng sớm vì không có ứng viên (46 ảnh) hoặc không tách đủ 7 hộp (103 ảnh). Khuôn 7 ô thì luôn cho đủ 7 hộp, nên chỉ còn ngưỡng tin cậy chặn báo nhầm; chọn giả thuyết đẩy độ tin cậy lên nên báo nhầm nhiều hơn.
+
+\textbf{Đổi phương pháp ở bước nhị phân, tách và đọc.} Có ảnh đọc sai nhưng lại đọc đúng khi đổi cách tách ký tự, nên từng cách được thử trong pipeline đầy đủ, trên tune và 423 ảnh val của OCR, không chạy trên test (Phụ lục~\ref{app:trymethods}, trang~\pageref{app:trymethods}). Không cách cố định nào đọc đúng nhiều hơn cách đang dùng. Để máy tự chọn kết quả tin cậy nhất trong 6 cách thì đọc đúng thêm 9 ảnh val (241 lên 250), nhưng số ảnh sai mà vẫn nhận tăng từ 62 lên 84 và báo nhầm tăng gấp đôi, nên không được đưa vào. Ở bước đọc, thay kNN bằng SVM thì kém hơn (226 ảnh); chỉ nhận khi kNN và SVM đọc trùng nhau thì số ảnh sai mà vẫn nhận giảm còn 24.
+
+\section{Từng khâu và thời gian trên hai tập test (E3, E4, E6, E7)}
+\label{sec:stagetest}
+
+Bảng~\ref{tab:stagetest} đo lại từng khâu trên test, mỗi dòng ghi rõ phương pháp giữa kỳ và phương pháp thay thế. Sai số góc của hai cách nắn tính trên cùng những ảnh mà \code{ranked} định vị đúng (422 ảnh test-gk, 1675 ảnh test-ck). Tỉ lệ tách ký tự dùng thước cuối kỳ; riêng số toàn quy trình được chấm bằng cả hai thước.
+
+\begin{table}[htbp]
+\centering
+\caption[Từng khâu trên hai tập test]{Từng khâu trên hai tập test, phương pháp giữa kỳ (GK) và cuối kỳ (CK), một giả thuyết. ``Khớp khuôn'' là đủ hộp và khớp khuôn; ``toàn quy trình'' là khớp khuôn và định vị đúng (IoU $\ge 0.5$).}
+\label{tab:stagetest}
+\small
+\rowcolors{3}{white}{tablerowalt}
+\arrayrulecolor{tableheader}
+\begin{tabularx}{\textwidth}{p{4.3cm}p{4.1cm}CCCC}
+\hline
+\rowcolor{tableheader} & & \multicolumn{2}{c}{\tblhd{Test-gk}} & \multicolumn{2}{c}{\tblhd{Test-ck}} \\
+\rowcolor{tableheader} \tblhd{Độ đo} & \tblhd{Phương pháp} & \tblhd{GK} & \tblhd{CK} & \tblhd{GK} & \tblhd{CK} \\
+\hline
+Top-1 đúng (E3) & \code{edge\_svm} $\to$ \code{ranked} & 0.751 & 0.913 & 0.672 & 0.900 \\
+Sai số góc trung vị, px (E4) & \code{approxpoly} $\to$ \code{lines} & 13.6 & 8.6 & 14.3 & 9.8 \\
+Khớp khuôn, crop \code{gt} (E6) & CCA $\to$ \code{template} & 0.571 & 0.857 & 0.488 & 0.794 \\
+Khớp khuôn, crop \code{gt} (E6) & projection $\to$ \code{template} & 0.632 & 0.857 & 0.504 & 0.794 \\
+Toàn quy trình, thước cuối kỳ (E6) & CCA $\to$ \code{template} & 0.100 & 0.519 & 0.093 & 0.497 \\
+Toàn quy trình, thước cuối kỳ (E6) & projection $\to$ \code{template} & 0.113 & 0.519 & 0.091 & 0.497 \\
+Toàn quy trình, thước giữa kỳ (E6) & CCA $\to$ \code{template} & 0.195 & 0.483 & 0.192 & 0.438 \\
+Toàn quy trình, thước giữa kỳ (E6) & projection $\to$ \code{template} & 0.216 & 0.483 & 0.208 & 0.438 \\
+\hline
+\end{tabularx}
+\end{table}
+
+Cả ba khâu đều tốt hơn giữa kỳ trên hai tập test, cùng chiều với tune. Các dòng toàn quy trình cộng dồn tác dụng của cả ba khâu, không phải của riêng bộ tách. Mức tăng này phụ thuộc thước: trên crop dự đoán, thước cuối kỳ chấm cấu hình giữa kỳ thấp hơn hẳn thước giữa kỳ (0.100 so với 0.195 trên test-gk, CCA). Nếu chỉ nhìn thước cuối kỳ thì mức tăng trông lớn hơn, nên bảng ghi cả hai; theo thước nào pipeline cuối kỳ cũng cao hơn. Tỉ lệ đọc đúng trọn biển ở Bảng~\ref{tab:e10} không phụ thuộc thước và là căn cứ chính.
+
+\begin{table}[htbp]
+\centering
+\caption[E7: thời gian giữa kỳ và cuối kỳ]{E7: thời gian trung bình (ms/ảnh) trên hai tập test. Ba cấu hình chạy xen kẽ trên cùng ảnh, một tiến trình, máy Intel Core Ultra 9 185H.}
+\label{tab:e7ck}
+\small
+\rowcolors{3}{white}{tablerowalt}
+\arrayrulecolor{tableheader}
+\begin{tabularx}{\textwidth}{p{4.3cm}CCCC}
+\hline
+\rowcolor{tableheader} & \multicolumn{2}{c}{\tblhd{Test-gk}} & \multicolumn{2}{c}{\tblhd{Test-ck}} \\
+\rowcolor{tableheader} \tblhd{Cấu hình} & \tblhd{Không OCR} & \tblhd{Có OCR} & \tblhd{Không OCR} & \tblhd{Có OCR} \\
+\hline
+Giữa kỳ & 60.8 & -- & 49.1 & -- \\
+Cuối kỳ, một giả thuyết & 142.7 & 169.9 & 114.3 & 135.8 \\
+Cuối kỳ đầy đủ & 155.7 & 252.3 & 125.2 & 210.2 \\
+\hline
+\end{tabularx}
+\end{table}
+
+Chưa tính OCR, pipeline cuối kỳ đầy đủ chậm hơn giữa kỳ khoảng 2.6 lần (Bảng~\ref{tab:e7ck}). Trên test-ck, phần tăng chủ yếu ở định vị (47.6 lên 106.7 ms, tính cả tiền xử lý) và ở OCR (84.9 ms, so với 21.5 ms khi chỉ đọc một giả thuyết). Cả ba cấu hình đều chậm hơn trên test-gk, có thể do tải máy lúc đo, nên chỉ so các số trong cùng một tập. Số giữa kỳ ở Bảng~\ref{tab:e7} đo trong một lần chạy khác nên không so trực tiếp với bảng này.
 
 \section{Độ nhạy theo điều kiện ảnh (E11)}
 \label{sec:e11}
@@ -37,21 +95,23 @@ E11 chia ảnh thành bốn nhóm theo tứ phân vị của từng điều ki�
 
 \begin{table}[htbp]
 \centering
-\caption[E11: độ nhạy theo điều kiện ảnh]{E11: tỉ lệ đọc đúng trọn biển ở nhóm thấp nhất và cao nhất của mỗi điều kiện. Chênh lệch là nhóm cao trừ nhóm thấp [CI 95\%], tune $n=198$.}
+\caption[E11: độ nhạy theo điều kiện ảnh]{E11: tỉ lệ đọc đúng trọn biển ở nhóm thấp nhất và cao nhất của mỗi điều kiện. Chênh lệch là nhóm cao trừ nhóm thấp [CI 95\%]. Hai cột nhóm tính trên tune ($n=198$); test-ck có $n=1862$.}
 \label{tab:e11}
 \small
 \rowcolors{2}{white}{tablerowalt}
 \arrayrulecolor{tableheader}
-\begin{tabularx}{\textwidth}{p{4.1cm}CCp{3.8cm}C}
+\begin{tabularx}{\textwidth}{p{3.9cm}CCp{3.5cm}p{3.7cm}}
 \hline
 \rowcolor{tableheader} \tblhd{Điều kiện} & \tblhd{Nhóm thấp} & \tblhd{Nhóm cao} & \tblhd{Chênh lệch, tune} & \tblhd{Chênh lệch, test-ck} \\
 \hline
-Bề rộng biển (nhỏ, lớn) & 0.600 & 0.700 & $+0.100$ [$-0.080$, 0.280] & \choso \\
-Độ nghiêng (thẳng, nghiêng) & 0.760 & 0.580 & $-0.180$ [$-0.360$, 0.000] & \choso \\
-Độ sáng (tối, sáng) & 0.580 & 0.708 & $+0.128$ [$-0.053$, 0.315] & \choso \\
-Độ mờ (mờ, nét) & 0.380 & 0.776 & $+0.396$ [0.215, 0.577] & \choso \\
+Bề rộng biển (nhỏ, lớn) & 0.600 & 0.700 & $+0.100$ [$-0.080$, 0.280] & $+0.187$ [0.122, 0.249] \\
+Độ nghiêng (thẳng, nghiêng) & 0.760 & 0.580 & $-0.180$ [$-0.360$, 0.000] & $-0.217$ [$-0.279$, $-0.159$] \\
+Độ sáng (tối, sáng) & 0.580 & 0.708 & $+0.128$ [$-0.053$, 0.315] & $+0.088$ [0.024, 0.155] \\
+Độ mờ (mờ, nét) & 0.380 & 0.776 & $+0.396$ [0.215, 0.577] & $+0.343$ [0.285, 0.397] \\
 \hline
 \end{tabularx}
 \end{table}
 
-Trên tune, chỉ độ mờ cho khác biệt rõ (Bảng~\ref{tab:e11}). Ở nhóm mờ nhất, biển vẫn được tìm thấy ở phần lớn ảnh: cấu hình đầy đủ định vị đúng 42/50 ảnh (0.840), nhưng chỉ 15/50 (0.300) vừa định vị đúng vừa đủ hộp và khớp khuôn. Phần lớn ảnh mất ở sau bước định vị. Con số 0.840 thấp hơn Recall@1 của ứng viên đứng đầu (0.900) vì bước chọn giả thuyết đôi khi đổi sang ứng viên sai; trên toàn tune nó làm mất 10 ảnh định vị đúng và thêm được 4. Tỉ lệ đọc đúng (19/50, 0.380) cao hơn 0.300 vì có 7 ảnh đọc đúng cả biển dù không đạt tiêu chí định vị và tách (6 ảnh lệch thước tách, 1 ảnh IoU dưới 0.5), còn 3 ảnh đạt tiêu chí đó lại đọc sai. Tuy vậy chưa thể nói mờ là nguyên nhân: 28 trong 50 ảnh của nhóm này thuộc các nhóm khó. Chỉ xét ảnh \code{base}, tỉ lệ đọc đúng là 0.773 ở ảnh mờ ($n=22$) so với 0.859 ở ảnh còn lại ($n=128$), chênh ít hơn nhiều. Nhận xét chính thức chờ test-ck: \choso.
+Trên tune, chỉ độ mờ cho khác biệt rõ (Bảng~\ref{tab:e11}). Ở nhóm mờ nhất, biển vẫn được tìm thấy ở phần lớn ảnh: cấu hình đầy đủ định vị đúng 42/50 ảnh (0.840), nhưng chỉ 15/50 (0.300) vừa định vị đúng vừa đủ hộp và khớp khuôn. Phần lớn ảnh mất ở sau bước định vị. Con số 0.840 thấp hơn Recall@1 của ứng viên đứng đầu (0.900) vì bước chọn giả thuyết đôi khi đổi sang ứng viên sai; trên toàn tune nó làm mất 10 ảnh định vị đúng và thêm được 4. Tỉ lệ đọc đúng (19/50, 0.380) cao hơn 0.300 vì có 7 ảnh đọc đúng cả biển dù không đạt tiêu chí định vị và tách (6 ảnh lệch thước tách, 1 ảnh IoU dưới 0.5), còn 3 ảnh đạt tiêu chí đó lại đọc sai. Tuy vậy chưa thể nói mờ là nguyên nhân: 28 trong 50 ảnh của nhóm này thuộc các nhóm khó. Chỉ xét ảnh \code{base}, tỉ lệ đọc đúng là 0.773 ở ảnh mờ ($n=22$) so với 0.859 ở ảnh còn lại ($n=128$), chênh ít hơn nhiều.
+
+Trên test-ck, cả bốn chênh lệch đều có khoảng tin cậy không chứa 0, và độ mờ vẫn là chênh lệch lớn nhất. Ở 487 ảnh mờ nhất, pipeline định vị đúng 365 ảnh (0.749), nhưng chỉ 142 ảnh (0.292) vừa định vị đúng vừa đủ hộp và khớp khuôn, và 124 ảnh (0.255) đọc đúng. Như trên tune, phần lớn ảnh mất ở sau bước định vị. Có 380 trong 487 ảnh này thuộc các nhóm khó; chỉ xét ảnh \code{base} thì tỉ lệ đọc đúng là 0.673 ở ảnh mờ ($n=107$) so với 0.820 ở ảnh còn lại ($n=693$). Độ mờ vì vậy đi kèm với đọc sai ngay cả ở ảnh thường, nhưng một phần chênh lệch chung có thể đến từ các điều kiện khó khác.

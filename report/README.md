@@ -7,10 +7,10 @@ Cấu trúc:
 - `chapters/ch2_phuongphap.tex`: phương pháp theo thứ tự pipeline (tiền xử lý, phân tích hệ màu, định vị, HOG + SVM, nắn phối cảnh, nhị phân hóa, tách ký tự).
 - `chapters/ch2b_cuoiky.tex` (cuối kỳ, B; `\input` ở cuối ch2): từ E1 đến pipeline, khuôn 7 ô, OCR, chọn giả thuyết và ngưỡng từ chối, giao diện.
 - `chapters/ch3_ketqua.tex`: kết quả thực nghiệm E1 đến E8 (E8 chỉ định tính).
-- `chapters/ch3b_cuoiky.tex` (cuối kỳ, B; `\input` ở cuối ch3): E10 đầu-cuối, E11 độ nhạy. Ô `\choso` (chữ đỏ "[chờ test]") điền sau Mốc 3; tìm còn sót bằng `grep -rn choso report/`.
+- `chapters/ch3b_cuoiky.tex` (cuối kỳ, B; `\input` ở cuối ch3): E10 đầu-cuối, từng khâu và thời gian trên hai tập test, E11 độ nhạy. Số test lấy từ `results/test_gk/tables/` và `results/test_ck/tables/` của lượt chạy 25/12 (tag `v-final-run`).
 - `chapters/ch4_thaoluan.tex`: phân tích lỗi (triage), quan sát định tính, thảo luận, hạn chế, hướng cải thiện.
 - `chapters/ketluan.tex`: kết luận.
-- `chapters/phuluc.tex`: phụ lục A (tinh chỉnh tham số trên tune), B (đánh giá theo hộp ký tự gán tay), C (chi tiết kết quả giữa kỳ: E4 theo nhóm, ví dụ từng bước lỗi), đặt sau tài liệu tham khảo. Giới hạn 50 trang tính từ sau trang bìa đến hết tài liệu tham khảo; vượt thì chuyển thêm phần chi tiết vào đây và trong bài ghi `Phụ lục~\ref{...}, trang~\pageref{...}`.
+- `chapters/phuluc.tex`: phụ lục A (tinh chỉnh tham số trên tune), B (đánh giá theo hộp ký tự gán tay), C (chi tiết kết quả giữa kỳ: E4 theo nhóm, ví dụ từng bước lỗi), D (đổi phương pháp trong pipeline cuối kỳ, số từ `experiments/try_methods.py`), đặt sau tài liệu tham khảo. Giới hạn 50 trang tính từ sau trang bìa đến hết tài liệu tham khảo; vượt thì chuyển thêm phần chi tiết vào đây và trong bài ghi `Phụ lục~\ref{...}, trang~\pageref{...}`.
 - Macro `\giuaky[phần sửa hoặc bổ sung]` (khai báo ở `main.tex`) đặt ở đầu mỗi phần đã có trong báo cáo giữa kỳ; dùng `\giuaky{}` khi không có gì bổ sung.
 - `tables/*.tex`: bảng sinh tự động từ CSV (mỗi file là một môi trường `table` đầy đủ: caption, label, hàng tiêu đề xanh chữ trắng đậm).
 - `figures/`, `image/HUS.png`: hình và logo (`e1_hist.png`, `e5_binarize.jpg`, `e6_segment.png` là hình E1, E5, E6).
@@ -29,7 +29,7 @@ Cấu trúc:
 
 Không dùng `fontspec`/XeLaTeX. Văn bản chỉ chứa chữ Latin và dấu tiếng Việt (UTF-8, T5); ký hiệu đặc biệt viết bằng lệnh LaTeX (`$\geq$`, `$\rightarrow$`, `\textendash`). Chữ Hán chỉ nằm trong ảnh.
 
-Lưu ý: bản này chưa được biên dịch bằng pdfLaTeX trong môi trường phát triển (máy không có đủ gói TeX); đã kiểm tra tĩnh bằng `check_tex.py`. Cần Recompile trên Overleaf để xác nhận, rồi sửa nếu có cảnh báo.
+Lưu ý: bản của #85 đã biên dịch được bằng pdfLaTeX của MiKTeX (49 trang từ sau bìa đến hết tài liệu tham khảo). Bản gộp với #86 dài hơn một chút, chưa đếm lại, nên cần Recompile và đếm lại trước khi nộp.
 
 ## Sinh lại bảng và hình
 

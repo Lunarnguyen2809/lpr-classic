@@ -3,9 +3,11 @@
 
 \section{Thiết lập}
 \label{sec:setup}
-\giuaky{}
+\giuaky[Cuối kỳ thêm đoạn đầu.]
 
-Mọi số liệu dưới đây dùng ngưỡng IoU $\ge 0.5$. Tham số và lựa chọn phương pháp được chọn trên tập tune (198 ảnh); các bảng chính báo trên tập test (462 ảnh) và chỉ đo cho cấu hình đã chốt. Các nhóm khó (\code{blur}, \code{db}, \code{challenge}, \code{tilt}) chỉ có 12 ảnh ở tune và 28 ảnh ở test, nên một ảnh đổi kết quả làm tỉ lệ thay đổi $1/28\approx 0.036$; chênh lệch nhỏ ở các nhóm này không nên đọc là xu hướng. Thời gian chạy (ms/ảnh) trong chương này đo trên một lần chạy một tiến trình, máy ít tải hơn so với các lần chạy ghi trong sổ thí nghiệm (khi đó nhiều tiến trình khác chạy cùng lúc, số tuyệt đối cao gấp khoảng ba lần); vì vậy chỉ nên so sánh tương đối giữa các dòng của cùng một bảng. Số đo lại trên máy ít tải được ghi ở mục ``Đo lại thời gian (máy ít tải)'', ngày 2026-11-11, trong sổ thí nghiệm \code{notes.md}; bảng trong báo cáo dùng đúng các số đó.
+Các mục từ~\ref{sec:e2} đến~\ref{sec:e8} là thí nghiệm giữa kỳ (E1 đến E8), đo trên tune hoặc 462 ảnh test; riêng E8 chạy trên 139 ảnh biển Việt Nam. Kết quả chính của báo cáo ở mục~\ref{sec:e10} và~\ref{sec:stagetest}, đo trên cả hai tập test, trong đó test-ck có 1862 ảnh mới có biển; E11 (mục~\ref{sec:e11}) đo trên tune và test-ck.
+
+Trong phần giữa kỳ, mọi số liệu dùng ngưỡng IoU $\ge 0.5$. Tham số và lựa chọn phương pháp được chọn trên tập tune (198 ảnh); các bảng chính báo trên tập test (462 ảnh) và chỉ đo cho cấu hình đã chốt. Các nhóm khó (\code{blur}, \code{db}, \code{challenge}, \code{tilt}) chỉ có 12 ảnh ở tune và 28 ảnh ở test, nên một ảnh đổi kết quả làm tỉ lệ thay đổi $1/28\approx 0.036$; chênh lệch nhỏ ở các nhóm này không nên đọc là xu hướng. Thời gian chạy (ms/ảnh) trong chương này đo trên một lần chạy một tiến trình, máy ít tải hơn so với các lần chạy ghi trong sổ thí nghiệm (khi đó nhiều tiến trình khác chạy cùng lúc, số tuyệt đối cao gấp khoảng ba lần); vì vậy chỉ nên so sánh tương đối giữa các dòng của cùng một bảng. Số đo lại trên máy ít tải được ghi ở mục ``Đo lại thời gian (máy ít tải)'', ngày 2026-11-11, trong sổ thí nghiệm \code{notes.md}; bảng trong báo cáo dùng đúng các số đó.
 
 \section{Tiền xử lý: kích thước ảnh và bộ lọc nhiễu (E2)}
 \label{sec:e2}
@@ -284,7 +286,7 @@ ALL, \code{pos1\textendash 6} & 462 & 0.815 & 0.864 & 0.482 & 0.446 \\
 
 \section{Thời gian chạy từng bước (E7)}
 \label{sec:e7}
-\giuaky{}
+\giuaky[Cuối kỳ đo lại cả hai pipeline trong cùng một lượt chạy, Bảng~\ref{tab:e7ck}.]
 
 E7 đo thời gian từng bước của pipeline đầy đủ trên test (Bảng~\ref{tab:e7}), một tiến trình, ms/ảnh.
 
@@ -296,7 +298,7 @@ Tổng thời gian trung bình là 139.8 ms/ảnh (p95 262.2 ms). Định vị c
 \label{sec:e8}
 \giuaky[Cuối kỳ thay ba hình cũ bằng Hình~\ref{fig:e8}, bổ sung phép đếm theo từng ảnh, số lần nắn góc phải lùi về \code{minAreaRect} và tỉ lệ rộng/cao của biển hai dòng.]
 
-\textbf{Mục tiêu.} E8 chạy pipeline tốt nhất (định vị \code{edge\_svm} + bilateral, nắn quad về $220\times 70$, Otsu, projection) trên ảnh biển số Việt Nam (split \code{qual}) và xem kết quả bằng mắt, để biết pipeline xây trên CCPD tổng quát hóa tới đâu. Bộ ảnh gồm 187 ảnh (75 + 64 ảnh Kaggle và 48 ảnh lấy bằng tìm kiếm Brave, xem mục~\ref{sec:data}); mới có bbox cho 139 ảnh Kaggle nên E8 chạy trên 139 ảnh này, 48 ảnh còn lại chờ gán bbox. Mỗi ảnh chạy hai lần: trên crop quanh ứng viên top-1 của bước định vị (\code{pred}) và trên crop theo bbox thật (\code{gt}). Crop theo bbox là hình chữ nhật chứ không phải nắn quad, nên hai cách crop không hoàn toàn tương đương. Kết quả từng ảnh ghi ở \code{results/tables/e8\_vn.csv}; số theo nhóm ở \code{e8\_vn\_groups.csv}. \emph{Định vị đúng} nghĩa là ứng viên top-1 có IoU $\ge 0.5$ với bbox thật. \emph{Đạt sơ bộ} nghĩa là \code{projection} cho 7--10 hộp và số dòng khớp nhãn; ảnh Việt Nam chưa có nhãn ký tự nên phép kiểm này không cho biết hộp có ôm đúng ký tự hay không.
+\textbf{Mục tiêu.} E8 chạy pipeline tốt nhất ở giữa kỳ (định vị \code{edge\_svm} + bilateral, nắn quad về $220\times 70$, Otsu, projection) trên ảnh biển số Việt Nam (split \code{qual}) và xem kết quả bằng mắt, để biết pipeline xây trên CCPD tổng quát hóa tới đâu. Bộ ảnh gồm 187 ảnh (75 + 64 ảnh Kaggle và 48 ảnh lấy bằng tìm kiếm Brave, xem mục~\ref{sec:data}); mới có bbox cho 139 ảnh Kaggle nên E8 chạy trên 139 ảnh này, 48 ảnh còn lại chờ gán bbox. Mỗi ảnh chạy hai lần: trên crop quanh ứng viên top-1 của bước định vị (\code{pred}) và trên crop theo bbox thật (\code{gt}). Crop theo bbox là hình chữ nhật chứ không phải nắn quad, nên hai cách crop không hoàn toàn tương đương. Kết quả từng ảnh ghi ở \code{results/tables/e8\_vn.csv}; số theo nhóm ở \code{e8\_vn\_groups.csv}. \emph{Định vị đúng} nghĩa là ứng viên top-1 có IoU $\ge 0.5$ với bbox thật. \emph{Đạt sơ bộ} nghĩa là \code{projection} cho 7--10 hộp và số dòng khớp nhãn; ảnh Việt Nam chưa có nhãn ký tự nên phép kiểm này không cho biết hộp có ôm đúng ký tự hay không.
 
 \textbf{Kết quả.} Trên 139 ảnh, 40 ảnh định vị đúng (29\%), 33 ảnh đạt sơ bộ trên crop \code{gt} và 22 ảnh đạt sơ bộ trên crop \code{pred}. Đếm theo từng ảnh, chỉ \textbf{21/139 ảnh vừa định vị đúng vừa đạt sơ bộ}: ảnh còn lại (\code{vn\_0049}) đủ số hộp dù ứng viên nằm trên mặt đường. Số theo nhóm (chỉ để minh họa, nhóm nhỏ và không cân bằng):
 \begin{itemize}

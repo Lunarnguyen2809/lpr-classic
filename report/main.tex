@@ -91,8 +91,6 @@
 \renewcommand{\arraystretch}{1.25}
 % Ô tiêu đề bảng: nền xanh, chữ trắng đậm
 \newcommand{\tblhd}[1]{\cellcolor{tableheader}\textcolor{white}{\bfseries #1}}
-% Ô chờ số test ở Mốc 3 (25/12). Trước khi nộp phải không còn \choso nào.
-\newcommand{\choso}{\textcolor{red}{[chờ test]}}
 
 % =========================================================
 % ĐỊNH DẠNG MÃ NGUỒN (CODE LISTINGS) & TCOLORBOX
@@ -143,7 +141,7 @@
 % DANH SÁCH (LISTS / BULLETS)
 % =========================================================
 \usepackage{enumitem}
-\setlist[itemize]{leftmargin=*, itemsep=2pt}
+\setlist[itemize]{leftmargin=*, itemsep=2pt, beginpenalty=10000}  % không ngắt trang giữa câu dẫn và danh sách
 
 % =========================================================
 % ĐỊNH DẠNG TIÊU ĐỀ, MỤC LỤC & HEADER/FOOTER
@@ -331,9 +329,13 @@
 \chapter*{TÓM TẮT}
 \addcontentsline{toc}{chapter}{Tóm tắt}
 
-\giuaky[Cuối kỳ bổ sung phần về pipeline cuối kỳ và sửa nhận định về nút thắt.]
+\giuaky[Cuối kỳ viết lại theo pipeline và kết quả mới.]
 
-Báo cáo trình bày một hệ thống phát hiện biển số xe, tách và nhận dạng ký tự chỉ dùng xử lý ảnh cổ điển, đặt trong bối cảnh kiểm soát xe ra vào bãi gửi xe. Dữ liệu chính là 660 ảnh lấy từ CCPD2019 (500 ảnh thường và 160 ảnh khó: nghiêng, mờ, tối hoặc chói, điều kiện khó), chia 198 ảnh tune và 462 ảnh test; ngoài ra 139 ảnh biển số Việt Nam được dùng để đánh giá định tính. Pipeline giữa kỳ gồm: tiền xử lý (resize, ảnh xám, CLAHE, lọc song phương), sinh ứng viên bằng cạnh Sobel và hình thái học, lọc theo luật hình học và xếp hạng lại bằng HOG + SVM, nắn phối cảnh bằng homography, nhị phân hóa và tách ký tự. Mỗi bước chính so sánh ít nhất hai phương pháp. Trên tập test, xếp hạng lại bằng HOG + SVM nâng F1 định vị từ 0.705 lên 0.776 (top-1 đúng 75.1\%); khi cắt bằng bốn góc thật, tỉ lệ biển đủ hộp và khớp khuôn của bộ tách projection là 62.6\%, cao hơn CCA (56.3\%); xét toàn quy trình từ ảnh gốc, đòi cả định vị đúng, tỉ lệ này là 19.5\% (CCA) và 21.6\% (projection). Phân tích lỗi cho thấy pipeline mất nhiều ảnh ở cả ba khâu: sinh ứng viên, nắn biển và tách ký tự. Cuối kỳ bổ sung ứng viên theo màu, bộ xếp hạng mới, cách fit bốn cạnh biển, tách ký tự bằng khớp khuôn 7 ô và nhận dạng ký tự bằng kNN trên HOG. Tỉ lệ đọc đúng trọn biển từ ảnh gốc là 67.2\% trên tune, so với 27.8\% của pipeline giữa kỳ ghép cùng bộ nhận dạng; trên 1862 ảnh test mới tỉ lệ này là \choso. Pipeline giữa kỳ dùng được ở mức khá với biển ô tô một dòng, nhưng chưa dùng được với biển hai dòng và biển xe máy của Việt Nam.
+Báo cáo trình bày một hệ thống phát hiện biển số xe, tách và nhận dạng ký tự chỉ dùng xử lý ảnh cổ điển, đặt trong bối cảnh kiểm soát xe ra vào bãi gửi xe. Dữ liệu chính là 5672 ảnh của CCPD2019: 660 ảnh từ giữa kỳ (198 ảnh tune, 462 ảnh test) và 5012 ảnh lấy thêm ở cuối kỳ (3000 ảnh huấn luyện, 2012 ảnh test mới, trong đó 150 ảnh không có biển); ngoài ra 139 ảnh biển số Việt Nam được dùng để đánh giá định tính.
+
+Pipeline sinh ứng viên từ cạnh và từ màu rồi xếp hạng bằng SVM, tìm bốn góc bằng cách fit bốn cạnh biển, nắn bằng homography, tách ký tự bằng khớp khuôn 7 ô và đọc bằng kNN trên HOG. Khi độ tin cậy chưa đủ cao, pipeline thử thêm ứng viên và cách nắn khác; nếu vẫn thấp thì từ chối. Các thay đổi ở định vị, nắn và tách ký tự được chọn từ phân tích lỗi của pipeline giữa kỳ, nơi chỉ 19.5\% ảnh test qua đúng cả ba khâu định vị, nắn và tách ký tự.
+
+Trên 1862 ảnh test mới có biển, tỉ lệ đọc đúng trọn biển từ ảnh gốc là 53.8\%, so với 21.4\% của pipeline giữa kỳ ghép cùng bộ nhận dạng; trên 462 ảnh test giữa kỳ, hai tỉ lệ này là 61.3\% và 25.1\%. Đổi lại, pipeline mới nhận nhầm 11 trong 150 ảnh không có biển và chạy chậm hơn. Ảnh mờ, ảnh tối hoặc chói vẫn là điểm yếu. Pipeline dựa vào nền xanh và bố cục 7 ký tự nên chưa dùng trực tiếp được cho biển Việt Nam, nhất là biển hai dòng và biển xe máy.
 
 \textbf{Từ khóa:} phát hiện biển số, tách ký tự, nhận dạng ký tự, hình thái học, HOG, SVM, phân đoạn ảnh.
 
