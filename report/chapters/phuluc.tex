@@ -221,3 +221,36 @@ Phần này bổ sung cho mục~\ref{sec:qual}. Hình~\ref{fig:grids} cho mỗi 
 \end{figure}
 
 {\sloppy \textbf{Theo mức nghiêng và mờ.} Mã hóa CCPD cho góc nghiêng ngang/dọc và độ mờ; chỉ dùng so sánh tương đối. Trung bình, ảnh \code{ok} có giá trị nghiêng cao nhất (86 và 82) so với \code{loc\_no\_candidate} (48 và 47) và \code{rectify} (66 và 63); độ mờ trung bình 58 ở \code{ok} so với 45 ở \code{loc\_no\_candidate}. Các giá trị này theo quy ước mã hóa của CCPD nên không nên hiểu là góc thật hay độ mờ thật.\par}
+
+\chapter{ĐỔI PHƯƠNG PHÁP TRONG PIPELINE CUỐI KỲ}
+\label{app:trymethods}
+
+Bảng~\ref{tab:trymethods} là số liệu của phép thử ở mục~\ref{sec:e10}. Mỗi dòng chỉ đổi một bước (riêng dòng tự chọn đổi cả nhị phân và tách, dòng cuối thêm điều kiện nhận), phần còn lại giữ như pipeline cuối kỳ, kể cả chọn giả thuyết và ngưỡng từ chối 0.5. Phép thử làm sau khi đã có kết quả test nên không chạy trên hai tập test và không đổi pipeline. Bộ xếp hạng ứng viên có học trên các ảnh val này, nên số trên val chỉ dùng để so các cách với nhau.
+
+\begin{table}[htbp]
+\centering
+\caption[Đổi phương pháp trong pipeline đầy đủ]{Đổi phương pháp trong pipeline đầy đủ (mặc định: Otsu, \code{template}, kNN). ``Báo nhầm'': số ảnh vẫn được nhận sau khi xóa biển khỏi 423 ảnh val. Nguồn: \code{try\_methods.py}.}
+\label{tab:trymethods}
+\footnotesize
+\rowcolors{3}{white}{tablerowalt}
+\arrayrulecolor{tableheader}
+\begin{tabularx}{\textwidth}{p{4.6cm}CCCCC}
+\hline
+\rowcolor{tableheader} & \multicolumn{2}{c}{\tblhd{Đọc đúng}} & \multicolumn{3}{c}{\tblhd{Val, ngưỡng 0.5}} \\
+\rowcolor{tableheader} \tblhd{Cách} & \tblhd{Tune (198)} & \tblhd{Val (423)} & \tblhd{Sai mà nhận} & \tblhd{Đúng khi nhận} & \tblhd{Báo nhầm} \\
+\hline
+Pipeline cuối kỳ & 133 & 241 & 62 & 0.794 & 21 \\
+Nhị phân adaptive & 132 & 234 & 60 & 0.794 & 26 \\
+Tách bằng projection & 114 & 195 & 38 & 0.835 & 1 \\
+Tách bằng CCA & 112 & 200 & 33 & 0.856 & 1 \\
+Đọc bằng SVM & 114 & 226 & 191 & 0.542 & 349 \\
+Đọc bằng so mẫu & 49 & 84 & 0 & -- & 1 \\
+Tự chọn trong 6 cách & 140 & 250 & 84 & 0.749 & 46 \\
+kNN và SVM phải trùng nhau & 133 & 241 & 24 & 0.907 & 1 \\
+\hline
+\end{tabularx}
+\end{table}
+
+\textbf{Tự chọn.} Máy chạy cả ba cách tách với hai cách nhị phân, rồi giữ kết quả có độ tin cậy cao nhất (phải hơn 0.05 mới đổi). Mức tăng trên val là $+2.1$ điểm phần trăm, CI 95\% [0.2, 4.0], còn các bước sau định vị chậm hơn khoảng 3.5 lần. Càng nhiều lần đọc thì càng dễ gặp một kết quả sai có độ tin cậy cao, nên số ảnh nhận sai và báo nhầm cùng tăng.
+
+\textbf{Đọc.} Khi chỉ đọc một giả thuyết, SVM ngang kNN (Bảng~\ref{tab:ocrcmp}), nhưng trong pipeline đầy đủ thì kém hơn, vì điểm của SVM gần như không phân biệt được lần đọc đúng với lần đọc sai: SVM nhận 417 trong 423 ảnh. SVM có ích hơn khi dùng để kiểm tra: kNN vẫn chọn giả thuyết, SVM đọc lại đúng 7 ô đó, và biển chỉ được nhận khi hai chuỗi trùng nhau. Số ảnh đúng được nhận khi đó giảm từ 239 xuống 235. Chỉ nâng ngưỡng kNN lên 0.65 cũng cho kết quả gần như vậy (22 ảnh sai, 229 ảnh đúng, 2 ảnh báo nhầm), nên phần hơn của SVM là nhỏ.

@@ -200,6 +200,7 @@ lpr-classic/
 │   ├── calibrate_char_template.py # (cuối kỳ) E7: đo lại thước chấm tách ký tự trên train-ck
 │   ├── train_ocr.py             # (cuối kỳ) huấn luyện + đo OCR template / kNN trên data/chars
 │   ├── eval_plate_ocr.py        # (cuối kỳ) tách + OCR đầu-cuối trên tune, crop gt / pred, ngưỡng từ chối
+│   ├── try_methods.py           # (cuối kỳ) đổi cách nhị phân, tách, đọc trong pipeline đầy đủ và thử tự chọn, tune + val của OCR
 │   ├── batch_read.py            # (cuối kỳ) đọc cả thư mục / split bằng run_pipeline, log CSV + JSONL
 │   ├── triage_failures.py       # phân tích lỗi theo bước
 │   └── measure_*.py, check_*.py # script phụ dùng khi tinh chỉnh trên tune
@@ -208,7 +209,7 @@ lpr-classic/
 │   └── 03_ket_qua_cuoi_ky.ipynb # (cuối kỳ) mọi bảng, hình kết quả theo thứ tự báo cáo, đọc từ CSV
 ├── app/
 │   └── gradio_app.py            # (cuối kỳ) giao diện Gradio offline, xem từng bước của một ảnh
-├── tests/                       # 26 file test (pytest)
+├── tests/                       # 29 file test (pytest)
 ├── report/                      # mã LaTeX báo cáo, hình, bảng
 ├── slides/                      # mã LaTeX slide: slides.tex (giữa kỳ), slides_cuoiky.tex (cuối kỳ)
 ├── models/                      # (*) svm.joblib, (cuối kỳ) ranker.joblib, ocr_knn.joblib, ocr_template.joblib, ocr_svm.joblib
@@ -222,7 +223,7 @@ lpr-classic/
 Tham số đọc từ `config/default.yaml`. Mọi tham số và lựa chọn phương pháp đều chọn trên tập tune; tập test chỉ dùng để báo cáo.
 
 ```bash
-# 1. Kiểm tra cài đặt (376 test, không cần dữ liệu)
+# 1. Kiểm tra cài đặt (397 test, không cần dữ liệu)
 pytest -q
 python experiments/run_all.py --list
 
@@ -270,7 +271,16 @@ Bảng E4, E6 có cột `config`: `giua_ky` là cấu hình đã báo cáo giữ
 
 Thí nghiệm sau tự đọc lựa chọn tốt nhất của thí nghiệm trước: E3 dùng bộ lọc E2 chọn; E0, E4, E7, E8 dùng bộ lọc và phương pháp định vị mà E2, E3 chọn (E3 chỉ chọn giữa `edge` và `edge_svm`); thiếu bảng thì tự chạy lại. E5, E6 đọc kết quả của E0. Bước phân tích lỗi chạy một lần cho ba cấu hình (giữa kỳ + CCA, giữa kỳ + projection, cuối kỳ), chấm bằng cả hai khuôn: `tables/triage_compare*.csv`, `triage_transition.csv` (ảnh đổi bước lỗi thế nào), `triage_reading.csv` (vẫn đọc đúng biển hay không), `failures/cuoi_ky/<bước lỗi>/`, `figures/triage_compare.png`. Các file `triage_*.csv` còn lại, `failures/<bước lỗi>/` và `figures/triage_stages.png` là của cấu hình giữa kỳ + CCA với khuôn giữa kỳ.
 
-**Giao diện demo (cuối kỳ):** tải ảnh lên hoặc bấm ảnh mẫu để xem vùng biển, 4 góc, biển đã nắn, hộp ký tự, chuỗi đọc được kèm độ tin cậy và log JSON; đổi được phương pháp từng khâu (khâu nắn mặc định "Tự động": thử nhiều cách, giữ kết quả tin cậy nhất; chọn một cách thì chỉ chạy cách đó). Chạy trên máy, không cần mạng. Cần `models/ranker.joblib`, `ocr_knn.joblib`, `ocr_template.joblib` (lệnh dựng ở trên), thêm `svm.joblib` nếu chọn định vị giữa kỳ:
+**Đổi phương pháp trong pipeline đầy đủ (cuối kỳ):** `experiments/try_methods.py` thay cách nhị phân, tách, đọc ký tự, thử để máy tự chọn cách tin cậy nhất và thử bắt kNN và SVM đọc trùng nhau. Chạy trên tune và 423 ảnh train-ck không dùng để huấn luyện OCR (val), không chạy trên test, không đổi pipeline mặc định. Kết quả ở `results/tune/try_methods/`:
+
+```bash
+python experiments/try_methods.py --split tune
+python experiments/try_methods.py --split val --mask 423     # thêm 423 ảnh đã xóa biển để đếm báo nhầm
+```
+
+Mỗi tiến trình cần khoảng 650 MB RAM; máy ít RAM thì thêm `--workers 2`.
+
+**Giao diện demo (cuối kỳ):** ba nút tình huống (ảnh tune) đặt giữa kỳ cạnh cuối kỳ, hoặc đọc một lần cạnh có thử lại, rồi xem 4 góc biển trên ảnh, biển đã nắn, 7 ô ký tự, chuỗi đọc được kèm độ tin cậy và log JSON. Bên dưới có 43 ảnh mẫu chia sáu nhóm (ảnh thường, nghiêng, mờ, tối hoặc chói, cảnh khó, biển Việt Nam), mỗi ảnh ghi sẵn đọc đúng, từ chối hay đọc sai; bấm là đọc. Mục "Thử ảnh khác hoặc đổi phương pháp" để tải ảnh lên, đổi phương pháp từng khâu (khâu nắn mặc định "Tự động": thử nhiều cách, giữ kết quả tin cậy nhất; chọn một cách thì chỉ chạy cách đó). Chạy trên máy, không cần mạng. Cần `models/ranker.joblib`, `ocr_knn.joblib`, `ocr_template.joblib` (lệnh dựng ở trên), thêm `svm.joblib` để hiện cột giữa kỳ (thiếu thì trang chỉ hiện cuối kỳ):
 
 ```bash
 python app/gradio_app.py    # mở http://127.0.0.1:7860

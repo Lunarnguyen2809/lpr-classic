@@ -165,23 +165,29 @@
 \begin{frame}{Pipeline cuối kỳ}
   \centering
   \begin{tikzpicture}[
-    box/.style={draw=accent,rounded corners=3pt,thick,align=center,minimum height=15mm,text width=27mm,font=\small,fill=white},
+    node distance=6mm and 7mm,
+    box/.style={draw=accent,rounded corners=2pt,align=center,minimum height=12mm,text width=28mm,font=\scriptsize,fill=white},
     colorbox/.style={box,fill=accentlight,very thick},
-    arr/.style={-{Stealth[length=2.5mm]},very thick,accentdark}]
-    \node[box] (in) at (0,0) {Ảnh xe};
-    \node[colorbox] (loc) at (3.75,0) {\textbf{Định vị}\\cạnh $\cup$ màu};
-    \node[colorbox] (quad) at (7.5,0) {\textbf{Nắn}\\fit bốn cạnh};
-    \node[box] (seg) at (11.25,0) {\textbf{Tách ký tự}\\khuôn 7 ô};
-    \node[box] (ocr) at (11.25,-2.9) {\textbf{Đọc ký tự}\\kNN trên HOG};
-    \node[box] (hyp) at (7.5,-2.9) {\textbf{Độ tin cậy}\\thử lại nếu thấp};
-    \node[box] (out) at (3.75,-2.9) {\textbf{Chuỗi biển}\\hoặc từ chối};
-    \draw[arr] (in)--(loc); \draw[arr] (loc)--(quad); \draw[arr] (quad)--(seg);
-    \draw[arr] (seg)--(ocr); \draw[arr] (ocr)--(hyp); \draw[arr] (hyp)--(out);
-    \draw[arr,dashed] (hyp)--(quad);
+    arr/.style={-{Stealth[length=2mm]},thick,accentdark}]
+    \node[box] (in) {Ảnh xe};
+    \node[box,right=of in] (edge) {\textbf{Ứng viên theo cạnh}\\Sobel-x, hình thái học};
+    \node[colorbox,below=of edge] (color) {\textbf{Ứng viên theo màu}\\ngưỡng H, S, V};
+    \node[box,right=of edge] (rank) {\textbf{Xếp hạng}\\SVM RBF trên HOG\\+ 15 đặc trưng tay};
+    \node[colorbox,right=of rank] (quad) {\textbf{Bốn góc}\\Otsu trên $255-b$,\\fit bốn cạnh};
+    \node[box,below=of quad] (warp) {\textbf{Nắn}\\homography\\về $220\times 70$};
+    \node[box,below=of warp] (seg) {\textbf{Tách ký tự}\\Otsu ảnh xám,\\khớp khuôn 7 ô};
+    \node[box,left=of seg] (ocr) {\textbf{Đọc ký tự}\\kNN trên HOG,\\ràng buộc vị trí};
+    \node[box,left=of ocr] (out) {\textbf{Chuỗi biển}\\hoặc từ chối nếu độ tin cậy $<0.5$};
+    \draw[arr] (in)--(edge); \draw[arr] (in)|-(color); \draw[arr] (edge)--(rank);
+    \draw[arr] (color)-|(rank); \draw[arr] (rank)--(quad); \draw[arr] (quad)--(warp);
+    \draw[arr] (warp)--(seg); \draw[arr] (seg)--(ocr); \draw[arr] (ocr)--(out);
   \end{tikzpicture}
 
-  \vspace{6mm}
+  \vspace{4mm}
   Đưa điều đã biết vào từng khâu: \acc{nền xanh, bốn cạnh thẳng, 7 ký tự}
+
+  \vspace{1mm}
+  \nguon{Ô tô nền: chỗ dùng kết quả phân tích màu E1 của giữa kỳ.}
 \end{frame}
 
 \begin{frame}{Định vị: thêm ứng viên theo màu, xếp hạng bằng SVM}
@@ -257,7 +263,7 @@
     \column{0.49\textwidth}
     \begin{yc}
       \item Ràng buộc: \acc{ô đầu chữ Hán, ô hai chữ cái}
-      \item Đọc ngang SVM, nhanh hơn khoảng 20 lần
+      \item Khi đọc một lần: ngang SVM, nhanh hơn khoảng 20 lần
     \end{yc}
   \end{columns}
 \end{frame}
@@ -578,7 +584,7 @@
     \vspace{1mm}
     \begin{itemize}
       \item \small 36\,078 mẫu, 58 lớp, từ 2577 biển train-ck; một nửa là bản rung góc.
-      \item \small Chọn kNN trên tune: đọc ngang SVM, nhanh hơn khoảng 20 lần, xác suất tách được đọc đúng với đọc sai.
+      \item \small Tune, đọc một lần: kNN ngang SVM, nhanh hơn khoảng 20 lần. Có thử lại: kNN đúng 133/198, SVM 114/198.
     \end{itemize}
   \end{columns}
 \end{frame}

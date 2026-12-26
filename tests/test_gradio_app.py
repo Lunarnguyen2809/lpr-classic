@@ -103,3 +103,103 @@ def test_auto_tries_hypotheses_and_explicit_does_not(monkeypatch, cfg, img):
     one = app.analyze(img, cfg, quad_method="approxpoly")
     assert one["hypothesis"] == {"candidate_rank": 1, "quad_method": "approxpoly", "n_hypotheses": 1}
     assert "approxPolyDP" in app.summary_html(one) and "lần thử" not in app.summary_html(one)
+
+
+def test_verdict_uses_the_true_plate(monkeypatch, cfg, img):
+    _patch(monkeypatch, [_cand()])
+    res = app.analyze(img, cfg, quad_method="minarearect")
+    assert app.verdict(res)[1] == "Đọc được"
+    assert app.verdict(res, "皖A12345") == (app.GOOD, "Đọc đúng cả 7 ký tự")
+    assert app.verdict(res, "皖A12399") == (app.BAD, "Đọc sai 2 ký tự")
+    assert "Biển thật" in app.summary_html(res, "皖A12399") and "Biển thật" not in app.summary_html(res, "皖A12345")
+
+
+@pytest.mark.parametrize("shape", [(1160, 720, 3), (400, 900, 3), (300, 300, 3)])
+def test_focus_window_holds_every_quad(shape):
+    h, w = shape[:2]
+    quads = [np.array([[5, 10], [90, 10], [90, 40], [5, 40]]), None,
+             np.array([[w - 60, h - 50], [w + 20, h - 50], [w + 20, h - 5], [w - 60, h - 5]])]
+    for qs in (quads, quads[:1], quads[2:]):
+        x1, y1, x2, y2 = app.focus_window(shape, qs)
+        assert 0 <= x1 < x2 <= w and 0 <= y1 < y2 <= h
+        for q in (q for q in qs if q is not None):
+            q = np.clip(q, 0, (w, h))
+            assert x1 <= q[:, 0].min() and q[:, 0].max() <= x2 and y1 <= q[:, 1].min() and q[:, 1].max() <= y2
+    assert app.focus_window(shape, [None]) == (0, 0, w, h)
+
+
+def test_page_for_every_status(monkeypatch, cfg, img):
+    _patch(monkeypatch, [])
+    empty = app.analyze(img, cfg)
+    assert "Không tìm thấy" in app.page_html(img, empty) and "lpr-step" not in app.page_html(img, empty)
+    _patch(monkeypatch, [_cand()], prob=0.2)
+    rejected = app.analyze(img, cfg, quad_method="minarearect")
+    page = app.page_html(img, rejected, old=empty, names=("Trái", "Phải"))
+    assert "Từ chối" in page and "Trái" in page and "Phải" in page and page.count("lpr-cell") >= 7
+
+
+def test_cases_are_demo_samples_from_tune(cfg):
+    import pandas as pd
+    split = pd.read_csv(os.path.join(ROOT, "data", "splits.csv"), dtype=str).set_index("image_id")["split"]
+    for image_id, *_ in app.CASES:
+        assert image_id in cfg["demo"]["samples"] and split[image_id] == "tune"
+
+
+def test_comparison_is_skipped_without_the_midterm_model(cfg, img):
+    cfg["paths"]["models"] = "khong_co_thu_muc_nay"
+    assert app.compare_result(img, cfg) is None
+
+
+def test_only_the_default_options_are_called_final(cfg):
+    default = {"localizer": "ranked", "quad": app.AUTO, "binarize": "otsu", "segment": "template", "ocr": "knn",
+               "constrain": True, "reject_threshold": 0.5}
+    assert app.column_names(default, cfg) == ("Giữa kỳ", "Cuối kỳ")
+    for key, value in {"localizer": "edge_svm", "quad": "lines", "segment": "cca", "reject_threshold": 0.6}.items():
+        assert app.column_names({**default, key: value}, cfg)[1] == "Theo lựa chọn"
+
+
+def test_samples_are_tune_images_of_their_group(cfg):
+    import pandas as pd
+    split = pd.read_csv(os.path.join(ROOT, "data", "splits.csv"), dtype=str).set_index("image_id")["split"]
+    tag = {"Ảnh thường": "base", "Nghiêng": "tilt", "Mờ": "blur", "Tối hoặc chói": "db", "Cảnh khó": "challenge",
+           "Biển Việt Nam": "vn"}
+    ids = [i for _, _, samples in app.SAMPLE_GROUPS for i, _ in samples]
+    assert len(ids) == len(set(ids)) and set(cfg["demo"]["samples"]) <= set(ids)
+    for name, _, samples in app.SAMPLE_GROUPS:
+        for image_id, _ in samples:
+            assert image_id.startswith(tag[name] + "_")
+            assert split[image_id] == ("qual" if name == "Biển Việt Nam" else "tune")
+
+
+def test_vietnamese_samples_only_use_the_apache_licensed_source():
+    import pandas as pd
+    src = pd.read_csv(os.path.join(ROOT, "data", "vn_custom", "sources.csv"), dtype=str).set_index("image_id")
+    for image_id, _ in app.SAMPLE_GROUPS[-1][2]:
+        assert "tanhphp" in src.loc[image_id, "source"]
+
+
+def test_a_vietnamese_plate_is_never_called_correct(monkeypatch, cfg, img):
+    _patch(monkeypatch, [_cand()])
+    res = app.analyze(img, cfg, quad_method="minarearect")
+    assert app.verdict(res, app.VN_TRUTH) == (app.BAD, "Đọc sai: chưa hỗ trợ biển Việt Nam")
+
+
+@pytest.mark.parametrize("shape, box", [((1160, 720, 3), (650, 1100, 720, 1160)), ((300, 900, 3), (10, 5, 880, 200)),
+                                        ((90, 60, 3), (20, 20, 30, 25))])
+def test_thumbnail_is_square_and_inside_the_image(monkeypatch, cfg, shape, box):
+    monkeypatch.setattr(app, "load_case", lambda i, c: (np.zeros(shape, np.uint8), ""))
+    monkeypatch.setattr(app, "_row", lambda i, c: dict(zip(("x1", "y1", "x2", "y2"), map(str, box))))
+    assert app.thumbnail("x", cfg).shape == (240, 240, 3)
+
+
+def test_sample_labels_match_the_real_pipeline(cfg):
+    """Nhãn dưới ảnh mẫu đúng với kết quả thật (cần ảnh và model, thiếu thì bỏ qua)."""
+    groups = app.sample_groups(cfg)
+    if not groups or any(not os.path.isfile(os.path.join(ROOT, cfg["paths"]["models"], f"{m}.joblib"))
+                         for m in ("ranker", "ocr_knn")):
+        pytest.skip("thiếu ảnh hoặc model")
+    kinds = {app.GOOD: app.OK, app.UNSURE: app.REJECTED, app.BAD: app.WRONG}
+    for _, _, samples in groups:
+        for image_id, kind in samples:
+            img, truth = app.load_case(image_id, cfg)
+            assert kinds[app.verdict(app.analyze(img, cfg), truth)[0]] == kind, image_id
