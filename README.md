@@ -183,6 +183,7 @@ lpr-classic/
 │   ├── fetch_extra.py           # (cuối kỳ) dựng lại ảnh ccpd_extra từ CCPD2019.tar.xz theo annotations_extra.csv
 │   ├── build_chars.py           # (cuối kỳ) cắt ký tự có nhãn từ quad gt → data/chars
 │   ├── label_chars.py           # công cụ gán tay hộp ký tự
+│   ├── make_story_figures.py    # (cuối kỳ) hình story_* của slide: ảnh tune tilt_0016 qua từng khâu
 │   ├── crawl_vn_brave.py        # tìm ảnh VN qua Brave
 │   └── build_vn_set.py          # dựng bộ ảnh VN từ selection.csv
 ├── experiments/
@@ -191,6 +192,7 @@ lpr-classic/
 │   ├── train_ranker.py          # (cuối kỳ) huấn luyện bộ xếp hạng ứng viên trên train-ck
 │   ├── calibrate_quad.py        # (cuối kỳ) hiệu chỉnh lệch góc quad lines trên train-ck
 │   ├── ablate_quad_mask.py      # (cuối kỳ) đo riêng mặt nạ kênh b khi tìm 4 góc, tune
+│   ├── ablate_steps.py          # (cuối kỳ) sửa lần lượt từng khâu, đếm biển đọc đúng, tune
 │   ├── color_regions.py         # (cuối kỳ) E1 với tứ giác biển thật và 3 loại nền, b so với H, tune
 │   ├── regrade_midterm.py       # (cuối kỳ) chấm lại số giữa kỳ có đòi định vị đúng, từ dự đoán đã lưu
 │   ├── check_ruler.py           # (cuối kỳ) thước khuôn so với hộp gán tay 2D trên 30 biển
@@ -198,6 +200,7 @@ lpr-classic/
 │   ├── calibrate_char_template.py # (cuối kỳ) E7: đo lại thước chấm tách ký tự trên train-ck
 │   ├── train_ocr.py             # (cuối kỳ) huấn luyện + đo OCR template / kNN trên data/chars
 │   ├── eval_plate_ocr.py        # (cuối kỳ) tách + OCR đầu-cuối trên tune, crop gt / pred, ngưỡng từ chối
+│   ├── try_methods.py           # (cuối kỳ) đổi cách nhị phân, tách, đọc trong pipeline đầy đủ và thử tự chọn, tune + val của OCR
 │   ├── batch_read.py            # (cuối kỳ) đọc cả thư mục / split bằng run_pipeline, log CSV + JSONL
 │   ├── triage_failures.py       # phân tích lỗi theo bước
 │   └── measure_*.py, check_*.py # script phụ dùng khi tinh chỉnh trên tune
@@ -206,7 +209,7 @@ lpr-classic/
 │   └── 03_ket_qua_cuoi_ky.ipynb # (cuối kỳ) mọi bảng, hình kết quả theo thứ tự báo cáo, đọc từ CSV
 ├── app/
 │   └── gradio_app.py            # (cuối kỳ) giao diện Gradio offline, xem từng bước của một ảnh
-├── tests/                       # 26 file test (pytest)
+├── tests/                       # 29 file test (pytest)
 ├── report/                      # mã LaTeX báo cáo, hình, bảng
 ├── slides/                      # mã LaTeX slide: slides.tex (giữa kỳ), slides_cuoiky.tex (cuối kỳ)
 ├── models/                      # (*) svm.joblib, (cuối kỳ) ranker.joblib, ocr_knn.joblib, ocr_template.joblib, ocr_svm.joblib
@@ -220,7 +223,7 @@ lpr-classic/
 Tham số đọc từ `config/default.yaml`. Mọi tham số và lựa chọn phương pháp đều chọn trên tập tune; tập test chỉ dùng để báo cáo.
 
 ```bash
-# 1. Kiểm tra cài đặt (378 test, không cần dữ liệu)
+# 1. Kiểm tra cài đặt (397 test, không cần dữ liệu)
 pytest -q
 python experiments/run_all.py --list
 
@@ -245,7 +248,7 @@ python experiments/triage_failures.py --config config/test_gk.yaml
 python experiments/triage_failures.py --config config/test_ck.yaml --split test_ck
 ```
 
-Chạy riêng một thí nghiệm: `python experiments/run_all.py --exp <tên> --split tune`, thêm `--limit N` nếu chỉ muốn thử vài ảnh. `--split` mặc định là `test`; hai tập test chỉ chạy được với config riêng (`config/test_gk.yaml`, `config/test_ck.yaml`: kế thừa `default.yaml`, chỉ đổi thư mục kết quả), ghép sai thì script dừng trước khi chạy. Thiếu file model nào mà thí nghiệm cần thì script cũng dừng ngay từ đầu và in lệnh dựng. Đường dẫn `tables/`, `predictions/`, `figures/` trong bảng dưới tính từ thư mục kết quả của config. `--split test_ck` chạy trên tập test cuối kỳ (2012 ảnh, bỏ 150 ảnh không biển); theo plan chỉ chạy **một lần** ở Mốc 3. Bảng định vị có thêm CI 95% của R@1 và R@1 theo IoU đa giác; bảng tách ký tự có CI của all_correct.
+Chạy riêng một thí nghiệm: `python experiments/run_all.py --exp <tên> --split tune`, thêm `--limit N` nếu chỉ muốn thử vài ảnh. `--split` mặc định là `test`; hai tập test chỉ chạy được với config riêng (`config/test_gk.yaml`, `config/test_ck.yaml`: kế thừa `default.yaml`, chỉ đổi thư mục kết quả), ghép sai thì script dừng trước khi chạy. Thiếu file model nào mà thí nghiệm cần thì script cũng dừng ngay từ đầu và in lệnh dựng. Đường dẫn `tables/`, `predictions/`, `figures/` trong bảng dưới tính từ thư mục kết quả của config. `--split test_ck` chạy trên tập test cuối kỳ (2012 ảnh, bỏ 150 ảnh không biển). Hai tập test đã chạy **một lần duy nhất** ngày 25/12/2026, mã nguồn và config ở tag `v-final-run`; không chỉnh tham số theo kết quả này. Bảng định vị có thêm CI 95% của R@1 và R@1 theo IoU đa giác; bảng tách ký tự có CI của all_correct.
 
 Bảng E4, E5, E6 có hai loại số: `count_match`, `pos*`, `all_correct` chỉ chấm trên crop (để chẩn đoán từng khâu); `e2e_*` tính cả quy trình, ảnh định vị sai (IoU < 0.5) là hỏng. E10 có `plate_acc` (đọc đúng cả biển) và `plate_loc_acc` (đọc đúng và định vị đúng). Dự đoán từng ảnh của lần chạy test giữa kỳ, đã rút gọn: `report/data/gk_test_per_image.csv`.
 
@@ -268,7 +271,16 @@ Bảng E4, E6 có cột `config`: `giua_ky` là cấu hình đã báo cáo giữ
 
 Thí nghiệm sau tự đọc lựa chọn tốt nhất của thí nghiệm trước: E3 dùng bộ lọc E2 chọn; E0, E4, E7, E8 dùng bộ lọc và phương pháp định vị mà E2, E3 chọn (E3 chỉ chọn giữa `edge` và `edge_svm`); thiếu bảng thì tự chạy lại. E5, E6 đọc kết quả của E0. Bước phân tích lỗi chạy một lần cho ba cấu hình (giữa kỳ + CCA, giữa kỳ + projection, cuối kỳ), chấm bằng cả hai khuôn: `tables/triage_compare*.csv`, `triage_transition.csv` (ảnh đổi bước lỗi thế nào), `triage_reading.csv` (vẫn đọc đúng biển hay không), `failures/cuoi_ky/<bước lỗi>/`, `figures/triage_compare.png`. Các file `triage_*.csv` còn lại, `failures/<bước lỗi>/` và `figures/triage_stages.png` là của cấu hình giữa kỳ + CCA với khuôn giữa kỳ.
 
-**Giao diện demo (cuối kỳ):** tải ảnh lên hoặc bấm ảnh mẫu để xem vùng biển, 4 góc, biển đã nắn, hộp ký tự, chuỗi đọc được kèm độ tin cậy và log JSON; đổi được phương pháp từng khâu (khâu nắn mặc định "Tự động": thử nhiều cách, giữ kết quả tin cậy nhất; chọn một cách thì chỉ chạy cách đó). Chạy trên máy, không cần mạng. Cần `models/ranker.joblib`, `ocr_knn.joblib`, `ocr_template.joblib` (lệnh dựng ở trên), thêm `svm.joblib` nếu chọn định vị giữa kỳ:
+**Đổi phương pháp trong pipeline đầy đủ (cuối kỳ):** `experiments/try_methods.py` thay cách nhị phân, tách, đọc ký tự, thử để máy tự chọn cách tin cậy nhất và thử bắt kNN và SVM đọc trùng nhau. Chạy trên tune và 423 ảnh train-ck không dùng để huấn luyện OCR (val), không chạy trên test, không đổi pipeline mặc định. Kết quả ở `results/tune/try_methods/`:
+
+```bash
+python experiments/try_methods.py --split tune
+python experiments/try_methods.py --split val --mask 423     # thêm 423 ảnh đã xóa biển để đếm báo nhầm
+```
+
+Mỗi tiến trình cần khoảng 650 MB RAM; máy ít RAM thì thêm `--workers 2`.
+
+**Giao diện demo (cuối kỳ):** ba nút tình huống (ảnh tune) đặt giữa kỳ cạnh cuối kỳ, hoặc đọc một lần cạnh có thử lại, rồi xem 4 góc biển trên ảnh, biển đã nắn, 7 ô ký tự, chuỗi đọc được kèm độ tin cậy và log JSON. Bên dưới có 43 ảnh mẫu chia sáu nhóm (ảnh thường, nghiêng, mờ, tối hoặc chói, cảnh khó, biển Việt Nam), mỗi ảnh ghi sẵn đọc đúng, từ chối hay đọc sai; bấm là đọc. Mục "Thử ảnh khác hoặc đổi phương pháp" để tải ảnh lên, đổi phương pháp từng khâu (khâu nắn mặc định "Tự động": thử nhiều cách, giữ kết quả tin cậy nhất; chọn một cách thì chỉ chạy cách đó). Chạy trên máy, không cần mạng. Cần `models/ranker.joblib`, `ocr_knn.joblib`, `ocr_template.joblib` (lệnh dựng ở trên), thêm `svm.joblib` để hiện cột giữa kỳ (thiếu thì trang chỉ hiện cuối kỳ):
 
 ```bash
 python app/gradio_app.py    # mở http://127.0.0.1:7860
@@ -312,4 +324,4 @@ Chi tiết ở mục "Pháp lý và quyền riêng tư trong xử lý dữ liệ
 - Giấy phép nguồn: kho mã CCPD dùng giấy phép MIT, ảnh chỉ dùng cho học tập và nghiên cứu. Bộ Kaggle `tanhphp/vietnamese-license-plates` khai báo Apache 2.0. Bộ `duydieunguyen/licenseplates` khai báo giấy phép "Unknown" và ảnh crawl Brave gắn nhãn `internal_only`, nên hai nguồn này chỉ dùng nội bộ. Nguồn và giấy phép từng ảnh VN ghi trong `data/vn_custom/sources.csv`.
 - Biển số và hình ảnh cá nhân được coi là dữ liệu cá nhân theo Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15 và Nghị định 356/2025/NĐ-CP (hiệu lực từ 01/01/2026). Dự án xử lý ảnh biển số như dữ liệu có thể nhận dạng được.
 - Ảnh gốc (`data/raw/`, `data/ccpd_subset/`, `data/vn_custom/images/`, `data/vn_custom/candidates/`) nằm trong `.gitignore`, không đưa lên GitHub. Repo chỉ giữ mã nguồn, nhãn CSV và metadata. Link Drive ở mục 3.1 chỉ người trong tên miền HUS mở được (gồm giảng viên), dùng để kiểm tra bài.
-- Pipeline dừng ở bước tách ký tự, không có OCR, nên không sinh chuỗi biển số cho ảnh VN.
+- Thí nghiệm trên ảnh VN (E8) dừng ở bước tách ký tự, không chạy OCR, nên không sinh chuỗi biển số cho ảnh VN.

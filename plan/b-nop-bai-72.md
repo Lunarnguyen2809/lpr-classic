@@ -30,7 +30,8 @@ Nhánh `final/b-submission`, tách từ `main`. Hạn nộp 12:00 ngày 27/12/20
 - [x] Chạy thử E9, E10, E11 vào thư mục riêng `results/tune` bằng `--config`; E10 ra đúng số cũ
 
 ## Sau Mốc 3
-- [ ] Điền `\choso` trong báo cáo và slide (`grep -rn choso report slides`)
-- [ ] Thêm bảng cuối kỳ của E3, E4, E6, E7 vào báo cáo; điền số test của triage (bảng tune đã có)
-- [ ] Chạy lại notebook khi đã có `results/test_gk` và `results/test_ck`
+- [x] Điền `\choso` trong báo cáo và slide (`grep -rn choso report slides`)
+- [x] Thêm bảng cuối kỳ của E3, E4, E6, E7 vào báo cáo; điền số test của triage (bảng tune đã có)
+- [x] Notebook có số `results/test_gk`, `results/test_ck` và ô đối chiếu 30 số test (chạy lại mục 4, 5 và ô cuối trên máy Châu Anh; ô mục 1–3 giữ output cũ vì máy này thiếu CSV giữa kỳ)
+- [ ] Chạy lại trọn notebook trên máy Bích (đủ CSV giữa kỳ, cần thêm `ruler_vs_boxes.csv` mới)
 - [ ] Thay `slides/figures/ck_e10_examples.jpg` bằng ví dụ trên test
