@@ -4,6 +4,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import re
 
 import numpy as np
 import pytest
@@ -203,3 +204,43 @@ def test_sample_labels_match_the_real_pipeline(cfg):
         for image_id, kind in samples:
             img, truth = app.load_case(image_id, cfg)
             assert kinds[app.verdict(app.analyze(img, cfg), truth)[0]] == kind, image_id
+
+
+def _config_rows(html_text: str) -> dict[str, tuple[bool, str]]:
+    """Sơ đồ dưới ảnh: {tên khâu: (có tô màu, chữ trong ô)}, theo đúng thứ tự."""
+    return {step: (bool(diff), value) for diff, step, value in
+            re.findall(r'<div( class="diff")?><span>\d\. (.*?)</span>(.*?)</div>', html_text)}
+
+
+def test_settings_match_what_analyze_runs_by_default(cfg):
+    import inspect
+    defaults = {k: p.default for k, p in inspect.signature(app.analyze).parameters.items() if k not in ("img", "cfg")}
+    defaults["threshold"] = cfg["ocr"]["reject_threshold"]        # None trong analyze nghĩa là lấy từ config
+    assert app.settings(cfg) == defaults
+
+
+def test_config_marks_only_what_differs_from_final(cfg):
+    midterm = _config_rows(app.config_html("Giữa kỳ", app.settings(cfg, **app.MIDTERM), cfg))
+    final = _config_rows(app.config_html("Cuối kỳ", app.settings(cfg), cfg))
+    assert [k for k, (d, _) in midterm.items() if d] == ["Định vị", "Nắn", "Tách ký tự"]
+    assert "mượn của cuối kỳ" in midterm["Đọc ký tự"][1]
+    assert list(final) == ["Định vị", "Nắn", "Nhị phân", "Tách ký tự", "Đọc ký tự", "Nhận nếu"]
+    assert not any(d for d, _ in final.values()) and "2 vùng × 3 cách" in final["Nắn"][1]
+
+
+def test_config_says_what_was_changed(cfg):
+    rows = _config_rows(app.config_html(app.CUSTOM, app.settings(cfg, binarizer="adaptive", threshold=0.65), cfg))
+    assert [k for k, (d, _) in rows.items() if d] == ["Nhị phân", "Nhận nếu"]
+    assert rows["Nhị phân"][1] == "<b>Adaptive</b><small>cuối kỳ: Otsu</small>"
+    assert "65%" in rows["Nhận nếu"][1] and "≥ 50%" in rows["Nhận nếu"][1]
+
+
+def test_config_sits_in_the_card_of_its_image(cfg, monkeypatch):
+    _patch(monkeypatch, [])
+    img = np.zeros((200, 300, 3), np.uint8)
+    res = app.analyze(img, cfg)
+    left, right = (app.config_html(n, app.settings(cfg, **o), cfg) for n, o in (("Giữa kỳ", app.MIDTERM), ("Cuối kỳ", {})))
+    cards = app.page_html(img, res, old=res, configs=(left, right)).split('<div class="lpr-card"')[1:]
+    assert left in cards[0] and right not in cards[0] and right in cards[1] and "Ô tím" in cards[1]
+    alone = app.page_html(img, res, configs=(left, right))
+    assert left not in alone and right in alone and "Ô tím" not in alone

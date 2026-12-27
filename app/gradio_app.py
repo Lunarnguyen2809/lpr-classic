@@ -48,6 +48,9 @@ ONE_READ = {"quad_method": "lines"}      # cuối kỳ, một giả thuyết
 CASES = [("tilt_0016", "1. Giữa kỳ chọn nhầm chỗ", ("Giữa kỳ", "Cuối kỳ"), MIDTERM),
          ("base_0055", "2. Chưa chắc thì thử lại", ("Đọc một lần", "Có thử lại"), ONE_READ),
          ("tilt_0026", "3. Không đọc nổi thì từ chối", ("Giữa kỳ", "Cuối kỳ"), MIDTERM)]
+CUSTOM = "Theo lựa chọn"                 # tên cột phải khi có lựa chọn khác bộ cuối kỳ
+LOCALIZER_NOTES = {"ranked": "Cạnh + màu, SVM RBF", "edge_svm": "Cạnh, SVM tuyến tính",
+                   "edge": "Cạnh, không SVM"}
 OK, REJECTED, WRONG = "Đọc đúng", "Từ chối", "Đọc sai"
 VN_TRUTH = "Việt Nam, chưa hỗ trợ"      # ảnh Việt Nam không có nhãn chuỗi biển
 # ảnh mẫu: (tên nhóm, ghi chú, [(mã ảnh, kết quả của pipeline mặc định)]). Ảnh CCPD lấy từ tune, có đủ cả đúng,
@@ -81,7 +84,7 @@ CSS = """
 .lpr-page {display: flex; gap: 18px; align-items: stretch; color: #262a34}
 .lpr-card {flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; border-top: 5px solid var(--c); background: #f4f6fb; border-radius: 6px; padding: 8px 10px}
 .lpr-card h3 {margin: 0 0 6px; font-size: 1.15rem; color: #262a34}
-.lpr-card img {width: 100%; height: min(56vh, 520px); object-fit: contain; margin: 0}
+.lpr-card img {width: 100%; height: clamp(230px, calc(100vh - 414px), 520px); object-fit: contain; margin: 0}
 .lpr-card p {margin: 8px 0 0; font-weight: 600; font-size: 1.05rem; color: var(--c)}
 .lpr-side {flex: 1.25 1 0; min-width: 0; display: flex; flex-direction: column; gap: 10px}
 .lpr-result {border-left: 6px solid var(--c); padding: 2px 14px}
@@ -96,6 +99,11 @@ CSS = """
 .lpr-cell b {display: block; font-size: 1.5rem; line-height: 1.25} .lpr-cell span {font-size: .88rem}
 .lpr-cell.weak {background: #e6def6; outline: 2px solid #7a5cc0}
 .lpr-samples .caption-label {font-size: .85rem}
+.lpr-flow {display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 16px; margin-top: 8px; color: #262a34}
+.lpr-flow div {position: relative; background: #fff; border: 1px solid #b9c6e2; border-radius: 5px; padding: 2px 6px; font-size: .82rem; line-height: 1.25}
+.lpr-flow div:not(:nth-child(3n))::after {content: "→"; position: absolute; left: 100%; top: 50%; width: 17px; text-align: center; transform: translateY(-50%); color: #4472c4; font-weight: 700}
+.lpr-flow span {display: block; color: #38568f} .lpr-flow b {display: block; font-weight: 600; text-wrap: balance} .lpr-flow small {display: block; color: #5d6472; font-size: .76rem}
+.lpr-flow .diff {background: #e6def6; border-color: #7a5cc0}
 @media (max-width: 900px) {.lpr-page {flex-direction: column}}
 """
 
@@ -215,25 +223,68 @@ def chars_html(res: dict) -> str:
 
 
 def page_html(img: np.ndarray, res: dict, old: dict | None = None, truth: str | None = None,
-              names: tuple[str, str] = ("Giữa kỳ", "Cuối kỳ")) -> str:
-    """Cả phần kết quả: `old` và `res` cạnh nhau (thiếu `old` thì chỉ một cột), rồi ba bước nắn, tách, đọc của `res`."""
+              names: tuple[str, str] = ("Giữa kỳ", "Cuối kỳ"), configs: tuple[str, str] = ("", "")) -> str:
+    """Cả phần kết quả: `old` và `res` cạnh nhau (thiếu `old` thì chỉ một cột), rồi ba bước nắn, tách, đọc của `res`.
+
+    `configs` là hai đoạn `config_html`, ghi ngay dưới ảnh của từng cột.
+    """
     x1, y1, x2, y2 = focus_window(img.shape, [res["quad"], old["quad"] if old else None])
     cards = []
-    for name, r in zip(names, (old, res)):
+    for name, r, config in zip(names, (old, res), configs):
         if r is None:
             continue
         colour, title = verdict(r, truth)
         if r is old and r["text"]:
             title += f": {html.escape(r['text'])} ({r['confidence']:.0%})"
         pic = _img_tag(draw_result(img, r, colour)[y1:y2, x1:x2], f"{name}: vùng biển đã chọn")
-        cards.append(f'<div class="lpr-card" style="--c:{colour}"><h3>{name}</h3>{pic}<p>{title}</p></div>')
+        cards.append(f'<div class="lpr-card" style="--c:{colour}"><h3>{name}</h3>{pic}<p>{title}</p>{config}</div>')
     steps = ""
     if res["plate"] is not None:
         parts = [("Nắn thẳng", _img_tag(_zoom(res["plate"]), "Biển đã nắn")),
                  ("Tách 7 ô", _img_tag(_zoom(draw_char_boxes(res["binary"], res["boxes"])), "Ảnh nhị phân và hộp ký tự")),
                  ("Đọc từng ô", chars_html(res))]
         steps = "".join(f'<div class="lpr-step"><h4>{t}</h4>{body}</div>' for t, body in parts)
+    if any('class="diff"' in c for c in cards):
+        steps += '<div class="lpr-note">Ô tím trong sơ đồ: khác bộ cuối kỳ.</div>'
     return f'<div class="lpr-page">{"".join(cards)}<div class="lpr-side">{summary_html(res, truth)}{steps}</div></div>'
+
+
+def settings(cfg: dict, **changes) -> dict:
+    """Bộ cấu hình đầy đủ (tên như tham số của `analyze`): mặc định cuối kỳ, thay bằng `changes`."""
+    return {"localizer": "ranked", "quad_method": AUTO, "binarizer": cfg["binarize"]["method"], "segmenter": "template",
+            "ocr": cfg["ocr"]["method"], "constrain": cfg["ocr"]["constrain"],
+            "threshold": cfg["ocr"]["reject_threshold"], **changes}
+
+
+def config_html(name: str, options: dict, cfg: dict) -> str:
+    """Sơ đồ pipeline của một cột, đặt dưới ảnh: mỗi khâu một ô ghi phương pháp đang dùng, ô khác bộ cuối kỳ được tô màu.
+
+    Cột "Theo lựa chọn" ghi thêm phương pháp của bộ cuối kỳ trong ô đã đổi.
+    """
+    hyp = cfg["pipeline"]["hypotheses"]
+
+    def values(o):
+        quad = (f"Thử {hyp['top_candidates']} vùng × {len(hyp['quad_methods'])} cách" if o["quad_method"] == AUTO
+                else f"{_label(QUADS, o['quad_method'])}, 1 lần")
+        return {"Định vị": LOCALIZER_NOTES[o["localizer"]], "Nắn": quad, "Nhị phân": _label(BINARIZERS, o["binarizer"]),
+                "Tách ký tự": _label(SEGMENTERS, o["segmenter"]),
+                "Đọc ký tự": _label(OCRS, o["ocr"]) + ("" if o["constrain"] else ", bỏ ràng buộc vị trí"),
+                "Nhận nếu": f"Tin cậy ≥ {o['threshold']:.0%}"}
+
+    final, boxes = values(settings(cfg)), ""
+    for i, (step, value) in enumerate(values(options).items(), 1):
+        changed, extra = value != final[step], ""
+        if changed and name == CUSTOM:
+            extra = f"<small>cuối kỳ: {final[step]}</small>"
+        elif step == "Đọc ký tự" and name == "Giữa kỳ":
+            extra = "<small>mượn của cuối kỳ</small>"        # giữa kỳ chưa có bước đọc
+        mark = ' class="diff"' if changed else ""
+        boxes += f'<div{mark}><span>{i}. {step}</span><b>{value}</b>{extra}</div>'
+    return f'<div class="lpr-flow">{boxes}</div>'
+
+
+def _label(choices: list[tuple[str, str]], value: str) -> str:
+    return next(label for label, v in choices if v == value)
 
 
 def _zoom(img: np.ndarray, k: int = 3) -> np.ndarray:
@@ -288,7 +339,7 @@ def column_names(options: dict, cfg: dict) -> tuple[str, str]:
     default = {"localizer": "ranked", "quad": AUTO, "binarize": cfg["binarize"]["method"], "segment": "template",
                "ocr": cfg["ocr"]["method"], "constrain": cfg["ocr"]["constrain"],
                "reject_threshold": cfg["ocr"]["reject_threshold"]}
-    return "Giữa kỳ", "Cuối kỳ" if options == default else "Theo lựa chọn"
+    return "Giữa kỳ", "Cuối kỳ" if options == default else CUSTOM
 
 
 def compare_result(img: np.ndarray, cfg: dict, options: dict = MIDTERM) -> dict | None:
@@ -310,7 +361,9 @@ def build_ui(cfg: dict):
         except (OSError, ValueError, KeyError) as e:      # thiếu ảnh, model hoặc nhãn
             raise gr.Error(f"Không chạy được ảnh {image_id}: {e}") from e
         marks = [gr.update(variant="primary" if i == k else "secondary") for i in range(len(CASES))]
-        return [page_html(img, res, compare_result(img, cfg, options), truth, names), to_log(res), *marks]
+        old = compare_result(img, cfg, options)
+        configs = config_html(names[0], settings(cfg, **options), cfg), config_html(names[1], settings(cfg), cfg)
+        return [page_html(img, res, old, truth, names, configs), to_log(res), *marks]
 
     def run_image(img, truth, compare, localizer, quad_method, binarizer, segmenter, ocr, constrain, threshold):
         options = {"localizer": localizer, "quad": quad_method, "binarize": binarizer, "segment": segmenter,
@@ -320,9 +373,14 @@ def build_ui(cfg: dict):
         except FileNotFoundError as e:
             raise gr.Error(str(e)) from e
         # cùng ràng buộc và ngưỡng với cột bên phải thì hai cột mới so được với nhau
-        old = compare_result(img, cfg, {**MIDTERM, "constrain": constrain, "threshold": threshold}) if compare else None
+        midterm = {**MIDTERM, "constrain": constrain, "threshold": threshold}
+        old = compare_result(img, cfg, midterm) if compare else None
+        names = column_names(options, cfg)
+        chosen = settings(cfg, localizer=localizer, quad_method=quad_method, binarizer=binarizer, segmenter=segmenter,
+                          ocr=ocr, constrain=constrain, threshold=threshold)
+        configs = config_html(names[0], settings(cfg, **midterm), cfg), config_html(names[1], chosen, cfg)
         marks = [gr.update(variant="secondary") for _ in CASES]
-        return [page_html(img, res, old, truth, column_names(options, cfg)), to_log(res, options), *marks]
+        return [page_html(img, res, old, truth, names, configs), to_log(res, options), *marks]
 
     def run_upload(rgb, truth, *options):
         if rgb is None:
